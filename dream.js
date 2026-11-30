@@ -1,0 +1,241 @@
+// The Dreamer (dream.html). Step one posts the question to /api/dream
+// (mode "unfold") and shows the sparks it returns; step two posts the
+// question plus the sparks the visitor kept (mode "dream") and streams the
+// answer (server-sent events from Workers AI). Nothing is saved.
+(function () {
+  "use strict";
+  var form = document.getElementById("dr-form");
+  var q = document.getElementById("dr-q");
+  var go = document.getElementById("dr-go");
+  var reset = document.getElementById("dr-new");
+  var examples = document.getElementById("dr-examples");
+  var sparksBox = document.getElementById("dr-sparks-box");
+  var sparksList = document.getElementById("dr-sparks");
+  var dreamBtn = document.getElementById("dr-dream");
+  var reroll = document.getElementById("dr-reroll");
+  var outBox = document.getElementById("dr-out-box");
+  var out = document.getElementById("dr-out");
+  var status = document.getElementById("dr-status");
+  var question = "";
+  var sparks = [];
+  var busy = false;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  // Same safe formatting as herald.js: **bold**, `code`, lists, paragraphs.
+  function inline(parent, text) {
+    var parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/);
+    parts.forEach(function (part) {
+      if (/^`[^`]+`$/.test(part)) parent.appendChild(el("code", null, part.slice(1, -1)));
+      else if (/^\*\*[^*]+\*\*$/.test(part)) parent.appendChild(el("strong", null, part.slice(2, -2)));
+      else if (part) parent.appendChild(document.createTextNode(part));
+    });
+  }
+
+  function render(body, text) {
+    body.innerHTML = "";
+    text.split(/\n{2,}/).forEach(function (para) {
+      if (!para.trim()) return;
+      var lines = para.split("\n");
+      var isList = lines.every(function (l) { return /^\s*([-*]|\d+[.)])\s+/.test(l) || !l.trim(); });
+      if (isList) {
+        var list = el(/^\s*\d/.test(lines[0]) ? "ol" : "ul");
+        lines.forEach(function (l) {
+          if (!l.trim()) return;
+          var li = el("li");
+          inline(li, l.replace(/^\s*([-*]|\d+[.)])\s+/, ""));
+          list.appendChild(li);
+        });
+        body.appendChild(list);
+        return;
+      }
+      var p = el("p");
+      lines.forEach(function (l, j) {
+        if (j) p.appendChild(el("br"));
+        inline(p, l);
+      });
+      body.appendChild(p);
+    });
+  }
+
+  function say(text, isErr) {
+    status.textContent = text || "";
+    status.className = "dr-status" + (isErr ? " err" : "");
+  }
+
+  function setBusy(on) {
+    busy = on;
+    go.disabled = on;
+    dreamBtn.disabled = on;
+    reroll.disabled = on;
+  }
+
+  function post(body) {
+    return fetch("/api/dream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(function (res) {
+      if (res.ok) return res;
+      return res.json().catch(function () { return {}; }).then(function (d) {
+        throw new Error(d.error || "The Dreamer could not answer. Try again in a moment.");
+      });
+    });
+  }
+
+  function showSparks() {
+    sparksList.innerHTML = "";
+    sparks.forEach(function (s, i) {
+      var li = el("li", "dr-spark");
+      var label = el("label");
+      var box = el("input");
+      box.type = "checkbox";
+      box.checked = s.on;
+      box.addEventListener("change", function () {
+        s.on = box.checked;
+        li.classList.toggle("off", !s.on);
+      });
+      var words = el("span");
+      words.appendChild(el("span", "dr-kind", s.kind));
+      words.appendChild(document.createTextNode(s.text));
+      label.appendChild(box);
+      label.appendChild(words);
+      var follow = el("button", "dr-follow", "→");
+      follow.type = "button";
+      follow.title = "Make this the new question";
+      follow.setAttribute("aria-label", "Make this the new question: " + s.text);
+      follow.addEventListener("click", function () {
+        if (busy) return;
+        q.value = s.text;
+        grow();
+        unfold(s.text);
+      });
+      li.appendChild(label);
+      li.appendChild(follow);
+      sparksList.appendChild(li);
+    });
+    sparksBox.hidden = false;
+  }
+
+  function unfold(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    question = text;
+    examples.hidden = true;
+    reset.hidden = false;
+    outBox.hidden = true;
+    setBusy(true);
+    say("Unfolding the questions behind your question...");
+    post({ mode: "unfold", question: question })
+      .then(function (res) { return res.json(); })
+      .then(function (d) {
+        sparks = (d.sparks || []).map(function (s) { return { kind: s.kind, text: s.text, on: true }; });
+        showSparks();
+        say("");
+      })
+      .catch(function (e) { say(e.message, true); })
+      .then(function () { setBusy(false); });
+  }
+
+  function readStream(res) {
+    var reader = res.body.getReader();
+    var decoder = new TextDecoder();
+    var buffer = "";
+    var text = "";
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) return text;
+        buffer += decoder.decode(r.value, { stream: true });
+        var lines = buffer.split("\n");
+        buffer = lines.pop();
+        lines.forEach(function (line) {
+          if (line.indexOf("data:") !== 0) return;
+          var data = line.slice(5).trim();
+          if (!data || data === "[DONE]") return;
+          try {
+            var j = JSON.parse(data);
+            // Prefer the delta: "response" can turn numeric tokens into numbers.
+            var delta = j.choices && j.choices[0] && j.choices[0].delta;
+            var piece = delta && typeof delta.content === "string" ? delta.content : j.response != null ? String(j.response) : "";
+            if (piece) {
+              text += piece;
+              render(out, text.replace(/<\|eot_id\|>[\s\S]*$/, ""));
+            }
+          } catch (e) { /* partial line; ignore */ }
+        });
+        return pump();
+      });
+    }
+    return pump();
+  }
+
+  function dream() {
+    if (busy || !question) return;
+    var kept = sparks.filter(function (s) { return s.on; }).map(function (s) { return { kind: s.kind, text: s.text }; });
+    setBusy(true);
+    outBox.hidden = false;
+    render(out, "...");
+    say("Dreaming. Big answers take 20 to 40 seconds.");
+    post({ mode: "dream", question: question, sparks: kept })
+      .then(readStream)
+      .then(function (full) {
+        full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
+        if (!full) throw new Error("The Dreamer woke up with nothing. Try again.");
+        render(out, full);
+        say("");
+      })
+      .catch(function (e) {
+        render(out, "");
+        outBox.hidden = true;
+        say(e.message, true);
+      })
+      .then(function () { setBusy(false); });
+  }
+
+  // Grow the box with its text, up to a few lines.
+  function grow() {
+    q.style.height = "auto";
+    q.style.height = Math.min(q.scrollHeight, 140) + "px";
+    q.style.overflowY = q.scrollHeight > 140 ? "auto" : "hidden";
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    unfold(q.value);
+  });
+  q.addEventListener("input", grow);
+  q.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      unfold(q.value);
+    }
+  });
+  dreamBtn.addEventListener("click", dream);
+  reroll.addEventListener("click", function () { unfold(question); });
+  reset.addEventListener("click", function () {
+    if (busy) return;
+    question = "";
+    sparks = [];
+    q.value = "";
+    grow();
+    sparksBox.hidden = true;
+    outBox.hidden = true;
+    examples.hidden = false;
+    reset.hidden = true;
+    say("");
+    q.focus();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".dr .ak-chip"), function (b) {
+    b.addEventListener("click", function () {
+      q.value = b.textContent;
+      grow();
+      unfold(b.textContent);
+    });
+  });
+  grow();
+})();

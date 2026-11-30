@@ -1,0 +1,33 @@
+/* The Dreamer (dream.html). Builds on herald.css and the tokens from styles.css. */
+
+.dr { border-color: #6b5bd6; box-shadow: 0 0 34px rgba(140, 120, 255, 0.12); }
+.dr-orb { background: radial-gradient(circle at 35% 30%, #efeaff, #a99bff 45%, #4b3cb0); box-shadow: 0 0 14px rgba(169, 155, 255, 0.4); }
+.dr .herald-head h1 { font-size: 1.35rem; }
+.dr-tag { margin: 2px 0 0; font-size: 0.85rem; color: var(--ink-soft); }
+#dr-q { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 10px 12px; border-radius: 6px; border: 2px solid var(--line); background: var(--paper); color: var(--ink); resize: none; overflow-y: hidden; line-height: 1.4; }
+#dr-q:focus { outline: none; border-color: #a99bff; }
+
+.dr-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dr .ak-chip { font: inherit; font-size: 0.82rem; background: var(--card); color: var(--ink-soft); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; text-align: left; }
+.dr .ak-chip:hover { color: var(--ink); border-color: #a99bff; }
+
+.dr-label { margin: 18px 0 4px; font-size: 1rem; }
+.dr-hint { margin: 0 0 10px; font-size: 0.8rem; color: var(--ink-soft); }
+.dr-sparks { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.dr-spark { display: flex; gap: 10px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-left: 3px solid #a99bff; border-radius: 6px; padding: 8px 10px; }
+.dr-spark.off { opacity: 0.45; }
+.dr-spark label { flex: 1; display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.45; }
+.dr-spark input { margin-top: 4px; accent-color: #a99bff; }
+.dr-kind { display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #c3b9ff; }
+.dr-follow { flex: none; font: inherit; font-size: 0.9rem; background: transparent; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 50%; width: 28px; height: 28px; cursor: pointer; }
+.dr-follow:hover { color: var(--ink); border-color: #a99bff; }
+.dr-actions { display: flex; gap: 10px; align-items: center; }
+.dr-actions .herald-clear { margin-left: 0; }
+
+.dr-out-box { margin-top: 18px; }
+.dr-out { background: linear-gradient(100deg, #26243a, #2c2a26); border: 1px solid var(--line); border-left: 3px solid #a99bff; border-radius: 8px; padding: 14px 16px; font-size: 0.97rem; }
+.dr-out p > strong:only-child { display: block; margin-top: 10px; font-size: 1.05rem; color: #ffd76a; }
+.dr-status { min-height: 1.2em; margin: 10px 0 0; font-size: 0.85rem; color: var(--ink-soft); }
+.dr-status.err { color: #e98b82; }
+.dr-note { max-width: 760px; margin: 12px auto 0; text-align: center; }
+@media (max-width: 520px) { .dr-actions { flex-wrap: wrap; } }

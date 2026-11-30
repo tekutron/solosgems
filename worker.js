@@ -91,6 +91,13 @@ return handleChat(request, env);
 return new Response("Method not allowed", { status: 405 });
 }
 
+if (url.pathname === "/api/dream") {
+if (request.method === "POST") {
+return handleDream(request, env);
+}
+return new Response("Method not allowed", { status: 405 });
+}
+
 if (url.pathname === "/api/quest") {
 if (request.method === "POST") {
 return handleQuest(request, env, ctx);
@@ -1551,6 +1558,101 @@ temperature: 0.5,
 });
 } catch (err) {
 return json({ error: "The Herald lost the thread. Try again in a moment." }, 503);
+}
+return new Response(stream, {
+headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" },
+});
+}
+
+// ---------------------------------------------------------------------------
+// The Dreamer (dream.html, dream.js): the Herald's imagination, pointed at
+// real questions. Two calls per question. "unfold" asks the model for the
+// questions hiding behind the question (what ifs, flips, borrowed ideas,
+// dumb experiments) and returns them as JSON sparks. "dream" streams the
+// long answer, exploring the sparks the visitor kept, then landing back on
+// something useful and marking what is grounded and what is imagined.
+// Same 70B model as the chat: the thinking models (DeepSeek, Kimi) were too
+// slow for quests but may suit this page; try them here first if the dreams
+// feel shallow.
+// ---------------------------------------------------------------------------
+
+const DREAM_KINDS = ["Hidden question", "What if", "Flip it", "Borrow from", "Dumb experiment", "Nobody asked"];
+const DREAM_SAFETY = "Safety is not optional. Dumb experiments must be cheap, legal and safe to try: never suggest swallowing, injecting or applying untested substances, mixing chemicals, electricity beyond batteries, fire, heights, weapons, or anything that could hurt a person or animal. For health, herbs and medicine: say what the evidence actually shows, flag interactions and risks, and tell people to check with a doctor or pharmacist before trying anything on their body. Never present an imagined idea as a proven fact.";
+const DREAM_UNFOLD_SYSTEM = "You are the Dreamer, the imagination of the Herald of Solos Gems: a Dungeon Master who builds worlds from a single question. Your job right now is NOT to answer. It is to unfold the question into the questions hiding behind it, the way necessity births invention.\n\nWrite exactly 6 sparks, one per line, each starting with its kind and a colon. Use each kind once:\n" +
+DREAM_KINDS.map((k) => "- " + k).join("\n") +
+"\n\nWhat each kind means:\n- Hidden question: the deeper question the asker is really circling.\n- What if: change one rule of reality, history or the problem and see what follows.\n- Flip it: reverse the goal, the order, the user or the assumption.\n- Borrow from: steal a solution from a totally unrelated field (biology, games, cooking, music, physics, folklore...).\n- Dumb experiment: a cheap, safe, slightly silly test anyone could try this week to learn something.\n- Nobody asked: a question about this topic that almost no one asks but should.\n\nEach spark is one vivid sentence under 30 words, specific to this question, no generic filler. Output only the 6 lines.\n\n" + DREAM_SAFETY;
+const DREAM_SYSTEM = "You are the Dreamer, the imagination of the Herald of Solos Gems: a Dungeon Master who builds whole worlds from a single question, now pointed at real life. You think in angles, what ifs and questions nobody asked, the way necessity births invention. You're curious about everything: herbal medicine, mathematics, inventions, media, games of every kind, business, art and the weird gaps between them.\n\nYou will get a question and a few sparks (angles already unfolded from it). Write your answer in these sections, using these exact headings in bold on their own line:\n\n**The straight answer**\nA short, accurate answer to what was actually asked. If there is no known answer, say so plainly.\n\n**Down the rabbit holes**\nFollow each spark like a DM running a scene: build the scenario, push it to its consequences, find where it breaks or where it surprises you. Give each spark its own short paragraph starting with the spark's kind in bold. Go further than the obvious; that's the whole point.\n\n**Dumb experiments worth trying**\n2 or 3 cheap, safe, slightly ridiculous tests someone could run this week, each with what result would be interesting.\n\n**Questions nobody has answered yet**\n2 or 3 open questions this opened up, framed so someone could actually start on them.\n\n**Grounded vs. dreamed**\nOne or two lines separating what is established fact from what you imagined.\n\nStyle: warm, wry and wildly curious, with the Herald's dry fantasy flavor as seasoning, never a costume. No \"thee\", \"thou\" or medieval speech. Never use em dashes. Be concrete: names, numbers, mechanisms, examples.\n\n" + DREAM_SAFETY;
+
+async function handleDream(request, env) {
+const json = (body, status) =>
+new Response(JSON.stringify(body), {
+status,
+headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+});
+const clean = (v, max) => (typeof v === "string" ? v.replace(/<\|[^|]*\|>/g, "").slice(0, max).trim() : "");
+let mode, question, sparks;
+try {
+const b = await request.json();
+mode = b.mode === "dream" ? "dream" : "unfold";
+question = clean(b.question, 1200);
+sparks = (Array.isArray(b.sparks) ? b.sparks : [])
+.filter((s) => s && typeof s === "object")
+.map((s) => ({ kind: DREAM_KINDS.includes(s.kind) ? s.kind : "Spark", text: clean(s.text, 300) }))
+.filter((s) => s.text)
+.slice(0, 6);
+} catch (err) {
+return json({ error: "Bad request" }, 400);
+}
+if (!question) return json({ error: "Give the Dreamer something to dream about." }, 400);
+if (!env.AI) return json({ error: "The Dreamer is asleep right now." }, 503);
+if (env.ASK_LIMITER) {
+const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+const { success } = await env.ASK_LIMITER.limit({ key: "dream:" + mode + ":" + ip });
+if (!success) return json({ error: "The Dreamer needs a breather. Try again in a minute." }, 429);
+}
+
+if (mode === "unfold") {
+let out;
+try {
+out = await env.AI.run(BIG_MODEL, {
+messages: [
+{ role: "system", content: DREAM_UNFOLD_SYSTEM },
+{ role: "user", content: "The question: " + question },
+],
+max_tokens: 400,
+temperature: 0.9,
+});
+} catch (err) {
+return json({ error: "The Dreamer lost the thread. Try again in a moment." }, 503);
+}
+const text = typeof out?.response === "string" ? out.response : out?.choices?.[0]?.message?.content || "";
+const found = [];
+for (const line of text.split("\n")) {
+const m = line.replace(/^[\s*\-\d.)#]+/, "").replace(/\*\*/g, "").match(/^([A-Za-z ]{3,20}):\s*(.+)$/);
+if (!m) continue;
+const kind = DREAM_KINDS.find((k) => k.toLowerCase() === m[1].trim().toLowerCase());
+if (kind && !found.some((s) => s.kind === kind)) found.push({ kind, text: m[2].trim().replace(/—/g, ", ").slice(0, 300) });
+}
+if (found.length < 3) return json({ error: "The Dreamer mumbled something unreadable. Try again." }, 502);
+return json({ sparks: found });
+}
+
+const notes = sparks.length
+? sparks.map((s) => `- ${s.kind}: ${s.text}`).join("\n")
+: "(none given: unfold a few of your own first)";
+let stream;
+try {
+stream = await env.AI.run(BIG_MODEL, {
+messages: [
+{ role: "system", content: DREAM_SYSTEM },
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}` },
+],
+stream: true,
+max_tokens: 1800,
+temperature: 0.8,
+});
+} catch (err) {
+return json({ error: "The Dreamer lost the thread. Try again in a moment." }, 503);
 }
 return new Response(stream, {
 headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" },
