@@ -6,6 +6,8 @@
 .dr-tag { margin: 2px 0 0; font-size: 0.85rem; color: var(--ink-soft); }
 #dr-q { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 10px 12px; border-radius: 6px; border: 2px solid var(--line); background: var(--paper); color: var(--ink); resize: none; overflow-y: hidden; line-height: 1.4; }
 #dr-q:focus { outline: none; border-color: #a99bff; }
+#dr-pass { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 10px 12px; border-radius: 6px; border: 2px solid var(--line); background: var(--paper); color: var(--ink); }
+#dr-pass:focus { outline: none; border-color: #a99bff; }
 
 .dr-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .dr .ak-chip { font: inherit; font-size: 0.82rem; background: var(--card); color: var(--ink-soft); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; text-align: left; }

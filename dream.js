@@ -16,6 +16,8 @@
   var outBox = document.getElementById("dr-out-box");
   var out = document.getElementById("dr-out");
   var status = document.getElementById("dr-status");
+  var lock = document.getElementById("dr-lock");
+  var pass = document.getElementById("dr-pass");
   var question = "";
   var sparks = [];
   var busy = false;
@@ -83,6 +85,10 @@
     }).then(function (res) {
       if (res.ok) return res;
       return res.json().catch(function () { return {}; }).then(function (d) {
+        if (res.status === 401) {
+          locked(true);
+          throw new Error("Your session ran out. Unlock again.");
+        }
         throw new Error(d.error || "The Dreamer could not answer. Try again in a moment.");
       });
     });
@@ -196,6 +202,40 @@
       })
       .then(function () { setBusy(false); });
   }
+
+  // The Dreamer is private: it shares the Vault password and session cookie
+  // (checked by the server; nothing secret lives in this file).
+  function locked(on) {
+    lock.hidden = !on;
+    form.hidden = on;
+    examples.hidden = on || !!question;
+    if (on) pass.focus();
+    else q.focus();
+  }
+
+  lock.addEventListener("submit", function (e) {
+    e.preventDefault();
+    say("Checking...");
+    fetch("/api/vault/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ password: pass.value }),
+    })
+      .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, d: d }; }); })
+      .then(function (r) {
+        if (!r.ok || !r.d.ok) throw new Error(r.d.error === "too_many_attempts" ? "Too many tries. Wait a bit." : "Wrong password.");
+        pass.value = "";
+        say("");
+        locked(false);
+      })
+      .catch(function (err) { say(err.message, true); });
+  });
+
+  fetch("/api/vault/status", { credentials: "same-origin" })
+    .then(function (res) { return res.json(); })
+    .then(function (d) { locked(!d.unlocked); })
+    .catch(function () { locked(true); });
 
   // Grow the box with its text, up to a few lines.
   function grow() {

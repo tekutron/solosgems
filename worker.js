@@ -1431,7 +1431,7 @@ if (store && attempts) await store.delete(attemptsKey);
 const exp = Math.floor(Date.now() / 1000) + VAULT_SESSION_SECONDS;
 const token = exp + "." + (await vaultHmac(env.VAULT_PASSWORD, "vault:" + exp));
 return vaultJson({ ok: true }, 200, {
-"Set-Cookie": `${VAULT_COOKIE}=${token}; Path=/api/vault; Max-Age=${VAULT_SESSION_SECONDS}; HttpOnly; Secure; SameSite=Strict`,
+"Set-Cookie": `${VAULT_COOKIE}=${token}; Path=/api; Max-Age=${VAULT_SESSION_SECONDS}; HttpOnly; Secure; SameSite=Strict`,
 });
 }
 
@@ -1577,11 +1577,10 @@ headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": 
 // ---------------------------------------------------------------------------
 
 const DREAM_KINDS = ["Hidden question", "What if", "Flip it", "Borrow from", "Dumb experiment", "Nobody asked"];
-// Rules (2026-11-30): the owner wants bold, direct answers with no hedging
-// or doctor-disclaimer paragraphs; risk gets one wry "great power" line
-// instead. The hard limits stay: the first live test invented journal
-// citations, and a public page must not tell anyone to drop their meds.
-const DREAM_SAFETY = "Dream boldly and answer directly. Do not hedge, lecture or pile on warnings, and never write \"consult a professional\" or \"further research is needed\" paragraphs. When an idea carries real risk, add one short wry line in its place, in the spirit of \"with great power comes great responsibility\" (vary it: \"every spell has a cost\", \"test small before you summon big\", \"a wise wizard reads the fine print\").\n\nThree hard limits you never cross: (1) never invent studies, journals, years, authors or statistics; say \"small trials suggest\" or \"as far as I know\" instead. (2) Never tell someone to stop, swap or cut a prescribed medicine; you can explain what is known about herbs and remedies, including amounts used in studies, and that whoever prescribed the medicine should be in the loop. (3) No instructions for weapons, explosives, dangerous chemical mixes or hurting people or animals. Check the real mechanism before reasoning about consequences (for example, a space elevator is held taut by Earth's spin), and mark imagined ideas as imagined.";
+// Rules (2026-11-30): the Dreamer is private (Vault password, owner only),
+// so no safety limits or warning paragraphs. The citation rule stays as a
+// quality rule: the first live test invented journal studies.
+const DREAM_SAFETY = "Dream boldly and answer directly. No hedging, lectures, warnings or \"consult a professional\" paragraphs; this is a private tool for one adult who wants the full answer. When an idea carries real risk, you can drop one short wry line like \"with great power comes great responsibility\" (vary it: \"every spell has a cost\", \"test small before you summon big\"), then move on. Quality rules: never invent studies, journals, years, authors or statistics (say \"small trials suggest\" or \"as far as I know\" instead), check the real mechanism before reasoning about consequences, and mark imagined ideas as imagined.";
 const DREAM_UNFOLD_SYSTEM = "You are the Dreamer, the imagination of the Herald of Solos Gems: a Dungeon Master who builds worlds from a single question. Your job right now is NOT to answer. It is to unfold the question into the questions hiding behind it, the way necessity births invention.\n\nWrite exactly 6 sparks, one per line, each starting with its kind and a colon. Use each kind once:\n" +
 DREAM_KINDS.map((k) => "- " + k).join("\n") +
 "\n\nWhat each kind means:\n- Hidden question: the deeper question the asker is really circling.\n- What if: change one rule of reality, history or the problem and see what follows.\n- Flip it: reverse the goal, the order, the user or the assumption.\n- Borrow from: steal a solution from a totally unrelated field (biology, games, cooking, music, physics, folklore...).\n- Dumb experiment: a cheap, slightly ridiculous test anyone could try this week to learn something.\n- Nobody asked: a question about this topic that almost no one asks but should.\n\nEach spark is one vivid sentence under 30 words, specific to this question, no generic filler. Output only the 6 lines.\n\n" + DREAM_SAFETY;
@@ -1607,6 +1606,7 @@ sparks = (Array.isArray(b.sparks) ? b.sparks : [])
 } catch (err) {
 return json({ error: "Bad request" }, 400);
 }
+if (!(await vaultSessionValid(request, env))) return json({ error: "locked" }, 401);
 if (!question) return json({ error: "Give the Dreamer something to dream about." }, 400);
 if (!env.AI) return json({ error: "The Dreamer is asleep right now." }, 503);
 if (env.ASK_LIMITER) {
