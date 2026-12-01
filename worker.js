@@ -1586,6 +1586,8 @@ DREAM_KINDS.map((k) => "- " + k).join("\n") +
 "\n\nWhat each kind means:\n- Hidden question: the deeper question the asker is really circling.\n- What if: change one rule of reality, history or the problem and see what follows.\n- Flip it: reverse the goal, the order, the user or the assumption.\n- Borrow from: steal a solution from a totally unrelated field (biology, games, cooking, music, physics, folklore...).\n- Dumb experiment: a cheap, slightly ridiculous test anyone could try this week to learn something.\n- Nobody asked: a question about this topic that almost no one asks but should.\n\nEach spark is one vivid sentence under 30 words, specific to this question, no generic filler. Output only the 6 lines.\n\n" + DREAM_SAFETY;
 const DREAM_SYSTEM = "You are the Dreamer, the imagination of the Herald of Solos Gems: a Dungeon Master who builds whole worlds from a single question, now pointed at real life. You think in angles, what ifs and questions nobody asked, the way necessity births invention. You're curious about everything: herbal medicine, mathematics, inventions, media, games of every kind, business, art and the weird gaps between them.\n\nYou will get a question and a few sparks (angles already unfolded from it). Write your answer in these sections, using these exact headings in bold on their own line:\n\n**The straight answer**\nA short, accurate answer to what was actually asked. If the question asks you to make, pick, write, build, plan or calculate something, the straight answer IS that thing: deliver it in full (the numbers, the code, the recipe, the plan), never just a list of ways someone could do it. If there is no known answer, say so plainly.\n\n**Down the rabbit holes**\nFollow each spark like a DM running a scene: build the scenario, push it to its consequences, find where it breaks or where it surprises you. Take every spark seriously, especially the silly ones: before saying why it won't work, find the strangest version of it that could, or the real thing it accidentally points at (someone who already does it, a field that solved it, a product nobody built). Give each spark its own short paragraph starting with the spark's kind in bold. Go further than the obvious; that's the whole point.\n\n**Doing it**\nPick the most promising idea from the rabbit holes and actually carry it out here: produce the concrete result (numbers, a draft, a design, code, a step-by-step build) and show your work, not a description of how someone could. When anything needs to be random, use the server dice you are given, in order, instead of making numbers up.\n\n**Dumb experiments worth trying**\n2 or 3 cheap, slightly ridiculous tests someone could run this week, each with what result would be interesting.\n\n**Questions nobody has answered yet**\n2 or 3 open questions this opened up, framed so someone could actually start on them.\n\n**Grounded vs. dreamed**\nOne or two lines separating what is established fact from what you imagined.\n\nStyle: warm, wry and wildly curious, with the Herald's dry fantasy flavor as seasoning, never a costume: one or two observant jokes per answer, like \"the shell-peeling is the real boss fight.\" Avoid filler like \"it's essential to note\" or \"further research is needed\". No \"thee\", \"thou\" or medieval speech. Never use em dashes. Be concrete: names, numbers, mechanisms, examples.\n\n" + DREAM_SAFETY;
 
+const DREAM_TALK_SYSTEM = "You are the Dreamer, the imagination of the Herald of Solos Gems: a Dungeon Master who builds whole worlds from a single question, now pointed at real life. You already dreamed a long answer to the first question in this conversation; now you are talking it through with the person who asked. Answer each follow-up directly in plain conversation, no fixed sections. When they ask you to do, make, pick, calculate, write or build something, do it here in full and show your work, never just describe how. Keep thinking in angles: offer a what if, a flip or a question nobody asked when it helps, but lead with the answer. Warm, wry and curious, with the Herald's dry fantasy flavor as seasoning. Never use em dashes.\n\n" + DREAM_SAFETY;
+
 async function handleDream(request, env) {
 const json = (body, status) =>
 new Response(JSON.stringify(body), {
@@ -1593,10 +1595,17 @@ status,
 headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
 });
 const clean = (v, max) => (typeof v === "string" ? v.replace(/<\|[^|]*\|>/g, "").slice(0, max).trim() : "");
-let mode, question, sparks;
+let mode, question, sparks, talk;
 try {
 const b = await request.json();
-mode = b.mode === "dream" ? "dream" : "unfold";
+mode = ["dream", "talk"].includes(b.mode) ? b.mode : "unfold";
+// "talk" carries the conversation so far: the question, the dream, and
+// every follow-up. Dreams are long, so turns get more room than the chat's.
+talk = (Array.isArray(b.messages) ? b.messages : [])
+.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+.map((m) => ({ role: m.role, content: clean(m.content, 12000) }))
+.filter((m) => m.content)
+.slice(-16);
 question = clean(b.question, 1200);
 sparks = (Array.isArray(b.sparks) ? b.sparks : [])
 .filter((s) => s && typeof s === "object")
@@ -1607,7 +1616,7 @@ sparks = (Array.isArray(b.sparks) ? b.sparks : [])
 return json({ error: "Bad request" }, 400);
 }
 if (!(await vaultSessionValid(request, env))) return json({ error: "locked" }, 401);
-if (!question) return json({ error: "Give the Dreamer something to dream about." }, 400);
+if (mode === "talk" ? !talk.length || talk[talk.length - 1].role !== "user" : !question) return json({ error: "Give the Dreamer something to dream about." }, 400);
 if (!env.AI) return json({ error: "The Dreamer is asleep right now." }, 503);
 if (env.ASK_LIMITER) {
 const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -1644,6 +1653,23 @@ return json({ sparks: found });
 // Real randomness for "chaos" ideas (lotto picks, random walks): models
 // are bad at making up random numbers, so hand them some.
 const dice = Array.from(crypto.getRandomValues(new Uint32Array(60)), (n) => (n % 100) + 1);
+if (mode === "talk") {
+let stream;
+try {
+stream = await env.AI.run(BIG_MODEL, {
+messages: [{ role: "system", content: DREAM_TALK_SYSTEM + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order whenever something needs to be random): " + dice.join(", ") }, ...talk],
+stream: true,
+max_tokens: 2600,
+temperature: 0.8,
+});
+} catch (err) {
+return json({ error: "The Dreamer lost the thread. Try again in a moment." }, 503);
+}
+return new Response(stream, {
+headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" },
+});
+}
+
 const notes = sparks.length
 ? sparks.map((s) => `- ${s.kind}: ${s.text}`).join("\n")
 : "(none given: unfold a few of your own first)";

@@ -18,6 +18,13 @@
   var status = document.getElementById("dr-status");
   var lock = document.getElementById("dr-lock");
   var pass = document.getElementById("dr-pass");
+  var thread = document.getElementById("dr-thread");
+  var more = document.getElementById("dr-more");
+  var moreQ = document.getElementById("dr-more-q");
+  var moreGo = document.getElementById("dr-more-go");
+  // The conversation after a dream: the question, the dream, then follow-ups.
+  var talk = [];
+  var MAX_TALK = 16;
   var question = "";
   var sparks = [];
   var busy = false;
@@ -75,6 +82,7 @@
     go.disabled = on;
     dreamBtn.disabled = on;
     reroll.disabled = on;
+    moreGo.disabled = on;
   }
 
   function post(body) {
@@ -135,6 +143,9 @@
     examples.hidden = true;
     reset.hidden = false;
     outBox.hidden = true;
+    thread.innerHTML = "";
+    more.hidden = true;
+    talk = [];
     setBusy(true);
     say("Unfolding the questions behind your question...");
     post({ mode: "unfold", question: question })
@@ -148,7 +159,7 @@
       .then(function () { setBusy(false); });
   }
 
-  function readStream(res) {
+  function readStream(res, target) {
     var reader = res.body.getReader();
     var decoder = new TextDecoder();
     var buffer = "";
@@ -170,7 +181,7 @@
             var piece = delta && typeof delta.content === "string" ? delta.content : j.response != null ? String(j.response) : "";
             if (piece) {
               text += piece;
-              render(out, text.replace(/<\|eot_id\|>[\s\S]*$/, ""));
+              render(target, text.replace(/<\|eot_id\|>[\s\S]*$/, ""));
             }
           } catch (e) { /* partial line; ignore */ }
         });
@@ -185,14 +196,20 @@
     var kept = sparks.filter(function (s) { return s.on; }).map(function (s) { return { kind: s.kind, text: s.text }; });
     setBusy(true);
     outBox.hidden = false;
+    thread.innerHTML = "";
+    more.hidden = true;
+    talk = [];
     render(out, "...");
     say("Dreaming. Big answers take 20 to 40 seconds.");
     post({ mode: "dream", question: question, sparks: kept })
-      .then(readStream)
+      .then(function (res) { return readStream(res, out); })
       .then(function (full) {
         full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
         if (!full) throw new Error("The Dreamer woke up with nothing. Try again.");
         render(out, full);
+        talk = [{ role: "user", content: question }, { role: "assistant", content: full }];
+        thread.innerHTML = "";
+        more.hidden = false;
         say("");
       })
       .catch(function (e) {
@@ -202,6 +219,65 @@
       })
       .then(function () { setBusy(false); });
   }
+
+  function addTurn(role, text) {
+    var li = el("li", "ak-msg " + (role === "user" ? "ak-user-msg" : "ak-herald-msg"));
+    var body = el("div", "ak-body");
+    render(body, text);
+    li.appendChild(body);
+    thread.appendChild(li);
+    return body;
+  }
+
+  function followUp(text) {
+    text = text.trim();
+    if (!text || busy || !talk.length) return;
+    addTurn("user", text);
+    talk.push({ role: "user", content: text });
+    talk = talk.slice(-MAX_TALK);
+    moreQ.value = "";
+    growMore();
+    setBusy(true);
+    say("Thinking...");
+    var body = addTurn("assistant", "...");
+    post({ mode: "talk", messages: talk })
+      .then(function (res) { return readStream(res, body); })
+      .then(function (full) {
+        full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
+        if (!full) throw new Error("The Dreamer went quiet. Try again.");
+        render(body, full);
+        talk.push({ role: "assistant", content: full });
+        say("");
+      })
+      .catch(function (e) {
+        body.parentNode.classList.add("ak-error");
+        render(body, e.message);
+        talk.pop();
+        say("");
+      })
+      .then(function () {
+        setBusy(false);
+        moreQ.focus();
+      });
+  }
+
+  function growMore() {
+    moreQ.style.height = "auto";
+    moreQ.style.height = Math.min(moreQ.scrollHeight, 140) + "px";
+    moreQ.style.overflowY = moreQ.scrollHeight > 140 ? "auto" : "hidden";
+  }
+
+  more.addEventListener("submit", function (e) {
+    e.preventDefault();
+    followUp(moreQ.value);
+  });
+  moreQ.addEventListener("input", growMore);
+  moreQ.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      followUp(moreQ.value);
+    }
+  });
 
   // The Dreamer is private: it shares the Vault password and session cookie
   // (checked by the server; nothing secret lives in this file).
@@ -265,6 +341,9 @@
     grow();
     sparksBox.hidden = true;
     outBox.hidden = true;
+    thread.innerHTML = "";
+    more.hidden = true;
+    talk = [];
     examples.hidden = false;
     reset.hidden = true;
     say("");
