@@ -1764,7 +1764,7 @@ try {
 const gp = await fetch(`https://patents.google.com/patent/US${m.patentNumber}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SolosGems/1.0)" } });
 const html = await gp.text();
 const dl = await (await fetch(`https://api.uspto.gov/api/v1/patent/applications/${r.applicationNumberText}/documents`, { headers: { "X-API-KEY": env.USPTO_KEY, Accept: "application/json" } })).text();
-dreamPatent.debug = dl.slice(0, 3000);
+dreamPatent.debug = JSON.parse(dl).documentBag.map((d) => d.documentCode + ":" + d.downloadOptionBag.map((o) => o.mimeTypeIdentifier).join("/")).join(" ");
 const clean = (t) => (t || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const abs = clean((html.match(/name="DC\.description" content="([^"]*)"/) || [])[1]);
 const claim = clean((html.match(/class="claim"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/) || [])[1]);
