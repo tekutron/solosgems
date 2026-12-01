@@ -179,6 +179,8 @@
             // Prefer the delta: "response" can turn numeric tokens into numbers.
             var delta = j.choices && j.choices[0] && j.choices[0].delta;
             var piece = delta && typeof delta.content === "string" ? delta.content : j.response != null ? String(j.response) : "";
+            // Kimi thinks out loud first (reasoning_content); show that it's working.
+            if (!text && !piece && delta && (delta.reasoning_content || delta.reasoning)) render(target, "Thinking it through...");
             if (piece) {
               text += piece;
               render(target, text.replace(/<\|eot_id\|>[\s\S]*$/, ""));
@@ -200,7 +202,7 @@
     more.hidden = true;
     talk = [];
     render(out, "...");
-    say("Dreaming. Big answers take 20 to 40 seconds.");
+    say("Dreaming. The Dreamer thinks before it writes, so big answers take a minute or two.");
     post({ mode: "dream", question: question, sparks: kept })
       .then(function (res) { return readStream(res, out); })
       .then(function (full) {

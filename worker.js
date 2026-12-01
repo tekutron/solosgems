@@ -1633,6 +1633,11 @@ if (heads.length) out += " Recent tech headlines from the Solos Gems news feed (
 return out;
 }
 
+// The Dreamer runs on Kimi K2.6 (switched from Llama 3.3 70B on 2026-11-30):
+// a thinking model, too slow for the Herald's game turns (see BIG_MODEL) but
+// worth the wait here, where depth matters more than speed. It reasons before
+// answering and the reasoning counts against max_tokens, so budgets are large.
+const DREAM_MODEL = "@cf/moonshotai/kimi-k2.6";
 // Set to true to put the Dreamer back behind the Vault password.
 const DREAM_PRIVATE = false;
 async function handleDream(request, env) {
@@ -1674,12 +1679,12 @@ if (!success) return json({ error: "The Dreamer needs a breather. Try again in a
 if (mode === "unfold") {
 let out;
 try {
-out = await env.AI.run(BIG_MODEL, {
+out = await env.AI.run(DREAM_MODEL, {
 messages: [
 { role: "system", content: DREAM_UNFOLD_SYSTEM },
 { role: "user", content: "The question: " + question },
 ],
-max_tokens: 400,
+max_tokens: 6000,
 temperature: 0.9,
 });
 } catch (err) {
@@ -1703,10 +1708,10 @@ const dice = Array.from(crypto.getRandomValues(new Uint32Array(60)), (n) => (n %
 if (mode === "talk") {
 let stream;
 try {
-stream = await env.AI.run(BIG_MODEL, {
+stream = await env.AI.run(DREAM_MODEL, {
 messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 2)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
 stream: true,
-max_tokens: 2600,
+max_tokens: 16000,
 temperature: 0.8,
 });
 } catch (err) {
@@ -1722,7 +1727,7 @@ const notes = sparks.length
 : "(none given: unfold a few of your own first)";
 let stream;
 try {
-stream = await env.AI.run(BIG_MODEL, {
+stream = await env.AI.run(DREAM_MODEL, {
 messages: [
 { role: "system", content: DREAM_SYSTEM },
 // The lenses sit next to the question: Llama follows them far better there
@@ -1730,7 +1735,7 @@ messages: [
 { role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 4)}\n\nRemember: name at least two lenses as you use them, and land at least one genuinely funny line.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
 ],
 stream: true,
-max_tokens: 2600,
+max_tokens: 16000,
 temperature: 0.8,
 });
 } catch (err) {
