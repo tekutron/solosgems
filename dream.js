@@ -226,6 +226,7 @@
     render(body, text);
     li.appendChild(body);
     thread.appendChild(li);
+    if (role === "user") li.scrollIntoView({ behavior: "smooth", block: "start" });
     return body;
   }
 
