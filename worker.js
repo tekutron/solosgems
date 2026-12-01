@@ -1633,6 +1633,8 @@ if (heads.length) out += " Recent tech headlines from the Solos Gems news feed (
 return out;
 }
 
+// Set to true to put the Dreamer back behind the Vault password.
+const DREAM_PRIVATE = false;
 async function handleDream(request, env) {
 const json = (body, status) =>
 new Response(JSON.stringify(body), {
@@ -1660,7 +1662,7 @@ sparks = (Array.isArray(b.sparks) ? b.sparks : [])
 } catch (err) {
 return json({ error: "Bad request" }, 400);
 }
-if (!(await vaultSessionValid(request, env))) return json({ error: "locked" }, 401);
+if (DREAM_PRIVATE && !(await vaultSessionValid(request, env))) return json({ error: "locked" }, 401);
 if (mode === "talk" ? !talk.length || talk[talk.length - 1].role !== "user" : !question) return json({ error: "Give the Dreamer something to dream about." }, 400);
 if (!env.AI) return json({ error: "The Dreamer is asleep right now." }, 503);
 if (env.ASK_LIMITER) {

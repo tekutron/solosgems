@@ -309,10 +309,9 @@
       .catch(function (err) { say(err.message, true); });
   });
 
-  fetch("/api/vault/status", { credentials: "same-origin" })
-    .then(function (res) { return res.json(); })
-    .then(function (d) { locked(!d.unlocked); })
-    .catch(function () { locked(true); });
+  // Open for now (DREAM_PRIVATE in worker.js). To lock it again, flip that
+  // and restore the check: fetch("/api/vault/status") then locked(!d.unlocked).
+  locked(false);
 
   // Grow the box with its text, up to a few lines.
   function grow() {
