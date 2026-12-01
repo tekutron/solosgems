@@ -1749,14 +1749,17 @@ const old = rnd(2) === 0;
 const y = new Date().getUTCFullYear();
 const oy = 1976 + rnd(30);
 const [from, to] = old ? [`${oy}-01-01`, `${oy}-12-31`] : [`${y - 2}-01-01`, `${y}-12-31`];
+// A random page of matches; narrow searches may have fewer, so retry from the start.
+const search = async (offset) => {
 const res = await fetch("https://api.uspto.gov/api/v1/patent/applications/search", {
 method: "POST",
 headers: { "X-API-KEY": env.USPTO_KEY, "Content-Type": "application/json", Accept: "application/json" },
-body: JSON.stringify({ q: `applicationMetaData.inventionTitle:${word}`, rangeFilters: [{ field: "applicationMetaData.grantDate", valueFrom: from, valueTo: to }], pagination: { offset: rnd(50), limit: 10 } }),
+body: JSON.stringify({ q: `applicationMetaData.inventionTitle:${word}`, rangeFilters: [{ field: "applicationMetaData.grantDate", valueFrom: from, valueTo: to }], pagination: { offset, limit: 10 } }),
 });
-if (!res.ok) return null;
 // Utility patents only: design (D) and plant (PP) patents protect looks, not how things work.
-const r = ((await res.json()).patentFileWrapperDataBag || []).find((x) => x.applicationMetaData && /^\d/.test(String(x.applicationMetaData.patentNumber || "")));
+return res.ok ? ((await res.json()).patentFileWrapperDataBag || []).find((x) => x.applicationMetaData && /^\d/.test(String(x.applicationMetaData.patentNumber || ""))) : null;
+};
+const r = (await search(rnd(50))) || (await search(0));
 const m = r && r.applicationMetaData;
 if (!m || !m.inventionTitle) return null;
 // The record has no abstract. Newer filings carry the abstract and claims
