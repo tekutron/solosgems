@@ -1738,8 +1738,47 @@ return m ? JSON.parse(m[0]) : null;
 return null;
 }
 }
+// A random US patent from the USPTO Open Data Portal (needs the USPTO_KEY
+// secret). Half the time a recent grant, half the time one old enough
+// (filed before 2006) to have expired and be free for anyone to build.
+const DREAM_PATENT_WORDS = ["battery", "sensor", "drone", "robot", "solar", "engine", "pump", "valve", "lens", "antenna", "motor", "filter", "catheter", "implant", "prosthetic", "bicycle", "toy", "game", "garden", "irrigation", "water", "heat", "cooling", "magnet", "laser", "ultrasound", "fabric", "concrete", "glass", "printer", "camera", "speaker", "wheel", "boat", "aircraft", "rocket", "telescope", "microscope", "insulin", "bandage", "brain", "hearing", "farm", "seed", "kitchen", "lock", "chip", "circuit", "memory", "wind", "hydrogen", "rope", "tool", "musical"];
+async function dreamPatent(env) {
+const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const word = DREAM_PATENT_WORDS[rnd(DREAM_PATENT_WORDS.length)];
+const old = rnd(2) === 0;
+const y = new Date().getUTCFullYear();
+const [from, to] = old ? [`${1976 + rnd(28)}-01-01`, "2005-12-31"] : [`${y - 2}-01-01`, `${y}-12-31`];
+const res = await fetch("https://api.uspto.gov/api/v1/patent/applications/search", {
+method: "POST",
+headers: { "X-API-KEY": env.USPTO_KEY, "Content-Type": "application/json", Accept: "application/json" },
+body: JSON.stringify({ q: `applicationMetaData.inventionTitle:${word}`, rangeFilters: [{ field: "applicationMetaData.grantDate", valueFrom: from, valueTo: to }], pagination: { offset: rnd(50), limit: 1 } }),
+});
+if (!res.ok) return null;
+const r = ((await res.json()).patentFileWrapperDataBag || [])[0];
+const m = r && r.applicationMetaData;
+if (!m || !m.inventionTitle) return null;
+// Pull an abstract or summary if the record carries one, wherever it sits.
+let extra = "";
+JSON.stringify(r, (k, v) => { if (!extra && /abstract|summary/i.test(k) && typeof v === "string" && v.length > 80) extra = v; return v; });
+const filed = String(m.filingDate || "").slice(0, 4);
+const expired = filed && Number(filed) + 20 <= y;
+const status = expired ? `expired (filed ${filed}), free for anyone to build` : `likely active until about ${Number(filed || y) + 20}`;
+return {
+source: "US patent",
+text: `US ${m.patentNumber || r.applicationNumberText}: ${m.inventionTitle} (granted ${m.grantDate || "?"}, ${status}).${extra ? " " + extra.slice(0, 1000) : ""}`,
+link: m.patentNumber ? `https://patents.google.com/patent/US${m.patentNumber}` : "",
+note: expired
+? "\n\nThis patent has expired, so its invention is free to build. Learn from it freely, ask what it got right that nobody built on, and improve it."
+: "\n\nThis patent is probably still active. Learn from it freely, then make your own version different enough that it would not infringe: change the mechanism, materials, or arrangement its main claim depends on, not just the name, and say briefly what you changed. Check the actual claims before anyone sells it.",
+};
+}
+
 async function dreamInspiration(env, origin) {
-const roll = crypto.getRandomValues(new Uint32Array(1))[0] % 4;
+const roll = crypto.getRandomValues(new Uint32Array(1))[0] % (env.USPTO_KEY ? 5 : 4);
+if (roll === 4) {
+const p = await dreamPatent(env).catch(() => null);
+if (p) return p;
+}
 // Half the time it builds on its own past studies: an open question or a
 // lesson from an earlier dream, so its ideas compound instead of resetting.
 if (roll === 3 && env.NEWS) {
@@ -1804,7 +1843,7 @@ const dice = Array.from(crypto.getRandomValues(new Uint32Array(60)), (n) => (n %
 const aOut = await env.AI.run(DREAM_MODEL, {
 messages: [
 { role: "system", content: DREAM_SYSTEM },
-{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n(none given: unfold a few of your own first)\n\nWhere this question came from (${spark.source}): ${spark.text.slice(0, 800)}${await dreamContext(env, origin, 6)}${await dreamLookup(env, origin, question, 13)}\n\nThis is your own study session, so keep it concise (about 900 words, short sections, no padding). Piece together facts from different fields into an answer; where no known solution exists, develop your own original one step by step and mark it as yours. Imagine hard, believe first, and end with the open questions it raised.\n\nServer dice (use only when something genuinely needs to be random): ${dice.join(", ")}` },
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n(none given: unfold a few of your own first)\n\nWhere this question came from (${spark.source}): ${spark.text.slice(0, 800)}${spark.note || ""}${await dreamContext(env, origin, 6)}${await dreamLookup(env, origin, question, 13)}\n\nThis is your own study session, so keep it concise (about 900 words, short sections, no padding). Piece together facts from different fields into an answer; where no known solution exists, develop your own original one step by step and mark it as yours. Imagine hard, believe first, and end with the open questions it raised.\n\nServer dice (use only when something genuinely needs to be random): ${dice.join(", ")}` },
 ],
 max_tokens: 20000,
 temperature: 0.8,
@@ -1861,6 +1900,11 @@ dreamNotesCache = null;
 async function handleDreamJournal(request, env) {
 const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 if (!env.NEWS) return json({ items: [], learned: 0 });
+// ?patent=1 checks the patent source: one random patent spark, or why not.
+if (new URL(request.url).searchParams.get("patent")) {
+if (!env.USPTO_KEY) return json({ error: "USPTO_KEY secret is not set" });
+return json((await dreamPatent(env).catch((e) => ({ error: String(e) }))) || { error: "no patent came back" });
+}
 // POST runs one study session now, at most once every 10 minutes.
 if (request.method === "POST") {
 const last = Number((await env.NEWS.get("dreamer:last-manual")) || 0);
