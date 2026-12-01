@@ -91,6 +91,9 @@ return handleChat(request, env);
 return new Response("Method not allowed", { status: 405 });
 }
 
+if (url.pathname === "/api/dream/journal") {
+return handleDreamJournal(request, env);
+}
 if (url.pathname === "/api/dream") {
 if (request.method === "POST") {
 return handleDream(request, env);
@@ -242,6 +245,11 @@ return new Response("Not found", { status: 404 });
 },
 
 async scheduled(event, env, ctx) {
+// The Dreamer's self-study runs on its own, more frequent cron.
+if (event.cron === DREAM_LEARN_CRON) {
+ctx.waitUntil(dreamerLearn(env).catch(() => {}));
+return;
+}
 ctx.waitUntil(gatherNews(env));
 ctx.waitUntil(gatherRealms(env));
 },
@@ -1636,7 +1644,7 @@ function dreamWords(text) {
 return String(text || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !DREAM_STOP.has(w)).map((w) => (w.length > 4 ? w.replace(/(ies|es|s)$/, "") : w));
 }
 async function dreamLookup(env, origin, query, max) {
-const lib = await dreamLibrary(env, origin);
+const lib = (await dreamLibrary(env, origin)).concat(await dreamLearned(env));
 if (!lib.length) return "";
 const q = new Set(dreamWords(query));
 const scored = [];
@@ -1682,6 +1690,138 @@ if (heads.length) out += " Recent tech headlines from the Solos Gems news feed (
 }
 }
 return out;
+}
+
+// The Dreamer's self-study. Every two hours (DREAM_LEARN_CRON) it picks a
+// spark of inspiration (a new arXiv paper, a news headline or a few random
+// library entries), asks itself an imaginative, unsolved but feasible
+// question, dreams a full answer with its library, then distills 3 lessons
+// into new library entries ("Self-learned"). Questions and answers go in a
+// journal (GET /api/dream/journal, shown on dream.html). Both live in the
+// NEWS KV namespace under dreamer: keys.
+const DREAM_LEARN_CRON = "30 */2 * * *";
+const DREAM_ARXIV = ["cs.AI", "cs.RO", "cs.HC", "eess.SY", "physics.app-ph", "physics.med-ph", "cond-mat.mtrl-sci", "q-bio.QM", "q-bio.BM", "astro-ph.IM", "econ.GN", "cs.CR", "cs.AR", "physics.soc-ph"];
+let dreamLearnedCache = null;
+let dreamLearnedAt = 0;
+async function dreamLearned(env) {
+if (dreamLearnedCache && Date.now() - dreamLearnedAt < 600000) return dreamLearnedCache;
+let list = [];
+try {
+list = JSON.parse((env.NEWS && (await env.NEWS.get("dreamer:learned"))) || "[]");
+} catch (err) {
+// none yet
+}
+dreamLearnedCache = list.map((e) => ({ ...e, words: new Set(dreamWords(e.t)), keys: new Set((e.k || []).flatMap((k) => dreamWords(k))) }));
+dreamLearnedAt = Date.now();
+return dreamLearnedCache;
+}
+function dreamText(out) {
+const t = typeof out?.response === "string" ? out.response : out?.choices?.[0]?.message?.content || "";
+return t.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+}
+function dreamJson(text, open) {
+const m = text.match(open === "[" ? /\[[\s\S]*\]/ : /\{[\s\S]*\}/);
+try {
+return m ? JSON.parse(m[0]) : null;
+} catch (err) {
+return null;
+}
+}
+async function dreamInspiration(env, origin) {
+const roll = crypto.getRandomValues(new Uint32Array(1))[0] % 3;
+if (roll === 0) {
+const cat = DREAM_ARXIV[crypto.getRandomValues(new Uint32Array(1))[0] % DREAM_ARXIV.length];
+try {
+const res = await fetch(`https://export.arxiv.org/api/query?search_query=cat:${cat}&sortBy=submittedDate&sortOrder=descending&max_results=20`, { headers: { "User-Agent": "SolosGems-Dreamer/1.0 (solosgems.com)" } });
+const xml = await res.text();
+const entries = xml.split("<entry>").slice(1);
+if (entries.length) {
+const e = entries[crypto.getRandomValues(new Uint32Array(1))[0] % entries.length];
+const tag = (n) => ((e.match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`)) || [])[1] || "").replace(/\s+/g, " ").trim();
+return { source: "arXiv " + cat, text: tag("title") + ": " + tag("summary").slice(0, 1200), link: tag("id") };
+}
+} catch (err) {
+// fall through to the library
+}
+}
+if (roll === 1 && env.NEWS) {
+try {
+const items = JSON.parse((await env.NEWS.get("latest")) || "{}").items || [];
+if (items.length) {
+const it = items[crypto.getRandomValues(new Uint32Array(1))[0] % Math.min(items.length, 30)];
+return { source: "News", text: String(it.title || "") + ". " + String(it.excerpt || it.summary || "").slice(0, 600), link: it.link || "" };
+}
+} catch (err) {
+// fall through
+}
+}
+const lib = await dreamLibrary(env, origin);
+const picks = Array.from({ length: 3 }, () => lib[crypto.getRandomValues(new Uint32Array(1))[0] % lib.length]).filter(Boolean);
+return { source: "Library", text: picks.map((e) => e.d + ": " + e.t).join("\n"), link: "" };
+}
+async function dreamerLearn(env) {
+if (!env.AI || !env.NEWS) return { error: "no AI or KV" };
+const origin = "https://solosgems.com";
+const journal = JSON.parse((await env.NEWS.get("dreamer:journal")) || "[]");
+const spark = await dreamInspiration(env, origin);
+const recent = journal.slice(0, 20).map((j) => "- " + j.question).join("\n") || "(none yet)";
+const qOut = await env.AI.run(DREAM_MODEL, {
+messages: [
+{ role: "system", content: "You are the Dreamer, studying on your own between conversations. From a spark of inspiration, invent ONE question worth a full dream: imaginative, not yet solved (or solved badly), but feasible for a determined tinkerer, inventor, scientist or small team with today's tools. It can be about technology, science, medicine, nature, games, art, money, everyday life or anything else the spark points at. Make it specific and exciting, under 40 words, and different from the recent questions. Reply with JSON only: {\"question\": \"...\"}" },
+{ role: "user", content: `Spark (${spark.source}):\n${spark.text}\n\nRecent questions you already studied:\n${recent}` },
+],
+max_tokens: 6000,
+temperature: 1,
+});
+const question = String(dreamJson(dreamText(qOut), "{")?.question || "").slice(0, 400).trim();
+if (!question) return { error: "no question" };
+const dice = Array.from(crypto.getRandomValues(new Uint32Array(60)), (n) => (n % 100) + 1);
+const aOut = await env.AI.run(DREAM_MODEL, {
+messages: [
+{ role: "system", content: DREAM_SYSTEM },
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n(none given: unfold a few of your own first)\n\nWhere this question came from (${spark.source}): ${spark.text.slice(0, 800)}${await dreamContext(env, origin, 6)}${await dreamLookup(env, origin, question, 13)}\n\nRemember: imagine hard, believe first, and build the most promising path in full.\n\nServer dice (use only when something genuinely needs to be random): ${dice.join(", ")}` },
+],
+max_tokens: 32000,
+temperature: 0.8,
+});
+const answer = dreamText(aOut);
+if (answer.length < 400) return { error: "no answer" };
+const lOut = await env.AI.run(DREAM_MODEL, {
+messages: [
+{ role: "system", content: "Distill a dream into lessons for your own library. Write 3 entries, each a reusable technique, insight or build idea from the dream that would help with OTHER future questions too. Only keep what is real or clearly marked as an untested idea; no invented facts or numbers. Reply with a JSON array only: [{\"t\": \"1 to 3 sentences, max 350 characters, ending with Use it: ...\", \"k\": [\"5 to 10 lowercase keywords a future question would contain\"]}]" },
+{ role: "user", content: `Question: ${question}\n\nDream:\n${answer.slice(0, 20000)}` },
+],
+max_tokens: 6000,
+temperature: 0.4,
+});
+const lessons = (dreamJson(dreamText(lOut), "[") || [])
+.filter((e) => e && typeof e.t === "string" && e.t.length > 30)
+.slice(0, 3)
+.map((e) => ({ d: "Self-learned", t: e.t.replace(/\s*—\s*/g, ", ").slice(0, 400), k: (Array.isArray(e.k) ? e.k : []).map(String).slice(0, 10), q: question.slice(0, 120) }));
+const learned = JSON.parse((await env.NEWS.get("dreamer:learned")) || "[]");
+await env.NEWS.put("dreamer:learned", JSON.stringify(lessons.concat(learned).slice(0, 3000)));
+journal.unshift({ at: new Date().toISOString(), question, source: spark.source, link: spark.link, spark: spark.text.slice(0, 300), answer, lessons: lessons.map((l) => l.t) });
+await env.NEWS.put("dreamer:journal", JSON.stringify(journal.slice(0, 150)));
+dreamLearnedCache = null;
+return { question, lessons: lessons.length };
+}
+async function handleDreamJournal(request, env) {
+const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+if (!env.NEWS) return json({ items: [], learned: 0 });
+// POST runs one study session now, at most once every 10 minutes.
+if (request.method === "POST") {
+const last = Number((await env.NEWS.get("dreamer:last-manual")) || 0);
+if (Date.now() - last < 600000) return json({ error: "The Dreamer studied recently. Try again in a few minutes." }, 429);
+await env.NEWS.put("dreamer:last-manual", String(Date.now()));
+try {
+return json(await dreamerLearn(env));
+} catch (err) {
+return json({ error: "Study session failed.", detail: String(err && err.message || err).slice(0, 200) }, 500);
+}
+}
+const items = JSON.parse((await env.NEWS.get("dreamer:journal")) || "[]");
+const learned = JSON.parse((await env.NEWS.get("dreamer:learned")) || "[]").length;
+return json({ items: items.slice(0, 50), learned });
 }
 
 // The Dreamer runs on DeepSeek V4.1 Flash, picked 2026-11-30 in a live

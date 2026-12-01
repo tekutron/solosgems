@@ -360,5 +360,39 @@
       unfold(b.textContent);
     });
   });
+  // The Dreamer's own study journal (GET /api/dream/journal).
+  var journal = document.getElementById("dr-journal");
+  var study = document.getElementById("dr-study");
+  function loadJournal() {
+    fetch("/api/dream/journal").then(function (r) { return r.json(); }).then(function (d) {
+      document.getElementById("dr-learned").textContent = d.learned ? "Lessons learned so far: " + d.learned + "." : "";
+      journal.innerHTML = "";
+      if (!d.items || !d.items.length) journal.appendChild(el("p", "dr-hint", "Nothing yet. The first study session runs soon."));
+      (d.items || []).forEach(function (it) {
+        var box = el("details", "dr-entry");
+        box.appendChild(el("summary", null, it.question + " (" + String(it.at).slice(0, 10) + ", from " + it.source + ")"));
+        var body = el("div", "ak-body dr-out");
+        render(body, it.answer + (it.lessons && it.lessons.length ? "\n\n**Lessons saved**\n" + it.lessons.map(function (l) { return "- " + l; }).join("\n") : ""));
+        box.appendChild(body);
+        if (it.link) {
+          var a = el("a", null, "The spark");
+          a.href = it.link;
+          a.target = "_blank";
+          a.rel = "noopener";
+          box.appendChild(a);
+        }
+        journal.appendChild(box);
+      });
+    }).catch(function () {});
+  }
+  study.addEventListener("click", function () {
+    study.disabled = true;
+    study.textContent = "Studying... (3 to 5 minutes)";
+    fetch("/api/dream/journal", { method: "POST" }).then(function (r) { return r.json(); }).then(function (d) {
+      study.textContent = d.error ? d.error : "Done. Study something else";
+      loadJournal();
+    }).catch(function () { study.textContent = "Study something now"; }).then(function () { study.disabled = false; });
+  });
+  loadJournal();
   grow();
 })();

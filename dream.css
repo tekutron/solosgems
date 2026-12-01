@@ -39,3 +39,7 @@
 .dr-status.err { color: #e98b82; }
 .dr-note { max-width: 760px; margin: 12px auto 0; text-align: center; }
 @media (max-width: 520px) { .dr-actions { flex-wrap: wrap; } }
+.dr-journal { margin-top: 18px; }
+.dr-entry { margin: 10px 0; }
+.dr-entry summary { cursor: pointer; line-height: 1.45; }
+.dr-entry .dr-out { margin: 8px 0; }
