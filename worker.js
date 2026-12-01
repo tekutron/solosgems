@@ -1845,11 +1845,14 @@ const lib = await dreamLibrary(env, origin);
 const picks = Array.from({ length: 3 }, () => lib[crypto.getRandomValues(new Uint32Array(1))[0] % lib.length]).filter(Boolean);
 return { source: "Library", text: picks.map((e) => e.d + ": " + e.t).join("\n"), link: "" };
 }
-async function dreamerLearn(env) {
+async function dreamerLearn(env, wantPatent) {
 if (!env.AI || !env.NEWS) return { error: "no AI or KV" };
 const origin = "https://solosgems.com";
 const journal = JSON.parse((await env.NEWS.get("dreamer:journal")) || "[]");
-const spark = await dreamInspiration(env, origin);
+// wantPatent (POST ?spark=patent) tries a few patent searches before the usual roll.
+let spark = null;
+for (let i = 0; wantPatent && env.USPTO_KEY && !spark && i < 4; i++) spark = await dreamPatent(env).catch(() => null);
+spark = spark || (await dreamInspiration(env, origin));
 const recent = journal.slice(0, 20).map((j) => "- " + j.question).join("\n") || "(none yet)";
 const qOut = await env.AI.run(DREAM_MODEL, {
 messages: [
@@ -1938,7 +1941,7 @@ if (new URL(request.url).searchParams.get("reflect")) {
 await dreamerReflect(env);
 return json({ notes: JSON.parse((await env.NEWS.get("dreamer:selfnotes")) || "[]") });
 }
-return json(await dreamerLearn(env));
+return json(await dreamerLearn(env, new URL(request.url).searchParams.get("spark") === "patent"));
 } catch (err) {
 return json({ error: "Study session failed.", detail: String(err && err.message || err).slice(0, 200) }, 500);
 }
