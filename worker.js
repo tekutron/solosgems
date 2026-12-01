@@ -1751,21 +1751,30 @@ const [from, to] = old ? [`${1976 + rnd(28)}-01-01`, "2005-12-31"] : [`${y - 2}-
 const res = await fetch("https://api.uspto.gov/api/v1/patent/applications/search", {
 method: "POST",
 headers: { "X-API-KEY": env.USPTO_KEY, "Content-Type": "application/json", Accept: "application/json" },
-body: JSON.stringify({ q: `applicationMetaData.inventionTitle:${word}`, rangeFilters: [{ field: "applicationMetaData.grantDate", valueFrom: from, valueTo: to }], pagination: { offset: rnd(50), limit: 1 } }),
+body: JSON.stringify({ q: `applicationMetaData.inventionTitle:${word}`, rangeFilters: [{ field: "applicationMetaData.grantDate", valueFrom: from, valueTo: to }], pagination: { offset: rnd(50), limit: 10 } }),
 });
 if (!res.ok) return null;
-const r = ((await res.json()).patentFileWrapperDataBag || [])[0];
+// Utility patents only: design (D) and plant (PP) patents protect looks, not how things work.
+const r = ((await res.json()).patentFileWrapperDataBag || []).find((x) => x.applicationMetaData && /^\d/.test(String(x.applicationMetaData.patentNumber || "")));
 const m = r && r.applicationMetaData;
 if (!m || !m.inventionTitle) return null;
-// Pull an abstract or summary if the record carries one, wherever it sits.
+// The record has no abstract, so read the abstract and first claim from Google Patents.
 let extra = "";
-JSON.stringify(r, (k, v) => { if (!extra && /abstract|summary/i.test(k) && typeof v === "string" && v.length > 80) extra = v; return v; });
+try {
+const html = await (await fetch(`https://patents.google.com/patent/US${m.patentNumber}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SolosGems/1.0)" } })).text();
+const clean = (t) => (t || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const abs = clean((html.match(/name="DC\.description" content="([^"]*)"/) || [])[1]);
+const claim = clean((html.match(/class="claim"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/) || [])[1]);
+extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: " + claim.slice(0, 900) : "");
+} catch (err) {
+// title only
+}
 const filed = String(m.filingDate || "").slice(0, 4);
 const expired = filed && Number(filed) + 20 <= y;
 const status = expired ? `expired (filed ${filed}), free for anyone to build` : `likely active until about ${Number(filed || y) + 20}`;
 return {
 source: "US patent",
-text: `US ${m.patentNumber || r.applicationNumberText}: ${m.inventionTitle} (granted ${m.grantDate || "?"}, ${status}).${extra ? " " + extra.slice(0, 1000) : ""}`,
+text: `US ${m.patentNumber || r.applicationNumberText}: ${m.inventionTitle} (granted ${m.grantDate || "?"}, ${status}).${extra ? " " + extra : ""}`,
 link: m.patentNumber ? `https://patents.google.com/patent/US${m.patentNumber}` : "",
 note: expired
 ? "\n\nThis patent has expired, so its invention is free to build. Learn from it freely, ask what it got right that nobody built on, and improve it."
@@ -1843,7 +1852,7 @@ const dice = Array.from(crypto.getRandomValues(new Uint32Array(60)), (n) => (n %
 const aOut = await env.AI.run(DREAM_MODEL, {
 messages: [
 { role: "system", content: DREAM_SYSTEM },
-{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n(none given: unfold a few of your own first)\n\nWhere this question came from (${spark.source}): ${spark.text.slice(0, 800)}${spark.note || ""}${await dreamContext(env, origin, 6)}${await dreamLookup(env, origin, question, 13)}\n\nThis is your own study session, so keep it concise (about 900 words, short sections, no padding). Piece together facts from different fields into an answer; where no known solution exists, develop your own original one step by step and mark it as yours. Imagine hard, believe first, and end with the open questions it raised.\n\nServer dice (use only when something genuinely needs to be random): ${dice.join(", ")}` },
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n(none given: unfold a few of your own first)\n\nWhere this question came from (${spark.source}): ${spark.text.slice(0, 2000)}${spark.note || ""}${await dreamContext(env, origin, 6)}${await dreamLookup(env, origin, question, 13)}\n\nThis is your own study session, so keep it concise (about 900 words, short sections, no padding). Piece together facts from different fields into an answer; where no known solution exists, develop your own original one step by step and mark it as yours. Imagine hard, believe first, and end with the open questions it raised.\n\nServer dice (use only when something genuinely needs to be random): ${dice.join(", ")}` },
 ],
 max_tokens: 20000,
 temperature: 0.8,
