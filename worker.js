@@ -1703,14 +1703,14 @@ if (heads.length) out += " Recent tech headlines from the Solos Gems news feed (
 return out;
 }
 
-// Solo's self-study. Every ten minutes (DREAM_LEARN_CRON) it picks a
+// Solo's self-study. Every hour (DREAM_LEARN_CRON) it picks a
 // spark of inspiration (a new arXiv paper, a news headline or a few random
 // library entries), asks itself an imaginative, unsolved but feasible
 // question, dreams a full answer with its library, then distills 3 lessons
 // into new library entries ("Self-learned"). Questions and answers go in a
 // journal (GET /api/dream/journal, shown on dream.html). Both live in the
 // NEWS KV namespace under dreamer: keys.
-const DREAM_LEARN_CRON = "*/10 * * * *";
+const DREAM_LEARN_CRON = "30 * * * *";
 const DREAM_ARXIV = ["cs.AI", "cs.RO", "cs.HC", "eess.SY", "physics.app-ph", "physics.med-ph", "cond-mat.mtrl-sci", "q-bio.QM", "q-bio.BM", "astro-ph.IM", "econ.GN", "cs.CR", "cs.AR", "physics.soc-ph"];
 let dreamLearnedCache = null;
 let dreamLearnedAt = 0;
@@ -1830,7 +1830,7 @@ await env.NEWS.put("dreamer:journal", JSON.stringify(journal.slice(0, 150)));
 dreamLearnedCache = null;
 const sessions = Number((await env.NEWS.get("dreamer:sessions")) || 0) + 1;
 await env.NEWS.put("dreamer:sessions", String(sessions));
-if (sessions % 18 === 0) await dreamerReflect(env).catch(() => {});
+if (sessions % 6 === 0) await dreamerReflect(env).catch(() => {});
 return { question, lessons: lessons.length };
 }
 // Self-improvement: every sixth study session Solo rereads its recent dreams,
