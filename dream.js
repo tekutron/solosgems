@@ -1,4 +1,4 @@
-// The Dreamer (dream.html). Step one posts the question to /api/dream
+// Solo (dream.html). Step one posts the question to /api/dream
 // (mode "unfold") and shows the sparks it returns; step two posts the
 // question plus the sparks the visitor kept (mode "dream") and streams the
 // answer (server-sent events from Workers AI). Nothing is saved.
@@ -99,7 +99,7 @@
           locked(true);
           throw new Error("Your session ran out. Unlock again.");
         }
-        throw new Error(d.error || "The Dreamer could not answer. Try again in a moment.");
+        throw new Error(d.error || "Solo could not answer. Try again in a moment.");
       });
     });
   }
@@ -204,12 +204,12 @@
     more.hidden = true;
     talk = [];
     render(out, "...");
-    say("Dreaming. The Dreamer thinks before it writes, so big answers take a minute or two.");
+    say("Dreaming. Solo thinks before it writes, so big answers take a minute or two.");
     post({ mode: "dream", question: question, sparks: kept })
       .then(function (res) { return readStream(res, out); })
       .then(function (full) {
         full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
-        if (!full) throw new Error("The Dreamer woke up with nothing. Try again.");
+        if (!full) throw new Error("Solo woke up with nothing. Try again.");
         render(out, full);
         talk = [{ role: "user", content: question }, { role: "assistant", content: full }];
         thread.innerHTML = "";
@@ -249,7 +249,7 @@
       .then(function (res) { return readStream(res, body); })
       .then(function (full) {
         full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
-        if (!full) throw new Error("The Dreamer went quiet. Try again.");
+        if (!full) throw new Error("Solo went quiet. Try again.");
         render(body, full);
         talk.push({ role: "assistant", content: full });
         say("");
@@ -284,7 +284,7 @@
     }
   });
 
-  // The Dreamer is private: it shares the Vault password and session cookie
+  // Solo is private: it shares the Vault password and session cookie
   // (checked by the server; nothing secret lives in this file).
   function locked(on) {
     lock.hidden = !on;
@@ -360,7 +360,7 @@
       unfold(b.textContent);
     });
   });
-  // The Dreamer's own study journal (GET /api/dream/journal).
+  // Solo's own study journal (GET /api/dream/journal).
   var journal = document.getElementById("dr-journal");
   var study = document.getElementById("dr-study");
   function loadJournal() {
