@@ -1763,7 +1763,8 @@ let extra = "";
 try {
 const gp = await fetch(`https://patents.google.com/patent/US${m.patentNumber}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SolosGems/1.0)" } });
 const html = await gp.text();
-dreamPatent.debug = gp.status + " " + html.length + " " + html.slice(0, 120);
+const dl = await (await fetch(`https://api.uspto.gov/api/v1/patent/applications/${r.applicationNumberText}/documents`, { headers: { "X-API-KEY": env.USPTO_KEY, Accept: "application/json" } })).text();
+dreamPatent.debug = dl.slice(0, 3000);
 const clean = (t) => (t || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const abs = clean((html.match(/name="DC\.description" content="([^"]*)"/) || [])[1]);
 const claim = clean((html.match(/class="claim"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/) || [])[1]);
