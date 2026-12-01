@@ -1633,12 +1633,13 @@ if (heads.length) out += " Recent tech headlines from the Solos Gems news feed (
 return out;
 }
 
-// The Dreamer runs on Kimi K2.6 (switched from Llama 3.3 70B on 2026-11-30):
-// a thinking model, too slow for the Herald's game turns (see BIG_MODEL) but
-// worth the wait here, where depth matters more than speed. It reasons before
-// answering and the reasoning counts against max_tokens, so budgets are large.
-const DREAM_MODEL = "@cf/moonshotai/kimi-k2.6";
-const DREAM_TRIAL = ["@cf/moonshotai/kimi-k2.6", "@cf/moonshotai/kimi-k2.7-code", "@cf/deepseek-ai/deepseek-v4-pro-0813", "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "@cf/zai-org/glm-5.3", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
+// The Dreamer runs on DeepSeek V4.1 Flash, picked 2026-11-30 in a live
+// trial: Kimi K2.6, Kimi K2.7 Code and DeepSeek V4 Pro had been retired on
+// 2026-11-20, and GLM 5.3 spent its whole 16000-token budget reasoning without
+// answering. It's a thinking model, too slow for the Herald's game turns (see
+// BIG_MODEL) but worth the wait here (about 1.5 to 2 minutes a dream). The
+// reasoning counts against max_tokens, so budgets are large.
+const DREAM_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 // Set to true to put the Dreamer back behind the Vault password.
 const DREAM_PRIVATE = false;
 async function handleDream(request, env) {
@@ -1648,11 +1649,10 @@ status,
 headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
 });
 const clean = (v, max) => (typeof v === "string" ? v.replace(/<\|[^|]*\|>/g, "").slice(0, max).trim() : "");
-let mode, question, sparks, talk, model = DREAM_MODEL; // TEMP model trial
+let mode, question, sparks, talk;
 try {
 const b = await request.json();
 mode = ["dream", "talk"].includes(b.mode) ? b.mode : "unfold";
-if (DREAM_TRIAL.includes(b.model)) model = b.model;
 // "talk" carries the conversation so far: the question, the dream, and
 // every follow-up. Dreams are long, so turns get more room than the chat's.
 talk = (Array.isArray(b.messages) ? b.messages : [])
@@ -1681,7 +1681,7 @@ if (!success) return json({ error: "The Dreamer needs a breather. Try again in a
 if (mode === "unfold") {
 let out;
 try {
-out = await env.AI.run(model, {
+out = await env.AI.run(DREAM_MODEL, {
 messages: [
 { role: "system", content: DREAM_UNFOLD_SYSTEM },
 { role: "user", content: "The question: " + question },
@@ -1690,7 +1690,7 @@ max_tokens: 6000,
 temperature: 0.9,
 });
 } catch (err) {
-return json({ error: "The Dreamer lost the thread. Try again in a moment.", detail: String(err && err.message || err).slice(0, 300) }, 503);
+return json({ error: "The Dreamer lost the thread. Try again in a moment." }, 503);
 }
 const text = typeof out?.response === "string" ? out.response : out?.choices?.[0]?.message?.content || "";
 const found = [];
@@ -1698,7 +1698,7 @@ for (const line of text.split("\n")) {
 const m = line.replace(/^[\s*\-\d.)#]+/, "").replace(/\*\*/g, "").match(/^([A-Za-z ]{3,20}):\s*(.+)$/);
 if (!m) continue;
 const kind = DREAM_KINDS.find((k) => k.toLowerCase() === m[1].trim().toLowerCase());
-if (kind && !found.some((s) => s.kind === kind)) found.push({ kind, text: m[2].trim().replace(/—/g, ", ").slice(0, 300) });
+if (kind && !found.some((s) => s.kind === kind)) found.push({ kind, text: m[2].trim().replace(/\s*—\s*/g, ", ").slice(0, 300) });
 }
 if (found.length < 3) return json({ error: "The Dreamer mumbled something unreadable. Try again." }, 502);
 return json({ sparks: found });
@@ -1710,14 +1710,14 @@ const dice = Array.from(crypto.getRandomValues(new Uint32Array(60)), (n) => (n %
 if (mode === "talk") {
 let stream;
 try {
-stream = await env.AI.run(model, {
+stream = await env.AI.run(DREAM_MODEL, {
 messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 2)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
 stream: true,
 max_tokens: 16000,
 temperature: 0.8,
 });
 } catch (err) {
-return json({ error: "The Dreamer lost the thread. Try again in a moment.", detail: String(err && err.message || err).slice(0, 300) }, 503);
+return json({ error: "The Dreamer lost the thread. Try again in a moment." }, 503);
 }
 return new Response(stream, {
 headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" },
@@ -1729,7 +1729,7 @@ const notes = sparks.length
 : "(none given: unfold a few of your own first)";
 let stream;
 try {
-stream = await env.AI.run(model, {
+stream = await env.AI.run(DREAM_MODEL, {
 messages: [
 { role: "system", content: DREAM_SYSTEM },
 // The lenses sit next to the question: Llama follows them far better there
@@ -1741,7 +1741,7 @@ max_tokens: 16000,
 temperature: 0.8,
 });
 } catch (err) {
-return json({ error: "The Dreamer lost the thread. Try again in a moment.", detail: String(err && err.message || err).slice(0, 300) }, 503);
+return json({ error: "The Dreamer lost the thread. Try again in a moment." }, 503);
 }
 return new Response(stream, {
 headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" },
