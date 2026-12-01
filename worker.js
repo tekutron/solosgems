@@ -1747,7 +1747,8 @@ const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const word = DREAM_PATENT_WORDS[rnd(DREAM_PATENT_WORDS.length)];
 const old = rnd(2) === 0;
 const y = new Date().getUTCFullYear();
-const [from, to] = old ? [`${1976 + rnd(28)}-01-01`, "2005-12-31"] : [`${y - 2}-01-01`, `${y}-12-31`];
+const oy = 1976 + rnd(30);
+const [from, to] = old ? [`${oy}-01-01`, `${oy}-12-31`] : [`${y - 2}-01-01`, `${y}-12-31`];
 const res = await fetch("https://api.uspto.gov/api/v1/patent/applications/search", {
 method: "POST",
 headers: { "X-API-KEY": env.USPTO_KEY, "Content-Type": "application/json", Accept: "application/json" },
@@ -1768,7 +1769,8 @@ const read = async (code) => {
 const d = docs.map((x) => x.documentCode === code && (x.downloadOptionBag || []).find((o) => o.mimeTypeIdentifier === "XML")).find(Boolean);
 if (!d) return "";
 const xml = await (await fetch(d.downloadUrl, { headers: { "X-API-KEY": env.USPTO_KEY } })).text();
-return xml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+// Some downloads come as a tar archive: skip the header, drop the padding.
+return xml.slice(Math.max(0, xml.indexOf("<"))).replace(/\0+/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 };
 const abs = await read("ABST");
 const claim = (await read("CLM")).replace(/^.*?(?=\b1\s*\.)/, "");
