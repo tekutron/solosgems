@@ -11,7 +11,6 @@
   var sparksBox = document.getElementById("dr-sparks-box");
   var sparksList = document.getElementById("dr-sparks");
   var dreamBtn = document.getElementById("dr-dream");
-  var reroll = document.getElementById("dr-reroll");
   var outBox = document.getElementById("dr-out-box");
   var out = document.getElementById("dr-out");
   var status = document.getElementById("dr-status");
@@ -80,7 +79,6 @@
     busy = on;
     go.disabled = on;
     dreamBtn.disabled = on;
-    reroll.disabled = on;
     moreGo.disabled = on;
   }
 
@@ -99,33 +97,21 @@
 
   function showSparks() {
     sparksList.innerHTML = "";
-    sparks.forEach(function (s, i) {
-      var li = el("li", "dr-spark");
-      var label = el("label");
-      var box = el("input");
-      box.type = "checkbox";
-      box.checked = s.on;
-      box.addEventListener("change", function () {
-        s.on = box.checked;
+    // Tap a spark to drop it (tap again to bring it back).
+    sparks.forEach(function (s) {
+      var li = el("li", "dr-spark", s.text);
+      li.tabIndex = 0;
+      li.setAttribute("role", "button");
+      li.setAttribute("aria-pressed", "true");
+      function toggle() {
+        s.on = !s.on;
         li.classList.toggle("off", !s.on);
+        li.setAttribute("aria-pressed", String(s.on));
+      }
+      li.addEventListener("click", toggle);
+      li.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
       });
-      var words = el("span");
-      words.appendChild(el("span", "dr-kind", s.kind));
-      words.appendChild(document.createTextNode(s.text));
-      label.appendChild(box);
-      label.appendChild(words);
-      var follow = el("button", "dr-follow", "→");
-      follow.type = "button";
-      follow.title = "Make this the new question";
-      follow.setAttribute("aria-label", "Make this the new question: " + s.text);
-      follow.addEventListener("click", function () {
-        if (busy) return;
-        q.value = s.text;
-        grow();
-        unfold(s.text);
-      });
-      li.appendChild(label);
-      li.appendChild(follow);
       sparksList.appendChild(li);
     });
     sparksBox.hidden = false;
@@ -295,7 +281,6 @@
     }
   });
   dreamBtn.addEventListener("click", dream);
-  reroll.addEventListener("click", function () { unfold(question); });
   reset.addEventListener("click", function () {
     if (busy) return;
     question = "";
