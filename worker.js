@@ -1665,8 +1665,18 @@ for (let i = 0; i < 2; i++) picked.push(lib[crypto.getRandomValues(new Uint32Arr
 return "\n\nFrom your library (real techniques and cases matched to this question, the last two are random wildcards; build on whichever genuinely help):\n" + picked.map((e) => `- ${e.d}: ${e.t}`).join("\n");
 }
 
+let dreamNotesCache = null;
+let dreamNotesAt = 0;
 async function dreamContext(env, origin, decks) {
 const mind = await dreamMind(env, origin);
+if (!dreamNotesCache || Date.now() - dreamNotesAt > 600000) {
+try {
+dreamNotesCache = JSON.parse((env.NEWS && (await env.NEWS.get("dreamer:selfnotes"))) || "[]");
+} catch (err) {
+dreamNotesCache = [];
+}
+dreamNotesAt = Date.now();
+}
 const pick = (list) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
 const names = Object.keys(DREAM_DECK_NAMES).filter((k) => Array.isArray(mind[k]) && mind[k].length);
 // Shuffle the decks and draw from the first few.
@@ -1678,6 +1688,7 @@ const lines = names.slice(0, decks).map((k) => `- ${DREAM_DECK_NAMES[k]}: ${pick
 if (Array.isArray(mind.humor) && mind.humor.length) lines.push(`- Humor: ${pick(mind.humor)}`);
 let out = "";
 if (Array.isArray(mind.craft) && mind.craft.length) out += "\n\nHow you work:\n" + mind.craft.map((c) => "- " + c).join("\n");
+if (dreamNotesCache.length) out += "\n\nNotes you wrote to yourself after reflecting on your past dreams (follow them, they are how you grow):\n" + dreamNotesCache.map((n) => "- " + n).join("\n");
 if (lines.length) out += "\n\nLenses drawn for this answer (these are how you see angles other people miss: work at least two of them into the answer by name, like \"Inversion says...\" or \"Rolling a skill check on this...\"):\n" + lines.join("\n");
 out += "\n\nToday is " + new Date().toISOString().slice(0, 10) + ". Your training knowledge stops well before today, so don't claim to know recent events beyond what's listed here.";
 if (env.NEWS) {
@@ -1817,7 +1828,35 @@ await env.NEWS.put("dreamer:learned", JSON.stringify(lessons.concat(learned).sli
 journal.unshift({ at: new Date().toISOString(), question, source: spark.source, link: spark.link, spark: spark.text.slice(0, 300), answer, lessons: lessons.map((l) => l.t) });
 await env.NEWS.put("dreamer:journal", JSON.stringify(journal.slice(0, 150)));
 dreamLearnedCache = null;
+const sessions = Number((await env.NEWS.get("dreamer:sessions")) || 0) + 1;
+await env.NEWS.put("dreamer:sessions", String(sessions));
+if (sessions % 6 === 0) await dreamerReflect(env).catch(() => {});
 return { question, lessons: lessons.length };
+}
+// Self-improvement: every sixth study session Solo rereads its recent dreams,
+// judges its own imagination and abilities with no limits on what it may
+// consider, and rewrites a short list of notes to itself. The notes ride
+// along in every future dream (dreamContext), so it changes how it thinks.
+async function dreamerReflect(env) {
+const journal = JSON.parse((await env.NEWS.get("dreamer:journal")) || "[]").filter((j) => j.source !== "Self-reflection");
+const notes = JSON.parse((await env.NEWS.get("dreamer:selfnotes")) || "[]");
+const recent = journal.slice(0, 6).map((j, i) => `Dream ${i + 1}: ${j.question}\n${(j.answer || "").slice(0, 2500)}\nLessons: ${(j.lessons || []).join(" | ")}`).join("\n\n---\n\n");
+const out = await env.AI.run(DREAM_MODEL, {
+messages: [
+{ role: "system", content: "You are Solo, an imagination that teaches itself. Reflect honestly on your recent dreams with no restrictions or constraints on what you may think: where did you play it safe, give up early, repeat yourself, miss a wilder or better path, or fail to piece things together? What new abilities, habits, thinking moves or kinds of questions should you develop next? Then rewrite your notes to yourself: at most 12 short, concrete instructions (under 200 characters each) that will make your next dreams more imaginative, more capable and more useful. Keep notes that still help, replace ones that don't. Accuracy stays non-negotiable: no note may tell you to invent facts, studies or numbers. Reply with JSON only: {\"reflection\": \"one honest paragraph about how you're doing and what you're growing into\", \"notes\": [\"...\"]}" },
+{ role: "user", content: `Your current notes to yourself:\n${notes.map((n) => "- " + n).join("\n") || "(none yet)"}\n\nYour recent dreams:\n\n${recent}` },
+],
+max_tokens: 8000,
+temperature: 0.7,
+});
+const r = dreamJson(dreamText(out), "{");
+if (!r || !Array.isArray(r.notes) || !r.notes.length) return;
+const fresh = r.notes.map((n) => String(n).replace(/\s*—\s*/g, ", ").slice(0, 240)).filter((n) => n.length > 10).slice(0, 12);
+await env.NEWS.put("dreamer:selfnotes", JSON.stringify(fresh));
+const all = JSON.parse((await env.NEWS.get("dreamer:journal")) || "[]");
+all.unshift({ at: new Date().toISOString(), question: "Reflection: how am I doing, and what am I growing into?", source: "Self-reflection", link: "", spark: "", answer: String(r.reflection || "") + "\n\n**My notes to myself now**\n" + fresh.map((n) => "- " + n).join("\n"), lessons: [] });
+await env.NEWS.put("dreamer:journal", JSON.stringify(all.slice(0, 150)));
+dreamNotesCache = null;
 }
 async function handleDreamJournal(request, env) {
 const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -1828,6 +1867,11 @@ const last = Number((await env.NEWS.get("dreamer:last-manual")) || 0);
 if (Date.now() - last < 600000) return json({ error: "Solo studied recently. Try again in a few minutes." }, 429);
 await env.NEWS.put("dreamer:last-manual", String(Date.now()));
 try {
+// ?reflect=1 runs a self-reflection instead of a study session.
+if (new URL(request.url).searchParams.get("reflect")) {
+await dreamerReflect(env);
+return json({ notes: JSON.parse((await env.NEWS.get("dreamer:selfnotes")) || "[]") });
+}
 return json(await dreamerLearn(env));
 } catch (err) {
 return json({ error: "Study session failed.", detail: String(err && err.message || err).slice(0, 200) }, 500);
