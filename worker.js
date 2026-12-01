@@ -1761,7 +1761,9 @@ if (!m || !m.inventionTitle) return null;
 // The record has no abstract, so read the abstract and first claim from Google Patents.
 let extra = "";
 try {
-const html = await (await fetch(`https://patents.google.com/patent/US${m.patentNumber}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SolosGems/1.0)" } })).text();
+const gp = await fetch(`https://patents.google.com/patent/US${m.patentNumber}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SolosGems/1.0)" } });
+const html = await gp.text();
+dreamPatent.debug = gp.status + " " + html.length + " " + html.slice(0, 120);
 const clean = (t) => (t || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const abs = clean((html.match(/name="DC\.description" content="([^"]*)"/) || [])[1]);
 const claim = clean((html.match(/class="claim"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/) || [])[1]);
@@ -1912,7 +1914,8 @@ if (!env.NEWS) return json({ items: [], learned: 0 });
 // ?patent=1 checks the patent source: one random patent spark, or why not.
 if (new URL(request.url).searchParams.get("patent")) {
 if (!env.USPTO_KEY) return json({ error: "USPTO_KEY secret is not set" });
-return json((await dreamPatent(env).catch((e) => ({ error: String(e) }))) || { error: "no patent came back" });
+const out = (await dreamPatent(env).catch((e) => ({ error: String(e) }))) || { error: "no patent came back" };
+return json({ ...out, debug: dreamPatent.debug });
 }
 // POST runs one study session now, at most once every 10 minutes.
 if (request.method === "POST") {
