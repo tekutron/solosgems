@@ -1758,19 +1758,24 @@ if (!res.ok) return null;
 const r = ((await res.json()).patentFileWrapperDataBag || []).find((x) => x.applicationMetaData && /^\d/.test(String(x.applicationMetaData.patentNumber || "")));
 const m = r && r.applicationMetaData;
 if (!m || !m.inventionTitle) return null;
-// The record has no abstract, so read the abstract and first claim from Google Patents.
+// The record has no abstract. Newer filings carry the abstract and claims
+// as XML documents in the file wrapper (newest first); older ones are
+// scanned PDFs only, so those sparks are title-only.
 let extra = "";
 try {
-const gp = await fetch(`https://patents.google.com/patent/US${m.patentNumber}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SolosGems/1.0)" } });
-const html = await gp.text();
-const dl = await (await fetch(`https://api.uspto.gov/api/v1/patent/applications/${r.applicationNumberText}/documents`, { headers: { "X-API-KEY": env.USPTO_KEY, Accept: "application/json" } })).text();
-dreamPatent.debug = JSON.parse(dl).documentBag.map((d) => d.documentCode + ":" + d.downloadOptionBag.map((o) => o.mimeTypeIdentifier).join("/")).join(" ");
-const clean = (t) => (t || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-const abs = clean((html.match(/name="DC\.description" content="([^"]*)"/) || [])[1]);
-const claim = clean((html.match(/class="claim"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/) || [])[1]);
+const docs = (await (await fetch(`https://api.uspto.gov/api/v1/patent/applications/${r.applicationNumberText}/documents`, { headers: { "X-API-KEY": env.USPTO_KEY, Accept: "application/json" } })).json()).documentBag || [];
+const read = async (code) => {
+const d = docs.map((x) => x.documentCode === code && (x.downloadOptionBag || []).find((o) => o.mimeTypeIdentifier === "XML")).find(Boolean);
+if (!d) return "";
+const xml = await (await fetch(d.downloadUrl, { headers: { "X-API-KEY": env.USPTO_KEY } })).text();
+return xml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+};
+const abs = await read("ABST");
+const claim = (await read("CLM")).replace(/^.*?(?=\b1\s*\.)/, "");
+dreamPatent.debug = abs.slice(0, 200) + " || " + claim.slice(0, 200);
 extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: " + claim.slice(0, 900) : "");
 } catch (err) {
-// title only
+dreamPatent.debug = String(err);
 }
 const filed = String(m.filingDate || "").slice(0, 4);
 const expired = filed && Number(filed) + 20 <= y;
@@ -1780,7 +1785,7 @@ source: "US patent",
 text: `US ${m.patentNumber || r.applicationNumberText}: ${m.inventionTitle} (granted ${m.grantDate || "?"}, ${status}).${extra ? " " + extra : ""}`,
 link: m.patentNumber ? `https://patents.google.com/patent/US${m.patentNumber}` : "",
 note: expired
-? "\n\nThis patent has expired, so its invention is free to build. Learn from it freely, ask what it got right that nobody built on, and improve it."
+? (extra ? "" : "\n\nOnly the title is on file here, so do not invent this patent's details; treat the title as the prompt.") + "\n\nThis patent has expired, so its invention is free to build. Learn from it freely, ask what it got right that nobody built on, and improve it."
 : "\n\nThis patent is probably still active. Learn from it freely, then make your own version different enough that it would not infringe: change the mechanism, materials, or arrangement its main claim depends on, not just the name, and say briefly what you changed. Check the actual claims before anyone sells it.",
 };
 }
