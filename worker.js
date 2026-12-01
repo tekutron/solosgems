@@ -1769,15 +1769,14 @@ const read = async (code) => {
 const d = docs.map((x) => x.documentCode === code && (x.downloadOptionBag || []).find((o) => o.mimeTypeIdentifier === "XML")).find(Boolean);
 if (!d) return "";
 const xml = await (await fetch(d.downloadUrl, { headers: { "X-API-KEY": env.USPTO_KEY } })).text();
-// Some downloads come as a tar archive: skip the header, drop the padding.
-return xml.slice(Math.max(0, xml.indexOf("<"))).replace(/\0+/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+// Downloads come as a tar archive: drop the header and padding.
+return xml.replace(/^[\s\S]*?ustar[\s\x000-9]*/, "").replace(/\0+/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 };
-const abs = await read("ABST");
+const abs = (await read("ABST")).replace(/^.*?\bABSTRACT\b\s*/, "");
 const claim = (await read("CLM")).replace(/^.*?(?=\b1\s*\.)/, "");
-dreamPatent.debug = abs.slice(0, 200) + " || " + claim.slice(0, 200);
 extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: " + claim.slice(0, 900) : "");
 } catch (err) {
-dreamPatent.debug = String(err);
+// title only
 }
 const filed = String(m.filingDate || "").slice(0, 4);
 const expired = filed && Number(filed) + 20 <= y;
@@ -1922,8 +1921,7 @@ if (!env.NEWS) return json({ items: [], learned: 0 });
 // ?patent=1 checks the patent source: one random patent spark, or why not.
 if (new URL(request.url).searchParams.get("patent")) {
 if (!env.USPTO_KEY) return json({ error: "USPTO_KEY secret is not set" });
-const out = (await dreamPatent(env).catch((e) => ({ error: String(e) }))) || { error: "no patent came back" };
-return json({ ...out, debug: dreamPatent.debug });
+return json((await dreamPatent(env).catch((e) => ({ error: String(e) }))) || { error: "no patent came back" });
 }
 // POST runs one study session now, at most once every 10 minutes.
 if (request.method === "POST") {
