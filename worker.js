@@ -1615,6 +1615,48 @@ if (res.ok) dreamMindCache = await res.json();
 return dreamMindCache || {};
 }
 const DREAM_DECK_NAMES = { imagination: "Imagination", outside: "Outside the box", firsts: "Never been done", manifest: "Build it, never give up", philosophy: "Philosophy", game: "Game mechanics", spark: "How ideas are born", builder: "Builder's toolkit", nature: "Nature", frontier: "Frontier (science, medicine, sci-fi, the future)" };
+// The Dreamer's library (data/dreamer-library.json): about 2,000 short
+// entries ({d: deck, t: text, k: keywords}) on imagination, invention,
+// hacking, science, medicine, philosophy, games and more. Each question pulls
+// the best keyword matches (a few per deck) plus two random wildcards, the
+// way the Herald looks up SRD rules for what the player names.
+let dreamLibCache = null;
+async function dreamLibrary(env, origin) {
+if (dreamLibCache) return dreamLibCache;
+try {
+const res = await env.ASSETS.fetch(new Request(origin + "/data/dreamer-library.json"));
+if (res.ok) dreamLibCache = (await res.json()).map((e) => ({ ...e, words: new Set(dreamWords(e.t)), keys: new Set((e.k || []).flatMap((k) => dreamWords(k))) }));
+} catch (err) {
+// no library yet
+}
+return dreamLibCache || [];
+}
+const DREAM_STOP = new Set("a an the and or but of to in on at for with from by is are was were be been it its this that these those i you we they my your our can could would should will how what why when where who which do does did not no just make use using get there their them than then so if as into about any some more most very".split(" "));
+function dreamWords(text) {
+return String(text || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !DREAM_STOP.has(w)).map((w) => (w.length > 4 ? w.replace(/(ies|es|s)$/, "") : w));
+}
+async function dreamLookup(env, origin, query, max) {
+const lib = await dreamLibrary(env, origin);
+if (!lib.length) return "";
+const q = new Set(dreamWords(query));
+const scored = [];
+for (const e of lib) {
+let score = 0;
+for (const w of q) score += (e.keys.has(w) ? 3 : 0) + (e.words.has(w) ? 1 : 0);
+if (score) scored.push([score, e]);
+}
+scored.sort((a, b) => b[0] - a[0]);
+const picked = [];
+const perDeck = {};
+for (const [, e] of scored) {
+if (picked.length >= max) break;
+if ((perDeck[e.d] = (perDeck[e.d] || 0) + 1) > 4) continue;
+picked.push(e);
+}
+for (let i = 0; i < 2; i++) picked.push(lib[crypto.getRandomValues(new Uint32Array(1))[0] % lib.length]);
+return "\n\nFrom your library (real techniques and cases matched to this question, the last two are random wildcards; build on whichever genuinely help):\n" + picked.map((e) => `- ${e.d}: ${e.t}`).join("\n");
+}
+
 async function dreamContext(env, origin, decks) {
 const mind = await dreamMind(env, origin);
 const pick = (list) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
@@ -1720,7 +1762,7 @@ if (mode === "talk") {
 let stream;
 try {
 stream = await env.AI.run(DREAM_MODEL, {
-messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 3)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
+messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 3)) + (await dreamLookup(env, new URL(request.url).origin, talk[0].content.slice(0, 1200) + " " + talk[talk.length - 1].content, 8)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
 stream: true,
 max_tokens: 32000,
 temperature: 0.8,
@@ -1743,7 +1785,7 @@ messages: [
 { role: "system", content: DREAM_SYSTEM },
 // The lenses sit next to the question: Llama follows them far better there
 // than at the end of a long system prompt.
-{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 6)}\n\nRemember: imagine hard (layer dive and a wild storm that attack the real problem, no consolation prizes as the answer), believe first (if it looks impossible, try the hands-on hack of the actual thing first and push it as far as it goes, then the other routes), name at least two lenses as you use them, and land at least one genuinely funny line.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 6)}${await dreamLookup(env, new URL(request.url).origin, question + " " + notes, 13)}\n\nRemember: imagine hard (layer dive and a wild storm that attack the real problem, no consolation prizes as the answer), believe first (if it looks impossible, try the hands-on hack of the actual thing first and push it as far as it goes, then the other routes), name at least two lenses as you use them, and land at least one genuinely funny line.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
 ],
 stream: true,
 max_tokens: 32000,
