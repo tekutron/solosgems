@@ -1747,8 +1747,8 @@ const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const word = DREAM_PATENT_WORDS[rnd(DREAM_PATENT_WORDS.length)];
 const old = rnd(2) === 0;
 const y = new Date().getUTCFullYear();
-const oy = 1976 + rnd(30);
-const [from, to] = old ? [`${oy}-01-01`, `${oy}-12-31`] : [`${y - 2}-01-01`, `${y}-12-31`];
+const oy = 1976 + rnd(26);
+const [from, to] = old ? [`${oy}-01-01`, `${oy + 4}-12-31`] : [`${y - 2}-01-01`, `${y}-12-31`];
 // A random page of matches; narrow searches may have fewer, so retry from the start.
 const search = async (offset) => {
 const res = await fetch("https://api.uspto.gov/api/v1/patent/applications/search", {
@@ -1781,7 +1781,8 @@ extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: "
 } catch (err) {
 // title only
 }
-const filed = String(m.filingDate || "").slice(0, 4);
+// Old records often lack a filing date; the grant year is close enough.
+const filed = String(m.filingDate || m.grantDate || "").slice(0, 4);
 const expired = filed && Number(filed) + 20 <= y;
 const status = expired ? `expired (filed ${filed}), free for anyone to build` : `likely active until about ${Number(filed || y) + 20}`;
 return {
