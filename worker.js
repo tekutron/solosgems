@@ -1722,7 +1722,7 @@ try {
 stream = await env.AI.run(DREAM_MODEL, {
 messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 3)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
 stream: true,
-max_tokens: 16000,
+max_tokens: 32000,
 temperature: 0.8,
 });
 } catch (err) {
@@ -1746,7 +1746,7 @@ messages: [
 { role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 6)}\n\nRemember: imagine hard (layer dive and a wild storm that attack the real problem, no consolation prizes as the answer), believe first (if it looks impossible, try the hands-on hack of the actual thing first and push it as far as it goes, then the other routes), name at least two lenses as you use them, and land at least one genuinely funny line.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
 ],
 stream: true,
-max_tokens: 16000,
+max_tokens: 32000,
 temperature: 0.8,
 });
 } catch (err) {

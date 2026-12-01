@@ -48,6 +48,8 @@
 
   function render(body, text) {
     body.innerHTML = "";
+    // Markdown headings ("## Wild storm") show as bold section titles.
+    text = text.replace(/^#{1,4}\s+(.+?)\s*#*$/gm, "**$1**");
     text.split(/\n{2,}/).forEach(function (para) {
       if (!para.trim()) return;
       var lines = para.split("\n");
