@@ -1724,8 +1724,10 @@ let stream;
 try {
 stream = await env.AI.run(BIG_MODEL, {
 messages: [
-{ role: "system", content: DREAM_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 4)) },
-{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
+{ role: "system", content: DREAM_SYSTEM },
+// The lenses sit next to the question: Llama follows them far better there
+// than at the end of a long system prompt.
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 4)}\n\nRemember: name at least two lenses as you use them, and land at least one genuinely funny line.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
 ],
 stream: true,
 max_tokens: 2600,
