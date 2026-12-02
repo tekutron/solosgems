@@ -1538,7 +1538,7 @@
   });
   $("qp-party-code").addEventListener("click", function () {
     if (!game || !game.party) return;
-    var btn = this, link = location.origin + "/?party=" + game.party.code;
+    var btn = this, link = location.origin + "/herald?party=" + game.party.code;
     var label = btn.textContent;
     try { navigator.clipboard.writeText("Join my quest on Solos Gems! Party code " + game.party.code + ": " + link).then(function () { btn.textContent = "Invite copied"; setTimeout(function () { btn.textContent = label; }, 1800); }, function () {}); } catch (e) {}
   });

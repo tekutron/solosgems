@@ -48,23 +48,58 @@
     body.innerHTML = "";
     // Markdown headings ("## Wild storm") show as bold section titles.
     text = text.replace(/^#{1,4}\s+(.+?)\s*#*$/gm, "**$1**");
-    // Fenced code blocks (odd parts; the last may still be streaming in)
-    // show as-is with a Copy button; everything else as paragraphs and lists.
-    text.split(/```[^\n]*\n([\s\S]*?)(?:\n```|$)/).forEach(function (chunk, k) {
-      if (k % 2) {
-        var pre = el("pre", "dr-code");
-        pre.appendChild(el("code", null, chunk));
-        var copy = el("button", "dr-copy", "Copy");
-        copy.type = "button";
-        copy.addEventListener("click", function () {
-          navigator.clipboard.writeText(chunk).then(function () { copy.textContent = "Copied"; }, function () {});
-        });
-        pre.appendChild(copy);
-        body.appendChild(pre);
-        return;
-      }
-      prose(body, chunk);
+    // Fenced code blocks (the last may still be streaming in) show in a
+    // short scrolling box with Copy; a whole HTML page also gets Run (in a
+    // sandboxed frame) and Save app. Everything else is paragraphs and lists.
+    var parts = text.split(/```([^\n]*)\n([\s\S]*?)(?:\n```|$)/);
+    for (var k = 0; k < parts.length; k += 3) {
+      prose(body, parts[k]);
+      if (k + 2 < parts.length) body.appendChild(codeBox(parts[k + 1].trim(), parts[k + 2]));
+    }
+  }
+
+  function codeBox(lang, code) {
+    var box = el("div", "dr-codebox");
+    var bar = el("div", "dr-codebar");
+    var isApp = /^html?$/i.test(lang) && /<(!doctype|html|body|script)/i.test(code);
+    bar.appendChild(el("span", "dr-lang", lang || "code"));
+    function btn(label, fn) {
+      var b = el("button", "dr-copy", label);
+      b.type = "button";
+      b.addEventListener("click", function () { fn(b); });
+      bar.appendChild(b);
+      return b;
+    }
+    btn("Copy", function (b) {
+      navigator.clipboard.writeText(code).then(function () { b.textContent = "Copied"; }, function () {});
     });
+    var frame = null;
+    if (isApp) {
+      btn("Run", function (b) {
+        if (frame) { frame.remove(); frame = null; b.textContent = "Run"; return; }
+        frame = el("iframe", "dr-app");
+        frame.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads");
+        frame.setAttribute("title", "App preview");
+        frame.srcdoc = code;
+        box.appendChild(frame);
+        b.textContent = "Close app";
+      });
+      btn("Save app", function () {
+        var t = (code.match(/<title>([^<]{1,60})<\/title>/i) || [])[1] || "solo-app";
+        var a = el("a");
+        a.href = URL.createObjectURL(new Blob([code], { type: "text/html" }));
+        a.download = t.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".html";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      });
+    }
+    box.appendChild(bar);
+    var pre = el("pre", "dr-code");
+    pre.appendChild(el("code", null, code));
+    box.appendChild(pre);
+    return box;
   }
 
   function prose(body, text) {
@@ -139,26 +174,15 @@
     sparksBox.hidden = false;
   }
 
-  function unfold(text) {
+  // Straight to the answer; Solo asks its own questions when it needs clarity.
+  function ask(text) {
     text = text.trim();
     if (!text || busy) return;
     question = text;
+    sparks = [];
+    sparksBox.hidden = true;
     reset.hidden = false;
-    outBox.hidden = true;
-    thread.innerHTML = "";
-    more.hidden = true;
-    talk = [];
-    setBusy(true);
-    say("Unfolding the questions behind your question...");
-    post({ mode: "unfold", question: question })
-      .then(function (res) { return res.json(); })
-      .then(function (d) {
-        sparks = (d.sparks || []).map(function (s) { return { kind: s.kind, text: s.text, on: true }; });
-        showSparks();
-        say("");
-      })
-      .catch(function (e) { say(e.message, true); })
-      .then(function () { setBusy(false); });
+    dream();
   }
 
   function readStream(res, target) {
@@ -298,13 +322,13 @@
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    unfold(q.value);
+    ask(q.value);
   });
   q.addEventListener("input", grow);
   q.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      unfold(q.value);
+      ask(q.value);
     }
   });
   dreamBtn.addEventListener("click", dream);
