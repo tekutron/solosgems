@@ -112,25 +112,44 @@
   });
 
   // ---- the screen ----
-  // Each voice (this device, or another device in the room) writes its own
-  // line, in its own color and font. Tokens: {w, v} word, {end, v}, {quip, v}.
+  // Every spoken sentence is one line that updates in place: as the speech
+  // engine corrects itself, words already on screen are swapped, never added
+  // twice. Lines from other devices in a room work the same way, each in that
+  // person's own color and font. Words are revealed at a steady pace.
   var STYLES = ["classic", "ocean", "neon", "lime", "sunset", "violet"];
   var people = {};   // voice -> {name, style} from the room roster
   function styleOf(v) {
-    var p = v === myVoice ? { style: opts.style } : people[v] || {};
+    var p = people[v] || (v === myVoice ? { style: opts.style } : {});
     return STYLES.indexOf(p.style) >= 0 ? p.style : STYLES[Math.max(0, v) % STYLES.length];
   }
   function nameOf(v) {
-    var n = v === myVoice ? opts.name : (people[v] || {}).name;
-    return n || "Voice " + (v + 1);
+    var p = people[v] || (v === myVoice ? { name: opts.name } : {});
+    return p.name || "Voice " + (v + 1);
   }
-  var queue = [], cur = {}, myVoice = 0, sinceEmoji = 9, lastGif = 0, gifOff = false, gifTimer = 0, level = 0;
+  var utts = {}, order = [], myVoice = 0, sinceEmoji = 9, lastGif = 0, gifOff = false, gifTimer = 0, level = 0;
 
   function clean(w) { return w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, ""); }
   function lookup(map, c) { return map[c] || (c.length > 3 && c.slice(-1) === "s" ? map[c.slice(0, -1)] : undefined); }
 
+  // Light cleanup for reading: drop stutters ("the the"), fix "i", capitalize
+  // the start and end with "." or "?". Real repeats like "very very" stay.
+  function tidy(words, final) {
+    var out = [];
+    words.forEach(function (w) {
+      var c = clean(w), prev = out.length ? clean(out[out.length - 1]) : "";
+      if (c && c === prev && !KEEP_REPEAT[c]) return;
+      if (/^i('|$)/.test(w)) w = "I" + w.slice(1);
+      out.push(w);
+    });
+    if (out.length) out[0] = out[0].charAt(0).toUpperCase() + out[0].slice(1);
+    if (final && out.length) {
+      var last = out.length - 1;
+      if (!/[.!?,…。？！]$/.test(out[last])) out[last] += QWORDS.test(clean(out[0])) ? "?" : ".";
+    }
+    return out;
+  }
+
   function newLine(v) {
-    v = v || 0;
     var hello = $("cc-hello");
     if (hello) hello.remove();
     var lines = stage.querySelectorAll(".cc-line");
@@ -142,7 +161,6 @@
     var line = el("p", "cc-line cc-st-" + styleOf(v) + (v % 2 ? " cc-right" : ""));
     if (v >= 0 && wrap.classList.contains("multi")) line.appendChild(el("span", "cc-who", nameOf(v)));
     stage.appendChild(line);
-    cur[v] = { el: line, first: "" };
     return line;
   }
 
@@ -151,48 +169,65 @@
     while (stage.children.length > 1 && stage.firstChild.offsetTop < 0) stage.removeChild(stage.firstChild);
   }
 
-  function show(word, v) {
-    v = v || 0;
-    if (!cur[v]) newLine(v);
-    var line = cur[v].el;
-    var c = clean(word);
-    // Light cleanup for reading: drop stutters ("the the"), fix "i", and
-    // capitalize the start. Real repeats like "very very" or "no no" stay.
-    if (c && c === cur[v].last && !KEEP_REPEAT[c]) return;
-    cur[v].last = c;
-    if (/^i('|$)/.test(word)) word = "I" + word.slice(1);
-    if (!cur[v].first) { cur[v].first = c; word = word.charAt(0).toUpperCase() + word.slice(1); }
-    var span = el("span", "cc-w", word);
-    var kind = lookup(FX, c);
-    if (opts.fx) {
-      if (kind) span.classList.add("fx-" + kind);
-      else if (/^\d/.test(c)) span.classList.add("fx-num");
-      if (!MOBILE && v === myVoice && level > 0.18) span.style.fontSize = (1 + Math.min(0.6, (level - 0.18) * 2.5)).toFixed(2) + "em";
+  function fxClass(span, c, kind) {
+    span.className = "cc-w";
+    if (!opts.fx) return;
+    if (kind) span.classList.add("fx-" + kind);
+    else if (/^\d/.test(c)) span.classList.add("fx-num");
+  }
+
+  // The latest words for one sentence (key = voice + sentence id).
+  function update(v, key, words, final) {
+    var u = utts[key];
+    if (!u) {
+      if (!words.length) return;
+      u = utts[key] = { v: v, key: key, el: null, units: [], words: [], final: false };
+      order.push(u);
     }
-    line.appendChild(span);
+    u.words = tidy(words, final);
+    u.final = final;
+    for (var i = 0; i < Math.min(u.units.length, u.words.length); i++) {
+      var span = u.units[i].firstChild;
+      if (span.textContent !== u.words[i]) {
+        var c = clean(u.words[i]);
+        span.textContent = u.words[i];
+        fxClass(span, c, lookup(FX, c));
+      }
+    }
+    while (u.units.length > u.words.length) u.units.pop().remove();
+    if (final && u.units.length >= u.words.length) finish(u);
+  }
+
+  function reveal(u) {
+    if (!u.el) u.el = newLine(u.v);
+    var word = u.words[u.units.length], c = clean(word), kind = lookup(FX, c);
+    var unit = el("span", "cc-unit"), span = el("span", "cc-w", word);
+    fxClass(span, c, kind);
+    if (opts.fx && !MOBILE && u.v === myVoice && level > 0.18) span.style.fontSize = (1 + Math.min(0.6, (level - 0.18) * 2.5)).toFixed(2) + "em";
+    unit.appendChild(span);
     sinceEmoji++;
     var emo = lookup(EMOJI, c);
     if (opts.emoji && emo && sinceEmoji >= 3) {
-      line.appendChild(el("span", "cc-emo", emo));
+      unit.appendChild(el("span", "cc-emo", emo));
       sinceEmoji = 0;
     }
+    u.el.appendChild(unit);
+    u.units.push(unit);
     if (opts.fx && FLOAT[kind]) burst(FLOAT[kind]);
     var q = lookup(GIFQ, c);
     if (opts.gifs && q) gif(q);
+    if (u.final && u.units.length >= u.words.length) finish(u);
     trim();
   }
 
-  function endLine(v) {
-    v = v || 0;
-    if (!cur[v]) return;
-    var line = cur[v].el, words = line.querySelectorAll(".cc-w"), last = words[words.length - 1];
-    if (last && QWORDS.test(cur[v].first) && !/[?？]$/.test(last.textContent)) {
-      last.textContent += "?";
-      if (opts.fx) line.appendChild(el("span", "cc-emo fx-q", "❓"));
-    } else if (last && !/[.!?,…。？！]$/.test(last.textContent)) {
-      last.textContent += ".";
-    }
-    cur[v] = null;
+  function finish(u) {
+    if (u.done) return;
+    u.done = true;
+    order.splice(order.indexOf(u), 1);
+    delete utts[u.key];
+    if (!u.words.length) { if (u.el) u.el.remove(); return; }
+    var last = u.words[u.words.length - 1];
+    if (u.el && opts.fx && /\?$/.test(last)) u.el.appendChild(el("span", "cc-emo fx-q", "❓"));
   }
 
   // Herald mode: now and then the Herald adds a short aside, set apart from
@@ -211,18 +246,16 @@
     }).then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (d) {
         if (!d || !d.quip || !opts.herald || !running) return;
-        queue.push({ quip: d.quip, v: myVoice });
+        showQuip(d.quip, myVoice);
         send({ t: "quip", quip: d.quip });
       })
       .catch(function () {})
       .then(function () { quipBusy = false; });
   }
   function showQuip(text, v) {
-    endLine(v);
     var line = newLine(v);
     line.classList.add("cc-quip");
     line.textContent = "📜 " + text;
-    cur[v || 0] = null;
     trim();
   }
 
@@ -256,24 +289,48 @@
       .catch(function () {});
   }
 
-  // Steady reveal: a calm word rate that speeds up only when words pile up,
-  // so the lag stays short and even.
+  // Steady reveal: one word at a time, oldest sentence first, at a calm rate
+  // that speeds up only when words pile up, so the lag stays short and even.
   function tick() {
-    var t = queue.shift();
-    if (t && t.quip) showQuip(t.quip, t.v);
-    else if (t && t.end) endLine(t.v);
-    else if (t) show(t.w, t.v);
-    var n = queue.length;
-    setTimeout(tick, n > 20 ? 60 : n > 10 ? 110 : n > 4 ? 170 : 230);
+    var pending = 0, next = null;
+    order.forEach(function (u) {
+      var left = u.words.length - u.units.length;
+      pending += Math.max(0, left);
+      if (left > 0 && !next) next = u;
+    });
+    if (next) reveal(next);
+    setTimeout(tick, pending > 20 ? 60 : pending > 10 ? 110 : pending > 4 ? 170 : 230);
   }
   tick();
 
   // ---- speech ----
-  var rec = null, running = false, done = {}, starts = {}, t0 = 0, log = [], lock = null, restartTimer = 0;
+  var rec = null, running = false, session = 0, starts = {}, t0 = 0, log = [], lock = null, restartTimer = 0, lastFinal = { words: [], at: 0 };
 
   function say(msg) {
-    newLine(-1).appendChild(el("span", "cc-err", msg));
-    cur[-1] = null;
+    var line = newLine(-1);
+    line.appendChild(el("span", "cc-err", msg));
+  }
+
+  // A sentence from this device: show it, share it with the room, and log it
+  // once it's final.
+  function heard(id, raw, final) {
+    var words = raw.trim().split(/\s+/).filter(Boolean);
+    if (!words.length && !final) return;
+    if (starts[id] == null) starts[id] = Date.now() - t0;
+    // Phones sometimes resend the end of the last sentence when the mic
+    // restarts; drop a final that only repeats it.
+    if (final && Date.now() - lastFinal.at < 4000 && words.length) {
+      var tail = lastFinal.words.slice(-words.length).map(clean).join(" ");
+      if (tail === words.map(clean).join(" ")) words = [];
+    }
+    update(myVoice, "me" + id, words, final);
+    send({ t: "text", id: id, words: words.slice(0, 60), final: final });
+    if (final && words.length) {
+      var shown = tidy(words, true);
+      lastFinal = { words: words, at: Date.now() };
+      log.push({ voice: myVoice, start: starts[id] || 0, end: Date.now() - t0, text: shown.join(" ") });
+      maybeQuip(words.length);
+    }
   }
 
   function startRec() {
@@ -281,28 +338,20 @@
     rec.lang = opts.lang;
     rec.interimResults = true;
     rec.continuous = !MOBILE;   // mobile browsers repeat words in continuous mode
-    done = {}; starts = {};
+    var s = ++session;
     rec.onresult = function (e) {
-      for (var i = e.resultIndex; i < e.results.length; i++) {
-        var r = e.results[i], words = r[0].transcript.trim().split(/\s+/).filter(Boolean);
-        var have = done[i] || 0;
-        if (words.length && starts[i] == null) starts[i] = Date.now() - t0;
-        var upto = r.isFinal ? words.length : Math.max(have, words.length - 2);
-        var raw = words.slice(have, upto), fresh = dedupe(raw);
-        if (raw.length && !fresh.length && !have) { done[i] = Infinity; continue; }   // a resent repeat
-        fresh.forEach(function (w) { queue.push({ w: w, v: myVoice }); });
-        if (fresh.length) send({ t: "words", words: fresh });
-        done[i] = upto;
-        if (r.isFinal) {
-          if (words.length) {
-            queue.push({ end: true, v: myVoice });
-            send({ t: "end" });
-            log.push({ voice: myVoice, start: starts[i] || 0, end: Date.now() - t0, text: r[0].transcript.trim() });
-            maybeQuip(words.length);
-          }
-          done[i] = Infinity;
+      if (MOBILE) {
+        // One sentence per mic session on phones; take the fullest version.
+        var best = "", fin = false;
+        for (var j = 0; j < e.results.length; j++) {
+          var t = e.results[j][0].transcript;
+          if (t.length >= best.length) best = t;
+          if (e.results[j].isFinal) fin = true;
         }
+        heard(s + "-0", best, fin);
+        return;
       }
+      for (var i = e.resultIndex; i < e.results.length; i++) heard(s + "-" + i, e.results[i][0].transcript, e.results[i].isFinal);
     };
     rec.onerror = function (e) {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
@@ -316,26 +365,17 @@
       }
     };
     rec.onend = function () {
-      queue.push({ end: true, v: myVoice });
-      send({ t: "end" });
+      settle();
       if (running) restartTimer = setTimeout(function () { try { startRec(); } catch (e) {} }, 150);
     };
     try { rec.start(); } catch (e) {}
   }
 
-  // Phones sometimes resend the tail of what they just heard when the mic
-  // restarts. Drop a chunk that repeats the last few words shown a moment ago.
-  var recent = [], recentAt = 0;
-  function dedupe(fresh) {
-    if (!fresh.length) return fresh;
-    var now = Date.now(), norm = function (w) { return clean(w); };
-    if (now - recentAt < 4000 && fresh.length >= 2) {
-      var tail = recent.slice(-fresh.length).map(norm).join(" ");
-      if (tail === fresh.map(norm).join(" ")) return [];
-    }
-    recent = recent.concat(fresh).slice(-12);
-    recentAt = now;
-    return fresh;
+  // When the mic stops, any sentence still in progress is final as it stands.
+  function settle() {
+    order.slice().forEach(function (u) {
+      if (u.v === myVoice && !u.final && u.key.slice(0, 2) === "me") heard(u.key.slice(2), u.words.join(" ").replace(/[.?]$/, ""), true);
+    });
   }
 
   function stopRec() {
@@ -356,8 +396,7 @@
       meter();
     } else {
       stopRec();
-      queue.push({ end: true, v: myVoice });
-      send({ t: "end" });
+      settle();
       if (lock) { lock.release().catch(function () {}); lock = null; }
       stopMeter();
     }
@@ -431,7 +470,7 @@
     if (!log.length) return say("Nothing captioned yet.");
     download(log.map(function (u) { return who(u) + u.text; }).join("\n") + "\n", "transcript.txt", "text/plain");
   });
-  $("cc-clear").addEventListener("click", function () { stage.innerHTML = ""; cur = {}; queue = []; });
+  $("cc-clear").addEventListener("click", function () { stage.innerHTML = ""; utts = {}; order = []; });
 
   // Speaker labels only once more than one voice has spoken.
   function who(u) {
@@ -462,8 +501,14 @@
     try { history.replaceState(null, "", "?room=" + code); } catch (e) {}
     connect();
   }
+  function lockMe(on) {
+    $("cc-name").disabled = on;
+    $("cc-style").disabled = on;
+    $("cc-lockhint").hidden = !on;
+  }
   function connect() {
     if (!wantRoom) return;
+    lockMe(true);
     roomStatus("Connecting to " + room + "...");
     var sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/crier/" + room + "?d=" + deviceId);
     ws = sock;
@@ -475,10 +520,15 @@
       try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.t === "hello") {
         retry = 0;
-        if (cur[myVoice]) { cur[m.voice] = cur[myVoice]; cur[myVoice] = null; }
         myVoice = m.voice;
+        sendMe();
+        return;
       }
-      if (m.t === "hello") { sendMe(); return; }
+      if (m.t === "you") {
+        var got = m.style, wanted = opts.style;
+        if (wanted && got !== wanted) roomStatus("That style was taken, so you got " + got + ".");
+        return;
+      }
       if (m.t === "roster") {
         people = {};
         m.people.forEach(function (p) { people[p.voice] = p; });
@@ -490,16 +540,16 @@
       }
       if (m.voice === myVoice) return;
       if (!t0) t0 = Date.now();
-      var v = m.voice, buf = remote[v] = remote[v] || { words: [], start: 0 };
-      if (m.t === "words") {
-        if (!buf.words.length) buf.start = Date.now() - t0;
-        m.words.forEach(function (w) { queue.push({ w: w, v: v }); buf.words.push(w); });
-      } else if (m.t === "end") {
-        queue.push({ end: true, v: v });
-        if (buf.words.length) log.push({ voice: v, start: buf.start, end: Date.now() - t0, text: buf.words.join(" ") });
-        buf.words = [];
+      var v = m.voice, key = v + ":" + m.id;
+      if (m.t === "text") {
+        if (remote[key] == null) remote[key] = Date.now() - t0;
+        update(v, key, m.words, m.final);
+        if (m.final) {
+          if (m.words.length) log.push({ voice: v, start: remote[key], end: Date.now() - t0, text: tidy(m.words, true).join(" ") });
+          delete remote[key];
+        }
       } else if (m.t === "quip") {
-        queue.push({ quip: m.quip, v: v });
+        showQuip(m.quip, v);
       }
     };
     sock.onclose = function (e) {
@@ -530,6 +580,7 @@
     ws = null;
     if (old) { old.onclose = null; old.onmessage = null; try { old.close(); } catch (e) {} }
     myVoice = 0; room = "";
+    lockMe(false);
     wrap.classList.remove("multi");
     $("cc-sync").classList.remove("on");
     people = {};
@@ -541,9 +592,9 @@
   $("cc-style").value = opts.style;
   $("cc-name").addEventListener("change", function () {
     opts.name = this.value.replace(/[<>]/g, "").trim().slice(0, 20);
-    saveOpts(); sendMe();
+    saveOpts();
   });
-  $("cc-style").addEventListener("change", function () { opts.style = this.value; saveOpts(); sendMe(); });
+  $("cc-style").addEventListener("change", function () { opts.style = this.value; saveOpts(); });
   $("cc-sync").addEventListener("click", function () { $("cc-roombox").hidden = !$("cc-roombox").hidden; });
   $("cc-room-new").addEventListener("click", function () {
     var c = "";

@@ -3436,14 +3436,23 @@ let m;
 try { m = JSON.parse(data); } catch (err) { return; }
 if (m && m.t === "me") {
 const name = String(m.name || "").replace(/[<>]/g, "").trim().slice(0, 20);
-const style = CRIER_STYLES.includes(m.style) ? m.style : "";
+// Styles are unique per room: a taken pick gets the next free one.
+const taken = new Set(this.live(ws).filter((w) => (w.deserializeAttachment() || {}).d !== a.d).map((w) => (w.deserializeAttachment() || {}).style).filter(Boolean));
+const voice = a.voice || 0;
+let style = CRIER_STYLES.includes(m.style) ? m.style : CRIER_STYLES[voice % CRIER_STYLES.length];
+if (taken.has(style)) style = [...CRIER_STYLES.slice(voice % CRIER_STYLES.length), ...CRIER_STYLES].find((x) => !taken.has(x)) || style;
 ws.serializeAttachment({ ...a, seen: Date.now(), name, style });
+ws.send(JSON.stringify({ t: "you", style }));
 this.sendRoster();
 return;
 }
-if (!m || !["words", "end", "quip"].includes(m.t)) return;
+if (!m || !["text", "quip"].includes(m.t)) return;
 const out = { t: m.t, voice: a.voice || 0 };
-if (m.t === "words") out.words = (Array.isArray(m.words) ? m.words : []).slice(0, 60).map((w) => String(w).slice(0, 40));
+if (m.t === "text") {
+out.id = String(m.id || "").slice(0, 24);
+out.final = !!m.final;
+out.words = (Array.isArray(m.words) ? m.words : []).slice(0, 60).map((w) => String(w).slice(0, 40));
+}
 if (m.t === "quip") out.quip = String(m.quip || "").slice(0, 140);
 this.broadcast(out, ws);
 }
