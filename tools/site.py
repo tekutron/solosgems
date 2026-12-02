@@ -250,7 +250,7 @@ def add(path):
         acc = acc.group(1)
         make_svg(t["slug"], t.get("scene"))
         img = "images/wall/%s.svg" % t["slug"]
-        logo = "https://www.google.com/s2/favicons?domain=%s&sz=128" % t["domain"]
+        logo = t.get("logo") or "https://www.google.com/s2/favicons?domain=%s&sz=128" % t["domain"]
         wall = ('      <a class="db-wall-item" href="%s" target="_blank" rel="noopener" data-name="%s" data-category="%s" '
                 'data-tier="%s" data-date="%s" data-new="1" style="--cat-accent:%s" data-desc="%s" data-fact="%s" '
                 'data-img="%s" data-caption="%s" title="%s"><img class="db-wall-logo" src="%s" alt="%s logo" width="28" '
