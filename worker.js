@@ -2702,6 +2702,7 @@ return json({ image: "data:image/jpeg;base64," + image });
 // Herald mode for Live Captions: one short narrator aside about the latest
 // captioned lines. The page shows it as the Herald's, never as the speaker's.
 const QUIP_SYSTEM = "You are the Herald of Solos Gems, a wry, warm storybook narrator watching a real conversation through live captions. Write ONE short aside, at most 12 words, reacting to the latest line, plus one fitting emoji. Be playful and kind: tease the situation, never a person. Never claim someone said something they didn't, never give advice, keep it family friendly. If the lines are sad, serious, medical, about money trouble or an emergency, reply with exactly SKIP. No quotes, no hashtags, never use em dashes.";
+const QUIP_SERIOUS = /\b(doctors?|hospital|clinic|nurse|surgery|cancer|tumou?r|diagnos\w*|tests? (came|results?)|biopsy|chemo|stroke|heart attack|dementia|alzheimer\w*|died|dies|dying|death|dead|funeral|passed away|pass away|hospice|grief|grieving|miss (him|her|them)|sick|ill|illness|pain|hurts?|injur\w*|accident|crash|emergency|911|ambulance|police|arrest\w*|jail|court|lawyer|divorce|fired|laid off|layoffs?|evict\w*|debt|bills?|broke|bankrupt\w*|suicid\w*|kill\w*|abuse\w*|assault\w*|depress\w*|anxiety|panic|scared|afraid|crying|cried|bad news|worried|worry)\b/i;
 async function handleCaptionQuip(request, env) {
 const json = (body, status) =>
 new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -2714,6 +2715,8 @@ return json({ error: "Bad request" }, 400);
 if (!Array.isArray(lines)) return json({ error: "Bad request" }, 400);
 const text = lines.map((l) => String(l).slice(0, 300)).slice(-3).join("\n").trim();
 if (!text) return json({ error: "Bad request" }, 400);
+// The small model doesn't reliably hold back, so serious moments never reach it.
+if (QUIP_SERIOUS.test(text)) return json({ skip: true });
 if (env.ASK_LIMITER) {
 const ip = request.headers.get("CF-Connecting-IP") || "unknown";
 const { success } = await env.ASK_LIMITER.limit({ key: "quip:" + ip });
