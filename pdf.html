@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Tools: Solos Gems</title>
+<meta name="description" content="Free PDF tools that run in your browser: merge, split, reorder, rotate, sign, add text, redact, watermark, number pages, convert images. Your files never leave your device.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#1a1a18">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="pdftools.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="/"><svg class="gem-icon" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <defs>
+          <linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffd76a"/>
+            <stop offset="100%" stop-color="#b8790f"/>
+          </linearGradient>
+        </defs>
+        <polygon points="16,2 27,12 16,30 5,12" fill="url(#gemGrad)" stroke="#1a1a18" stroke-width="1"/>
+        <polygon points="16,2 27,12 21,12" fill="#fff3cf"/>
+        <polygon points="16,2 5,12 11,12" fill="#ffe9a8"/>
+        <polygon points="5,12 11,12 16,30" fill="#c98a1f"/>
+        <polygon points="27,12 21,12 16,30" fill="#8a5a12"/>
+        <line x1="11" y1="12" x2="21" y2="12" stroke="#1a1a18" stroke-width="0.6"/>
+      </svg><span class="logo-word">SOLOS GEMS</span></a>
+    <nav>
+      <a href="/">Herald</a>
+      <a href="/database">Database</a>
+      <a href="news.html">News</a>
+      <a href="dream.html">Solo AI</a>
+      <a href="pdf.html">PDF Tools</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wide pt">
+  <h1>PDF Tools</h1>
+  <p class="pt-tag">Merge, split, reorder, rotate, sign, add text, redact, watermark and number pages. Everything runs in your browser, so your files never leave this device.</p>
+
+  <label class="pt-drop" id="pt-drop">
+    <input type="file" id="pt-file" accept="application/pdf,.pdf,image/*" multiple hidden>
+    <strong>Drop PDFs or images here</strong> or tap to choose. Add more any time to merge.
+  </label>
+
+  <div id="pt-tools" hidden>
+    <p class="pt-row">
+      <span id="pt-count"></span>
+      <button type="button" data-act="all">Select all</button>
+      <button type="button" data-act="none">Select none</button>
+      <button type="button" data-act="rotate">Rotate</button>
+      <button type="button" data-act="earlier">Move earlier</button>
+      <button type="button" data-act="later">Move later</button>
+      <button type="button" data-act="dup">Duplicate</button>
+      <button type="button" data-act="del">Delete</button>
+      <button type="button" data-act="clear">Start over</button>
+    </p>
+    <p class="pt-hint">Tap pages to select them. Drag to reorder. Tools apply to the selected pages, or all pages if none are selected.</p>
+    <ol id="pt-grid" class="pt-grid"></ol>
+
+    <div class="pt-save">
+      <label>Watermark <input type="text" id="pt-wm" maxlength="60" placeholder="optional"></label>
+      <label><input type="checkbox" id="pt-nums"> Page numbers</label>
+      <p class="pt-row">
+        <button type="button" class="pt-main" data-act="save">Save PDF</button>
+        <button type="button" data-act="split">Split: one PDF per page</button>
+        <button type="button" data-act="png">Pages to PNG</button>
+        <button type="button" data-act="text">Extract text</button>
+      </p>
+      <p class="pt-hint">Saved files have their author and title info removed.</p>
+    </div>
+  </div>
+
+  <section id="pt-editor" class="pt-editor" hidden>
+    <p class="pt-row">
+      <label><input type="radio" name="pt-mode" value="text" checked> Text</label>
+      <input type="text" id="pt-text" maxlength="200" value="Text">
+      <label>Size <input type="number" id="pt-size" value="14" min="6" max="96"></label>
+      <label><input type="radio" name="pt-mode" value="sign"> Signature</label>
+      <label><input type="radio" name="pt-mode" value="box"> Redact (drag a box)</label>
+    </p>
+    <div class="pt-sigbox" id="pt-sigbox" hidden>
+      <canvas id="pt-sig" width="300" height="100"></canvas>
+      <button type="button" id="pt-sig-clear">Clear signature</button>
+      <span class="pt-hint">Draw your signature, then tap the page where it goes.</span>
+    </div>
+    <p class="pt-hint" id="pt-ehint">Tap the page to place text. Redacted pages are flattened to an image on save so the hidden text is truly gone.</p>
+    <div class="pt-stage"><canvas id="pt-canvas"></canvas></div>
+    <p class="pt-row">
+      <button type="button" id="pt-undo">Undo</button>
+      <button type="button" class="pt-main" id="pt-done">Done</button>
+    </p>
+  </section>
+
+  <p class="pt-status" id="pt-status" role="status"></p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script src="pdftools.js" defer></script>
+<footer>
+  <div class="wrap">
+    <p>Solos Gems is an independent site. Some links may be affiliate links; we only recommend tools we'd use ourselves. See <a href="about.html">About</a>, <a href="privacy.html">Privacy</a>, and <a href="terms.html">Terms</a>.</p>
+  </div>
+</footer>
+
+</body>
+</html>
