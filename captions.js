@@ -505,7 +505,6 @@
     connect();
   }
   function lockMe(on) {
-    $("cc-name").disabled = on;
     $("cc-style").disabled = on;
     $("cc-lockhint").hidden = !on;
   }
@@ -566,7 +565,8 @@
       setTimeout(connect, Math.min(10000, 1000 * retry));
     };
   }
-  function sendMe() { send({ t: "me", name: opts.name, style: opts.style }); }
+  // In a room, keep the style the room gave us; only the name may change.
+  function sendMe() { send({ t: "me", name: opts.name, style: (ws && people[myVoice] && people[myVoice].style) || opts.style }); }
   function showRoster(list) {
     var box = $("cc-roster");
     box.innerHTML = "";
@@ -596,6 +596,7 @@
   $("cc-name").addEventListener("change", function () {
     opts.name = this.value.replace(/[<>]/g, "").trim().slice(0, 20);
     saveOpts();
+    sendMe();
   });
   $("cc-style").addEventListener("change", function () { opts.style = this.value; saveOpts(); });
   $("cc-sync").addEventListener("click", function () { $("cc-roombox").hidden = !$("cc-roombox").hidden; });
