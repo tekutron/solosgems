@@ -397,12 +397,12 @@
   // room on the server. Each device gets its own voice slot (color + font).
   var ws = null, room = "", wantRoom = false, retry = 0, remote = {};
   var ROOM_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", pinger = 0;
-  // A stable id per device, so a reconnect replaces the old connection.
+  // A stable id per tab (survives reloads), so a reconnect replaces the old connection.
   var deviceId = "";
-  try { deviceId = localStorage.getItem("scrypt-device") || ""; } catch (e) {}
+  try { deviceId = sessionStorage.getItem("scrypt-device") || ""; } catch (e) {}
   if (!deviceId) {
     deviceId = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(9)), function (b) { return (b % 36).toString(36); }).join("");
-    try { localStorage.setItem("scrypt-device", deviceId); } catch (e) {}
+    try { sessionStorage.setItem("scrypt-device", deviceId); } catch (e) {}
   }
   function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
   function roomStatus(text) { $("cc-room-status").textContent = text; }
