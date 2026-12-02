@@ -18,6 +18,8 @@
   var more = document.getElementById("dr-more");
   var moreQ = document.getElementById("dr-more-q");
   var moreGo = document.getElementById("dr-more-go");
+  var save = document.getElementById("dr-save");
+  var log = [];
   // The conversation after a dream: the question, the dream, then follow-ups.
   var talk = [];
   var MAX_TALK = 16;
@@ -201,6 +203,8 @@
     thread.innerHTML = "";
     more.hidden = true;
     talk = [];
+    log = [];
+    save.hidden = true;
     render(out, "...");
     say("Dreaming. Solo thinks before it writes, so big answers take a minute or two.");
     post({ mode: "dream", question: question, sparks: kept })
@@ -210,6 +214,8 @@
         if (!full) throw new Error("Solo woke up with nothing. Try again.");
         render(out, full);
         talk = [{ role: "user", content: question }, { role: "assistant", content: full }];
+        log = talk.slice();
+        save.hidden = false;
         thread.innerHTML = "";
         more.hidden = false;
         say("");
@@ -250,6 +256,7 @@
         if (!full) throw new Error("Solo went quiet. Try again.");
         render(body, full);
         talk.push({ role: "assistant", content: full });
+        log.push({ role: "user", content: text }, { role: "assistant", content: full });
         say("");
       })
       .catch(function (e) {
@@ -301,6 +308,16 @@
     }
   });
   dreamBtn.addEventListener("click", dream);
+  save.addEventListener("click", function () {
+    var md = "# Solo AI conversation\n" + new Date().toLocaleString() + "\n\n" + log.map(function (m) {
+      return (m.role === "user" ? "## You\n\n" : "## Solo\n\n") + m.content;
+    }).join("\n\n") + "\n";
+    var a = el("a");
+    a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+    a.download = "solo-" + new Date().toISOString().slice(0, 10) + ".md";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
   reset.addEventListener("click", function () {
     if (busy) return;
     question = "";
@@ -312,6 +329,8 @@
     thread.innerHTML = "";
     more.hidden = true;
     talk = [];
+    log = [];
+    save.hidden = true;
     reset.hidden = true;
     say("");
     q.focus();
