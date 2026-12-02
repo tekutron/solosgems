@@ -44,3 +44,4 @@
 .cc-err { color: #ff8a80; font-size: 0.5em; font-weight: 400; }
 @media (max-width: 600px) { .cc-wrap { height: calc(100vh - 120px); } .cc-stage { padding: 10px 12px 6px; } }
 @media (prefers-reduced-motion: reduce) { .cc-w, .cc-emo, .fx-hype, .fx-love, .fx-laugh, .fx-shake, .cc-float { animation: none !important; } }
+.cc-panel[hidden], .cc-gif[hidden] { display: none; }
