@@ -3352,43 +3352,77 @@ await this.state.storage.deleteAll();
 // caption message is relayed to the other devices as-is. Nothing is stored:
 // the room only holds open sockets (hibernating between messages).
 const CRIER_MAX = 8;
+const CRIER_STALE = 75000;
 export class CrierRoom {
 constructor(ctx, env) {
 this.ctx = ctx;
 }
+// Live sockets, minus ones that went quiet (pages ping every 25s).
+live(except) {
+const now = Date.now();
+return this.ctx.getWebSockets().filter((w) => {
+if (w === except) return false;
+const a = w.deserializeAttachment() || {};
+if (a.gone) return false;
+if (now - (a.seen || 0) > CRIER_STALE) {
+try { w.close(1000, "stale"); } catch (err) {}
+return false;
+}
+return true;
+});
+}
+devices(except) {
+return new Set(this.live(except).map((w) => (w.deserializeAttachment() || {}).d)).size;
+}
 async fetch(request) {
-const socks = this.ctx.getWebSockets();
-if (socks.length >= CRIER_MAX) return new Response("Room is full", { status: 409 });
-const taken = new Set(socks.map((w) => (w.deserializeAttachment() || {}).voice));
-let voice = 0;
+const d = (new URL(request.url).searchParams.get("d") || "").replace(/[^a-z0-9]/gi, "").slice(0, 24) || crypto.randomUUID();
+let voice = -1;
+// A device reconnecting replaces its old socket and keeps its voice.
+for (const w of this.live()) {
+const a = w.deserializeAttachment() || {};
+if (a.d === d) {
+voice = a.voice;
+w.serializeAttachment({ ...a, gone: true });
+try { w.close(1000, "replaced"); } catch (err) {}
+}
+}
+const others = this.live();
+if (voice < 0) {
+if (new Set(others.map((w) => (w.deserializeAttachment() || {}).d)).size >= CRIER_MAX) return new Response("Room is full", { status: 409 });
+const taken = new Set(others.map((w) => (w.deserializeAttachment() || {}).voice));
+voice = 0;
 while (taken.has(voice)) voice++;
+}
 const pair = new WebSocketPair();
 this.ctx.acceptWebSocket(pair[1]);
-pair[1].serializeAttachment({ voice });
-pair[1].send(JSON.stringify({ t: "hello", voice, devices: socks.length + 1 }));
-this.broadcast({ t: "devices", devices: socks.length + 1 }, pair[1]);
+pair[1].serializeAttachment({ voice, d, seen: Date.now() });
+const count = this.devices();
+pair[1].send(JSON.stringify({ t: "hello", voice, devices: count }));
+this.broadcast({ t: "devices", devices: count }, pair[1]);
 return new Response(null, { status: 101, webSocket: pair[0] });
 }
 broadcast(msg, except) {
 const text = JSON.stringify(msg);
-for (const w of this.ctx.getWebSockets()) {
-if (w === except) continue;
+for (const w of this.live(except)) {
 try { w.send(text); } catch (err) {}
 }
 }
 async webSocketMessage(ws, data) {
+const a = ws.deserializeAttachment() || {};
+if (a.gone) return;
+ws.serializeAttachment({ ...a, seen: Date.now() });
 if (typeof data !== "string" || data.length > 4000) return;
 let m;
 try { m = JSON.parse(data); } catch (err) { return; }
 if (!m || !["words", "end", "quip"].includes(m.t)) return;
-const voice = (ws.deserializeAttachment() || {}).voice || 0;
-const out = { t: m.t, voice };
+const out = { t: m.t, voice: a.voice || 0 };
 if (m.t === "words") out.words = (Array.isArray(m.words) ? m.words : []).slice(0, 60).map((w) => String(w).slice(0, 40));
 if (m.t === "quip") out.quip = String(m.quip || "").slice(0, 140);
 this.broadcast(out, ws);
 }
 async webSocketClose(ws) {
-this.broadcast({ t: "devices", devices: Math.max(0, this.ctx.getWebSockets().length - 1) }, ws);
+const a = ws.deserializeAttachment() || {};
+ws.serializeAttachment({ ...a, gone: true });
+this.broadcast({ t: "devices", devices: this.devices(ws) }, ws);
 }
 }
-

@@ -396,7 +396,14 @@
   // Devices that join the same code share captions live through a Scrypt
   // room on the server. Each device gets its own voice slot (color + font).
   var ws = null, room = "", wantRoom = false, retry = 0, remote = {};
-  var ROOM_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  var ROOM_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", pinger = 0;
+  // A stable id per device, so a reconnect replaces the old connection.
+  var deviceId = "";
+  try { deviceId = localStorage.getItem("scrypt-device") || ""; } catch (e) {}
+  if (!deviceId) {
+    deviceId = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(9)), function (b) { return (b % 36).toString(36); }).join("");
+    try { localStorage.setItem("scrypt-device", deviceId); } catch (e) {}
+  }
   function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
   function roomStatus(text) { $("cc-room-status").textContent = text; }
   function join(code) {
@@ -411,8 +418,12 @@
   function connect() {
     if (!wantRoom) return;
     roomStatus("Connecting to " + room + "...");
-    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/crier/" + room);
-    ws.onmessage = function (e) {
+    var sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/crier/" + room + "?d=" + deviceId);
+    ws = sock;
+    clearInterval(pinger);
+    pinger = setInterval(function () { if (ws === sock) send({ t: "ping" }); }, 25000);
+    sock.onmessage = function (e) {
+      if (ws !== sock) return;
       var m;
       try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.t === "hello") {
@@ -426,6 +437,7 @@
         roomStatus("Room " + room + ": " + m.devices + " device" + (m.devices === 1 ? "" : "s") + " connected. You are Voice " + (myVoice + 1) + ".");
         return;
       }
+      if (m.voice === myVoice) return;
       if (!t0) t0 = Date.now();
       var v = m.voice, buf = remote[v] = remote[v] || { words: [], start: 0 };
       if (m.t === "words") {
@@ -439,8 +451,10 @@
         queue.push({ quip: m.quip, v: v });
       }
     };
-    ws.onclose = function (e) {
+    sock.onclose = function (e) {
+      if (ws !== sock) return;   // an old connection we already replaced
       ws = null;
+      clearInterval(pinger);
       if (!wantRoom) return;
       if (e.code === 1006 && retry > 4) return roomStatus("Can't reach room " + room + ". Check your connection, then tap Join.");
       retry++;
@@ -450,7 +464,10 @@
   }
   function leave() {
     wantRoom = false;
-    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    clearInterval(pinger);
+    var old = ws;
+    ws = null;
+    if (old) { old.onclose = null; old.onmessage = null; try { old.close(); } catch (e) {} }
     myVoice = 0; room = "";
     wrap.classList.remove("multi");
     $("cc-sync").classList.remove("on");
