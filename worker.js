@@ -1716,7 +1716,7 @@ return out;
 // journal (GET /api/dream/journal, shown on dream.html). Both live in the
 // NEWS KV namespace under dreamer: keys.
 const DREAM_LEARN_CRON = "30 * * * *";
-const DREAM_ARXIV = ["cs.AI", "cs.RO", "cs.HC", "eess.SY", "physics.app-ph", "physics.med-ph", "cond-mat.mtrl-sci", "q-bio.QM", "q-bio.BM", "astro-ph.IM", "econ.GN", "cs.CR", "cs.AR", "physics.soc-ph"];
+const DREAM_ARXIV = ["cs.AI", "cs.LG", "cs.SE", "cs.PL", "stat.ML", "cs.CL", "cs.DC", "math.ST", "cs.RO", "cs.HC", "eess.SY", "physics.app-ph", "physics.med-ph", "cond-mat.mtrl-sci", "q-bio.QM", "q-bio.BM", "astro-ph.IM", "econ.GN", "cs.CR", "cs.AR", "physics.soc-ph"];
 let dreamLearnedCache = null;
 let dreamLearnedAt = 0;
 async function dreamLearned(env) {
