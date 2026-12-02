@@ -185,6 +185,10 @@ if (request.method === "GET" || request.method === "HEAD") return handleVaultVid
 return new Response("Method not allowed", { status: 405 });
 }
 
+if (url.pathname === "/api/realms/image") {
+return handleGetRealmImage(request, env);
+}
+
 if (url.pathname === "/api/realms/summary") {
 if (request.method === "GET") {
 return handleGetRealmsSummary(env);
@@ -1316,7 +1320,18 @@ headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*
 );
 }
 const stored = await env.REALMS.get("latest");
-const body = stored || JSON.stringify({ generated_at: null, countries: [], categories: {} });
+let body = stored || JSON.stringify({ generated_at: null, countries: [], categories: {} });
+// Region illustrations are ~1 MB data URLs each; send links instead so the
+// page only downloads the one a visitor opens.
+try {
+const data = JSON.parse(body);
+for (const c of data.countries || []) {
+if (typeof c.image === "string" && c.image.startsWith("data:")) {
+c.image = "/api/realms/image?fips=" + encodeURIComponent(c.fips) + "&v=" + encodeURIComponent(data.generated_at || "");
+}
+}
+body = JSON.stringify(data);
+} catch (err) {}
 return new Response(body, {
 status: 200,
 headers: {
@@ -1325,6 +1340,21 @@ headers: {
 "Cache-Control": "public, max-age=300",
 },
 });
+}
+
+async function handleGetRealmImage(request, env) {
+const fips = new URL(request.url).searchParams.get("fips") || "";
+const stored = env.REALMS ? await env.REALMS.get("latest") : null;
+let c = null;
+try {
+c = (JSON.parse(stored || "{}").countries || []).find((x) => x.fips === fips);
+} catch (err) {}
+const m = c && typeof c.image === "string" && c.image.match(/^data:([^;,]+);base64,(.*)$/);
+if (!m) return new Response("Not found", { status: 404 });
+const bin = atob(m[2]);
+const bytes = new Uint8Array(bin.length);
+for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+return new Response(bytes, { headers: { "Content-Type": m[1], "Cache-Control": "public, max-age=86400" } });
 }
 
 // Lightweight slice of the stored realm data for the homepage's Herald's

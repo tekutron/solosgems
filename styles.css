@@ -1425,7 +1425,6 @@ article li { margin: 6px 0; }
 .herald-col h2 {
   margin: 0 0 4px;
   font-size: 1.05rem;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
 .herald-col p {
   margin: 0 0 10px;
@@ -1553,7 +1552,6 @@ article li { margin: 6px 0; }
 .herald-crystalball h2 {
   margin: 0 0 4px;
   font-size: 1.05rem;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
 .herald-crystalball p {
   margin: 0 0 10px;
