@@ -119,6 +119,10 @@ if (url.pathname === "/api/quest-gif") {
 return handleQuestGif(request, env);
 }
 
+if (url.pathname === "/api/caption-quip" && request.method === "POST") {
+return handleCaptionQuip(request, env);
+}
+
 if (url.pathname.startsWith("/api/account/")) {
 return handleAccount(request, env, url.pathname.slice("/api/account/".length));
 }
@@ -2693,6 +2697,40 @@ const rec = raw ? JSON.parse(raw) : null;
 if (rec && !rec.hidden && rec.keyHash === (await sha256Hex(tavern.key))) await env.QUESTS.put("tvart:" + tavern.id, image, { expirationTtl: 7 * 86400 });
 }
 return json({ image: "data:image/jpeg;base64," + image });
+}
+
+// Herald mode for Live Captions: one short narrator aside about the latest
+// captioned lines. The page shows it as the Herald's, never as the speaker's.
+const QUIP_SYSTEM = "You are the Herald of Solos Gems, a wry, warm storybook narrator watching a real conversation through live captions. Write ONE short aside, at most 12 words, reacting to the latest line, plus one fitting emoji. Be playful and kind: tease the situation, never a person. Never claim someone said something they didn't, never give advice, keep it family friendly. If the lines are sad, serious, medical, about money trouble or an emergency, reply with exactly SKIP. No quotes, no hashtags, never use em dashes.";
+async function handleCaptionQuip(request, env) {
+const json = (body, status) =>
+new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+let lines;
+try {
+lines = (await request.json()).lines;
+} catch (err) {
+return json({ error: "Bad request" }, 400);
+}
+if (!Array.isArray(lines)) return json({ error: "Bad request" }, 400);
+const text = lines.map((l) => String(l).slice(0, 300)).slice(-3).join("\n").trim();
+if (!text) return json({ error: "Bad request" }, 400);
+if (env.ASK_LIMITER) {
+const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+const { success } = await env.ASK_LIMITER.limit({ key: "quip:" + ip });
+if (!success) return json({ skip: true }, 429);
+}
+try {
+const out = await env.AI.run(CHAT_MODEL, {
+messages: [{ role: "system", content: QUIP_SYSTEM }, { role: "user", content: "Latest captions:\n" + text }],
+max_tokens: 40,
+temperature: 0.9
+});
+let quip = String((out && out.response) || "").split("\n")[0].replace(/[\u2014\u2013]/g, ",").replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 120);
+if (!quip || /^skip\b/i.test(quip)) return json({ skip: true });
+return json({ quip });
+} catch (err) {
+return json({ skip: true }, 502);
+}
 }
 
 // Reaction GIFs for big moments (a natural 20, a disaster, a level up),

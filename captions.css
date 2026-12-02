@@ -45,3 +45,6 @@
 @media (max-width: 600px) { .cc-wrap { height: calc(100vh - 120px); } .cc-stage { padding: 10px 12px 6px; } }
 @media (prefers-reduced-motion: reduce) { .cc-w, .cc-emo, .fx-hype, .fx-love, .fx-laugh, .fx-shake, .cc-float { animation: none !important; } }
 .cc-panel[hidden], .cc-gif[hidden] { display: none; }
+.cc-quip { font-size: 0.55em; font-style: italic; font-weight: 600; color: #ffcf6e; animation: cc-in 0.4s both; }
+.cc-wrap.bg-light .cc-quip { color: #8a5a12; }
+.cc-wrap button#cc-herald.on { background: #5b3fa0; border-color: #9c7bff; }

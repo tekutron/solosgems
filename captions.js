@@ -56,7 +56,7 @@
   var QWORDS = /^(what|why|how|who|where|when|which|whose|is|are|do|does|did|can|could|would|will|should|qué|cómo|dónde|quién|cuándo|por qué)$/i;
 
   // ---- settings ----
-  var opts = { size: MOBILE ? 34 : 52, emoji: true, fx: true, gifs: true, bg: "dark", lang: "" };
+  var opts = { size: MOBILE ? 34 : 52, emoji: true, fx: true, gifs: true, herald: false, bg: "dark", lang: "" };
   try { Object.assign(opts, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
   if (!opts.lang) {
     var nav = navigator.language || "en-US";
@@ -71,6 +71,9 @@
     wrap.classList.add("bg-" + opts.bg);
     $("cc-emoji").checked = opts.emoji; $("cc-fx").checked = opts.fx; $("cc-gifs").checked = opts.gifs;
     $("cc-bg").value = opts.bg; $("cc-lang").value = opts.lang;
+    $("cc-herald").textContent = "Herald: " + (opts.herald ? "on" : "off");
+    $("cc-herald").setAttribute("aria-pressed", String(opts.herald));
+    $("cc-herald").classList.toggle("on", opts.herald);
   }
   applyOpts();
   ["emoji", "fx", "gifs"].forEach(function (k) {
@@ -81,6 +84,7 @@
   $("cc-bigger").addEventListener("click", function () { opts.size = Math.min(130, opts.size + 6); saveOpts(); applyOpts(); });
   $("cc-smaller").addEventListener("click", function () { opts.size = Math.max(18, opts.size - 6); saveOpts(); applyOpts(); });
   $("cc-more").addEventListener("click", function () { $("cc-panel").hidden = !$("cc-panel").hidden; });
+  $("cc-herald").addEventListener("click", function () { opts.herald = !opts.herald; saveOpts(); applyOpts(); });
   $("cc-flip").addEventListener("click", function () { wrap.classList.toggle("flip"); });
   $("cc-full").addEventListener("click", function () {
     var on = !wrap.classList.contains("full");
@@ -154,6 +158,33 @@
     line = null;
   }
 
+  // Herald mode: now and then the Herald adds a short aside, set apart from
+  // the speaker's words so nobody mistakes it for what was said.
+  var lastQuip = 0, quipWords = 0, quipBusy = false;
+  function maybeQuip(words) {
+    quipWords += words;
+    if (!opts.herald || quipBusy || quipWords < 8 || Date.now() - lastQuip < 25000) return;
+    quipBusy = true;
+    lastQuip = Date.now();
+    quipWords = 0;
+    fetch("/api/caption-quip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lines: log.slice(-3).map(function (u) { return u.text; }) })
+    }).then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) { if (d && d.quip && opts.herald && running) queue.push({ quip: d.quip }); })
+      .catch(function () {})
+      .then(function () { quipBusy = false; });
+  }
+  function showQuip(text) {
+    endLine();
+    newLine();
+    line.classList.add("cc-quip");
+    line.textContent = "📜 " + text;
+    line = null;
+    trim();
+  }
+
   function burst(set) {
     for (var i = 0; i < 3; i++) {
       var f = el("span", "cc-float", set[i % set.length]);
@@ -188,7 +219,8 @@
   // so the lag stays short and even.
   function tick() {
     var t = queue.shift();
-    if (t === "\n") endLine();
+    if (t && t.quip) showQuip(t.quip);
+    else if (t === "\n") endLine();
     else if (t) show(t);
     var n = queue.length;
     setTimeout(tick, n > 20 ? 60 : n > 10 ? 110 : n > 4 ? 170 : 230);
@@ -222,6 +254,7 @@
           if (words.length) {
             queue.push("\n");
             log.push({ start: starts[i] || 0, end: Date.now() - t0, text: r[0].transcript.trim() });
+            maybeQuip(words.length);
           }
           done[i] = Infinity;
         }
