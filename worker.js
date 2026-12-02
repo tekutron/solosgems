@@ -1787,8 +1787,13 @@ if (!found.length) return "";
 const out = [];
 for (const d of found) {
 try {
-const server = await dreamRdapServer(d.split(".").pop());
-if (!server) continue;
+const tld = d.split(".").pop();
+const server = await dreamRdapServer(tld);
+if (!server) {
+// Real TLDs without a public RDAP server (like .io) still get a line; file names like app.js do not.
+if (/^(io|co|me|tv|gg|ly|sh|ai|xyz|dev|app)$/.test(tld)) out.push(`- ${d}: can't check live (.${tld} has no public RDAP server); check at the registry or a registrar`);
+continue;
+}
 const res = await fetch(server.replace(/\/?$/, "/") + "domain/" + d, { headers: { Accept: "application/rdap+json" } });
 if (res.status === 404) {
 out.push(`- ${d}: NOT REGISTERED (the registry has no record, so it should be available to buy; premium or reserved names can still be blocked)`);
