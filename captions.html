@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Captions: Solos Gems</title>
+<meta name="description" content="Free live captions from your microphone, big and fun to read: hold up your phone so anyone can follow along, or use it as a caption overlay for videos and streams. Emojis, effects and GIFs included.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#1a1a18">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="captions.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="/"><svg class="gem-icon" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <defs>
+          <linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffd76a"/>
+            <stop offset="100%" stop-color="#b8790f"/>
+          </linearGradient>
+        </defs>
+        <polygon points="16,2 27,12 16,30 5,12" fill="url(#gemGrad)" stroke="#1a1a18" stroke-width="1"/>
+        <polygon points="16,2 27,12 21,12" fill="#fff3cf"/>
+        <polygon points="16,2 5,12 11,12" fill="#ffe9a8"/>
+        <polygon points="5,12 11,12 16,30" fill="#c98a1f"/>
+        <polygon points="27,12 21,12 16,30" fill="#8a5a12"/>
+        <line x1="11" y1="12" x2="21" y2="12" stroke="#1a1a18" stroke-width="0.6"/>
+      </svg><span class="logo-word">SOLOS GEMS</span></a>
+    <nav>
+      <a href="/">Herald</a>
+      <a href="/database">Database</a>
+      <a href="news.html">News</a>
+      <a href="dream.html">Solo AI</a>
+      <a href="pdf.html">PDF Tools</a>
+      <a href="captions.html">Captions</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wide cc">
+  <div id="cc-wrap" class="cc-wrap">
+    <div id="cc-stage" class="cc-stage" aria-live="polite">
+      <p class="cc-hello" id="cc-hello">Tap <strong>Start</strong> and talk. Your words show up here, big enough to read across the table.</p>
+    </div>
+    <img id="cc-gif" class="cc-gif" alt="" hidden>
+    <div class="cc-bar">
+      <button type="button" class="cc-go" id="cc-go">Start</button>
+      <button type="button" id="cc-full">Big screen</button>
+      <button type="button" id="cc-flip" title="Turn the text upside down for the person across from you">Flip</button>
+      <button type="button" id="cc-smaller" aria-label="Smaller text">A-</button>
+      <button type="button" id="cc-bigger" aria-label="Bigger text">A+</button>
+      <button type="button" id="cc-more">More</button>
+    </div>
+    <div class="cc-panel" id="cc-panel" hidden>
+      <label><input type="checkbox" id="cc-emoji" checked> Emojis</label>
+      <label><input type="checkbox" id="cc-fx" checked> Effects</label>
+      <label><input type="checkbox" id="cc-gifs" checked> GIFs</label>
+      <label>Screen <select id="cc-bg">
+        <option value="dark">Dark</option><option value="light">Light</option>
+        <option value="green">Green screen (for videos)</option>
+      </select></label>
+      <label>Language <select id="cc-lang">
+        <option value="en-US">English (US)</option><option value="en-GB">English (UK)</option>
+        <option value="es-ES">Español</option><option value="es-MX">Español (MX)</option>
+        <option value="fr-FR">Français</option><option value="de-DE">Deutsch</option>
+        <option value="it-IT">Italiano</option><option value="pt-BR">Português (BR)</option>
+        <option value="zh-CN">中文</option><option value="ja-JP">日本語</option>
+        <option value="ko-KR">한국어</option><option value="hi-IN">हिन्दी</option>
+        <option value="ar-SA">العربية</option><option value="ru-RU">Русский</option>
+        <option value="vi-VN">Tiếng Việt</option><option value="tl-PH">Tagalog</option>
+      </select></label>
+      <button type="button" id="cc-srt">Download subtitles (.srt)</button>
+      <button type="button" id="cc-txt">Download transcript</button>
+      <button type="button" id="cc-clear">Clear screen</button>
+    </div>
+  </div>
+  <p class="cc-note" id="cc-note">Works best in Chrome, Edge or Safari. Speech is turned into text by your browser's speech service (Google in Chrome, Apple in Safari), not by us. We don't record or keep anything. For videos and streams, pick Green screen and capture this window, then key out the green. <a href="privacy.html">Privacy</a></p>
+</main>
+
+<script src="captions.js" defer></script>
+<footer>
+  <div class="wrap">
+    <p>Solos Gems is an independent site. Some links may be affiliate links; we only recommend tools we'd use ourselves. See <a href="about.html">About</a>, <a href="privacy.html">Privacy</a>, and <a href="terms.html">Terms</a>.</p>
+  </div>
+</footer>
+
+</body>
+</html>
