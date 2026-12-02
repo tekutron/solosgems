@@ -2324,3 +2324,12 @@ footer .wrap { max-width: var(--max-width); margin: 0 auto; }
   color: var(--rust-dark);
 }
 .db-wall-popover-rank:empty { display: none; }
+
+/* Tabs that join two related pages (Database + DeathStack, News + Realms). */
+.section-tabs { display: flex; gap: 6px; margin: 0 0 18px; border-bottom: 1px solid var(--line, #ddd); }
+.section-tabs a { padding: 8px 14px; text-decoration: none; color: var(--ink-soft); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.section-tabs a:hover { color: var(--rust-dark); }
+.section-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--rust-dark); }
+.about-submit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.submit-btn { display: inline-block; padding: 8px 16px; border-radius: 6px; background: var(--rust-dark); color: #fff; text-decoration: none; font-weight: 600; }
+.submit-btn:hover { opacity: 0.9; }
