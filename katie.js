@@ -147,7 +147,15 @@
 
   // ---- schedule ----
   let weekStart = monday(today()), dailyDay = iso(today());
-  const doneSet = (key) => doc.done[key] || (doc.done[key] = {});
+  // Read-only lookups don't create empty records; a check mark does.
+  const doneSet = (key) => {
+    const has = () => doc.done[key] || {};
+    return new Proxy({}, {
+      get: (t, id) => has()[id],
+      set: (t, id, v) => { (doc.done[key] = has())[id] = v; return true; },
+      deleteProperty: (t, id) => { const o = has(); delete o[id]; if (!Object.keys(o).length) delete doc.done[key]; return true; }
+    });
+  };
   function keysFor(card, date) {
     return card.id === "daily" ? "d" + iso(date) : "w" + iso(monday(date));
   }
