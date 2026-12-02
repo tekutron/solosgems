@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css?v=ec77a71f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Special+Elite&display=swap">
-<link rel="stylesheet" href="katie.css?v=26ee4c1b">
+<link rel="stylesheet" href="katie.css?v=beeca24f">
 </head>
 <body>
 
@@ -46,10 +46,21 @@
   </div>
 </header>
 
-<main class="wide kt">
+<div class="kt-lock" id="kt-lock" hidden>
+  <div class="kt-lock-inner">
+    <div class="kt-lock-time" id="kt-lock-time"></div>
+    <div class="kt-lock-date" id="kt-lock-date"></div>
+    <div class="kt-lock-title" id="kt-lock-title">Enter Passcode</div>
+    <div class="kt-dots" id="kt-dots" aria-live="polite"></div>
+    <div class="kt-pad" id="kt-pad"></div>
+    <div class="kt-lock-foot"><a href="/">Back to Solos Gems</a><button type="button" id="kt-del">Delete</button></div>
+  </div>
+</div>
+<main class="wide kt" id="kt-app" hidden>
   <div class="kt-top">
     <h1>Katie</h1>
-    <span class="kt-save" id="kt-save">Saved</span>
+    <span class="kt-save" id="kt-save">Loading...</span>
+    <button type="button" class="kt-lockbtn" id="kt-lockbtn">🔒 Lock</button>
   </div>
   <form class="kt-quick" id="kt-quick" autocomplete="off">
     <input id="kt-quick-in" placeholder="Add anything: Dentist fri 3pm, call mom, milk..." aria-label="Quick add">
@@ -109,25 +120,44 @@
     <h2>Reminders on your iPhone</h2>
     <p>Your appointments can show up in the iPhone Calendar app, with alerts:</p>
     <ol>
-      <li>Open this page on your iPhone and tap <a id="kt-webcal" href="#">Add to iPhone Calendar</a>.</li>
+      <li>Open Katie on your iPhone and tap <a id="kt-webcal" href="#">Add to iPhone Calendar</a>.</li>
       <li>Tap <b>Subscribe</b>. If it offers to <b>Remove Alerts</b>, turn that off so the reminders ring.</li>
-      <li>Done. New appointments appear on the phone within the hour (Settings, Calendar, Accounts, Fetch controls how often).</li>
+      <li>New appointments reach the phone within the hour. To check more often: Settings, Calendar, Accounts, Fetch New Data.</li>
     </ol>
-    <p>Google Calendar or another app: add a calendar "from URL" with this link. <button class="kt-copy" data-copy="ics">Copy calendar link</button></p>
+    <p>Google Calendar or another app: add a calendar "from URL" with this link. <button type="button" class="kt-copy" data-copy="ics">Copy calendar link</button></p>
     <label>Default reminder for new appointments
       <select id="kt-remind">
         <option value="">No reminder</option><option value="0">At the time</option><option value="10">10 minutes before</option>
         <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option><option value="1440">1 day before</option>
       </select>
     </label>
-    <h2>Use it on another device</h2>
-    <p>Everything saves automatically. Open this link on your phone or another computer to see and edit the same board:</p>
-    <p><code id="kt-link"></code> <button class="kt-copy" data-copy="link">Copy link</button></p>
-    <p class="kt-hint">Anyone with this link can see and change your board, so only share it with people you trust.</p>
-    <details><summary>Board code</summary>
-      <p>Your code: <code id="kt-code"></code></p>
-      <form id="kt-usecode"><input placeholder="Paste a board code" aria-label="Board code"> <button>Open that board</button></form>
-    </details>
+
+    <h2>Add things with Siri or a quick text (iPhone Shortcut)</h2>
+    <p>Set this up once. Then say <b>"Hey Siri, Add to Katie"</b> or tap the shortcut, and say or type what to add.</p>
+    <ol>
+      <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
+      <li>Add the action <b>Ask for Input</b>. Set it to <b>Text</b>, with the prompt <i>What should I add?</i></li>
+      <li>Add the action <b>Get Contents of URL</b>. For the URL, paste your link: <button type="button" class="kt-copy" data-copy="add">Copy Shortcut link</button></li>
+      <li>In that action tap <b>Show More</b>: Method <b>POST</b>, Request Body <b>JSON</b>, then add a field: key <b>text</b>, type Text, value <b>Provided Input</b>.</li>
+      <li>Add the action <b>Show Result</b> so it tells you what was added.</li>
+      <li>Name the shortcut <b>Add to Katie</b>. You can also add it to your Home Screen.</li>
+    </ol>
+    <p>What it understands:</p>
+    <ul>
+      <li><b>Dentist Friday 3pm</b>, <b>Haircut 12/9 at 10:30am</b>: an appointment on the calendar (anything with a day or time).</li>
+      <li><b>Grocery milk, eggs and bread</b>: three items on the grocery list.</li>
+      <li><b>To do call the bank</b> or <b>Remind me to pay rent Friday</b>: the to do list (with a due date if you say one).</li>
+      <li>Anything else goes on the to do list.</li>
+    </ul>
+    <p class="kt-hint">The calendar and Shortcut links have a private key in them, so don't share them. If one leaks, <button type="button" class="kt-linkbtn" id="kt-rekey">make new links</button> (then set up the calendar and shortcut again).</p>
+
+    <h2>Passcode</h2>
+    <p>Katie opens with a passcode on every device. Change it here (4 to 8 numbers). Changing it signs out your other devices.</p>
+    <form id="kt-pinform" class="kt-pinform" autocomplete="off">
+      <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Current code" aria-label="Current code">
+      <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="New code" aria-label="New code">
+      <button>Change code</button>
+    </form>
   </section>
 </main>
 
@@ -137,6 +167,7 @@
   </div>
 </footer>
 
-<script src="katie.js?v=f946f2e2" defer></script>
+<script type="module" src="katie-core.js?v=368c47ac"></script>
+<script type="module" src="katie.js?v=a57abac6"></script>
 </body>
 </html>

@@ -41,12 +41,14 @@
 "durable_objects": {
 "bindings": [
 { "name": "PARTY", "class_name": "PartyRoom" },
-{ "name": "CRIER", "class_name": "CrierRoom" }
+{ "name": "CRIER", "class_name": "CrierRoom" },
+{ "name": "KATIE", "class_name": "KatieBoard" }
 ]
 },
 "migrations": [
 { "tag": "v1", "new_sqlite_classes": ["PartyRoom"] },
-{ "tag": "v2", "new_sqlite_classes": ["CrierRoom"] }
+{ "tag": "v2", "new_sqlite_classes": ["CrierRoom"] },
+{ "tag": "v3", "new_sqlite_classes": ["KatieBoard"] }
 ],
 "ratelimits": [
 {

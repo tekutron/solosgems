@@ -1,3 +1,4 @@
+import { katieDefaults, katieParse, katieRoute } from "./katie-core.js";
 // Worker entry point. Static assets (HTML/CSS/JS/images) under assets.directory
 // are served automatically without hitting this script. This fetch handler only
 // runs for requests that don't match a static asset, i.e. the /api/subscribe,
@@ -143,8 +144,15 @@ if (url.pathname === "/api/quest-gif") {
 return handleQuestGif(request, env);
 }
 
-const katieM = url.pathname.match(/^\/api\/katie\/([a-z0-9]+)(\/cal\.ics|\.ics)?$/);
-if (katieM && KATIE_CODE.test(katieM[1])) return handleKatie(request, env, katieM[1], !!katieM[2]);
+if (/^\/api\/katie\/(unlock|board|lock|pin|rekey|cal\.ics|add)$/.test(url.pathname)) {
+// Slow down passcode guessing from any one address before it reaches the board.
+if (url.pathname === "/api/katie/unlock" && env.ASK_LIMITER) {
+const ip = request.headers.get("CF-Connecting-IP") || "anon";
+const { success } = await env.ASK_LIMITER.limit({ key: "katie:" + ip });
+if (!success) return new Response(JSON.stringify({ error: "slow down", wait: 60 }), { status: 429, headers: { "Content-Type": "application/json" } });
+}
+return env.KATIE.get(env.KATIE.idFromName("main")).fetch(request);
+}
 if (url.pathname === "/api/caption-quip" && request.method === "POST") {
 return handleCaptionQuip(request, env);
 }
@@ -3471,31 +3479,144 @@ this.sendRoster(ws);
 }
 
 // ---- Katie: a private life organizer (schedule, lists, calendar) ----
-// Each board is one JSON document in KV under a random private code. The
-// code is the only key, so the page keeps it on the device and shares it by link.
-const KATIE_CODE = /^[a-z0-9]{16,40}$/;
-const KATIE_MAX = 300000;
-async function handleKatie(request, env, code, ics) {
-const key = "katie:" + code;
-if (ics) {
-const doc = JSON.parse((await env.NEWS.get(key)) || "{}");
-return new Response(katieIcs(doc), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store" } });
+// One board, kept in a Durable Object so every device sees the same copy and
+// saves never race. The page unlocks it with a passcode (stored only as a
+// hash); wrong guesses lock it out for longer each time, like an iPhone. The
+// iPhone calendar feed and the Shortcut use a separate long key instead.
+const KATIE_DEFAULT_PIN = "1234";
+const KATIE_SESSION_MS = 12 * 3600 * 1000;
+const KATIE_MAX = 400000;
+async function katieHash(pin) {
+const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("solosgems-katie:" + pin));
+return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-if (request.method === "GET") {
-const raw = await env.NEWS.get(key);
-return raw ? new Response(raw, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }) : json({ empty: true });
+function katieRandom(n) {
+return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
 }
-if (request.method === "PUT") {
+function katieToday(tz) {
+try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz || "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+catch (e) { return new Date().toISOString().slice(0, 10); }
+}
+export class KatieBoard {
+constructor(state) { this.state = state; this.store = state.storage; }
+json(body, status) { return new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }); }
+async key() {
+let k = await this.store.get("key");
+if (!k) { k = katieRandom(24); await this.store.put("key", k); }
+return k;
+}
+async fetch(request) {
+const url = new URL(request.url);
+const op = url.pathname.replace(/^\/api\/katie\//, "");
+if (op === "unlock" && request.method === "POST") return this.unlock(request);
+// The lock screen asks how many dots to show and whether it's locked out.
+if (op === "unlock") {
+const until = (await this.store.get("lockUntil")) || 0;
+return this.json({ len: (await this.store.get("len")) || KATIE_DEFAULT_PIN.length, wait: until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0 });
+}
+if (op === "cal.ics" || op === "add") {
+if (!url.searchParams.get("k") || url.searchParams.get("k") !== (await this.key())) return new Response("Wrong or old link. Copy a fresh one from Katie, Phone & sync.", { status: 403 });
+return op === "add" ? this.add(request) : this.ics();
+}
+// Everything else needs an unlocked session.
+const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/, "");
+const sessions = (await this.store.get("sessions")) || {};
+if (!token || !sessions[token] || sessions[token] < Date.now()) return this.json({ error: "locked" }, 401);
+if (op === "board" && request.method === "GET") {
+return this.json({ rev: (await this.store.get("rev")) || 0, doc: (await this.store.get("doc")) || null, key: await this.key() });
+}
+if (op === "board" && request.method === "PUT") {
 const body = await request.text();
-if (body.length > KATIE_MAX) return json({ error: "too big" }, 413);
-let doc;
-try { doc = JSON.parse(body); } catch (e) { return json({ error: "bad json" }, 400); }
-if (!doc || typeof doc !== "object" || Array.isArray(doc)) return json({ error: "bad doc" }, 400);
-await env.NEWS.put(key, body);
-return json({ ok: true });
+if (body.length > KATIE_MAX) return this.json({ error: "Too much to save at once." }, 413);
+let m;
+try { m = JSON.parse(body); } catch (e) { return this.json({ error: "bad json" }, 400); }
+if (!m || !m.doc || typeof m.doc !== "object" || !Array.isArray(m.doc.cards)) return this.json({ error: "bad board" }, 400);
+const rev = (await this.store.get("rev")) || 0;
+// Someone else saved first: hand back their copy so the page can merge.
+if (m.baseRev !== rev) return this.json({ conflict: true, rev, doc: (await this.store.get("doc")) || null }, 409);
+await this.store.put({ doc: m.doc, rev: rev + 1 });
+return this.json({ ok: true, rev: rev + 1 });
 }
-return json({ error: "method" }, 405);
+if (op === "lock" && request.method === "POST") {
+delete sessions[token];
+await this.store.put("sessions", sessions);
+return this.json({ ok: true });
+}
+if (op === "pin" && request.method === "POST") {
+const m = await request.json().catch(() => ({}));
+const hash = (await this.store.get("pin")) || (await katieHash(KATIE_DEFAULT_PIN));
+if ((await katieHash(String(m.old || ""))) !== hash) return this.json({ error: "Your current code isn't right." }, 400);
+if (!/^\d{4,8}$/.test(String(m.pin || ""))) return this.json({ error: "Use 4 to 8 numbers." }, 400);
+await this.store.put({ pin: await katieHash(String(m.pin)), len: String(m.pin).length });
+// Changing the code signs out every other device.
+await this.store.put("sessions", { [token]: sessions[token] });
+return this.json({ ok: true });
+}
+if (op === "rekey" && request.method === "POST") {
+const k = katieRandom(24);
+await this.store.put("key", k);
+return this.json({ key: k });
+}
+return this.json({ error: "not found" }, 404);
+}
+async unlock(request) {
+const now = Date.now();
+const until = (await this.store.get("lockUntil")) || 0;
+if (until > now) return this.json({ error: "locked out", wait: Math.ceil((until - now) / 1000) }, 429);
+const m = await request.json().catch(() => ({}));
+const hash = (await this.store.get("pin")) || (await katieHash(KATIE_DEFAULT_PIN));
+if (!/^\d{4,8}$/.test(String(m.pin || "")) || (await katieHash(String(m.pin))) !== hash) {
+const fails = ((await this.store.get("fails")) || 0) + 1;
+const wait = fails < 5 ? 0 : [60, 300, 900, 3600][Math.min(fails - 5, 3)];
+await this.store.put({ fails, lockUntil: wait ? now + wait * 1000 : 0 });
+return this.json({ error: "wrong", wait }, wait ? 429 : 401);
+}
+const sessions = (await this.store.get("sessions")) || {};
+for (const t in sessions) if (sessions[t] < now) delete sessions[t];
+const token = katieRandom(32);
+sessions[token] = now + KATIE_SESSION_MS;
+await this.store.put({ sessions, fails: 0, lockUntil: 0 });
+return this.json({ token });
+}
+// From the iPhone Shortcut: one line of text, filed where it belongs.
+async add(request) {
+let text = "";
+const type = request.headers.get("Content-Type") || "";
+if (request.method === "POST") {
+const raw = await request.text();
+if (/json/.test(type)) { try { text = String(JSON.parse(raw).text || ""); } catch (e) { text = raw; } } else text = raw;
+} else text = new URL(request.url).searchParams.get("text") || "";
+text = text.replace(/\s+/g, " ").trim().slice(0, 300);
+if (!text) return new Response("Nothing to add. Say or type something, like: Dentist Friday 3pm.", { status: 400 });
+const doc = (await this.store.get("doc")) || katieDefaults(() => katieRandom(8));
+const today = katieToday(doc.settings && doc.settings.tz);
+const id = () => katieRandom(8);
+const r = katieRoute(text);
+let msg;
+if (r.kind === "grocery") {
+const items = r.text.split(/\s*(?:,|\band\b)\s*/i).map((x) => x.trim()).filter(Boolean);
+items.forEach((x) => doc.groceries.push({ id: id(), text: x.charAt(0).toUpperCase() + x.slice(1), done: false }));
+msg = "Added to groceries: " + items.join(", ");
+} else {
+const p = katieParse(r.text, today);
+if (r.kind === "appt" || (r.kind === "auto" && p.found)) {
+const remind = doc.settings && doc.settings.remind != null ? doc.settings.remind : "30";
+doc.appts.push({ id: id(), title: p.title, date: p.date, time: p.time, remind });
+const d = new Date(p.date + "T12:00:00Z");
+msg = "Added " + p.title + " on " + d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }) +
+(p.time ? " at " + ((+p.time.slice(0, 2) + 11) % 12 + 1) + (p.time.slice(3) === "00" ? "" : ":" + p.time.slice(3)) + (+p.time.slice(0, 2) < 12 ? " AM" : " PM") : "");
+} else {
+doc.todos.push({ id: id(), text: p.found ? p.title : r.text.charAt(0).toUpperCase() + r.text.slice(1), done: false, due: p.found ? p.date : "" });
+msg = "Added to your to do list: " + (p.found ? p.title : r.text);
+}
+}
+const rev = ((await this.store.get("rev")) || 0) + 1;
+await this.store.put({ doc, rev });
+return new Response(msg, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+async ics() {
+return new Response(katieIcs((await this.store.get("doc")) || {}), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store" } });
+}
 }
 function katieIcs(doc) {
 const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");

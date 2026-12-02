@@ -1,11 +1,11 @@
-/* Katie: a simple life organizer. A weekly chore schedule (check marks kept
-   per week, Daily per day), a to-do list, a grocery list and a calendar of
-   appointments. Everything saves on its own: on this device right away and
-   to the server a moment later, under a private board code, so the same
-   board opens on a phone or another computer. The server also serves the
-   appointments as a calendar feed the iPhone can subscribe to. */
+/* Katie: a simple life organizer behind a passcode. A weekly chore schedule
+   (check marks kept per week, Daily per day), a to-do list, a grocery list
+   and a calendar of appointments. There is one board, kept on the server, so
+   every device sees the same thing. Edits save a moment after you make them;
+   if two devices change things at once, both sets of changes are merged. */
 (function () {
   "use strict";
+  const { katieDefaults, katieParse } = window.KatieCore;
   const $ = (id) => document.getElementById(id);
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -13,7 +13,13 @@
     if (text != null) n.textContent = text;
     return n;
   }
-  const uid = () => Math.random().toString(36).slice(2, 10);
+  const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join("");
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function store(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  // The old version kept a board copy in this browser; nothing private stays here now.
+  try { ["katie-code", "katie-doc", "katie-tab"].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
 
   // ---- dates (all local) ----
   const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -32,68 +38,226 @@
     return ((h + 11) % 12 + 1) + (m === "00" ? "" : ":" + m) + (h < 12 ? " AM" : " PM");
   }
 
-  // ---- the board ----
-  function defaults() {
-    const cards = [
-      ["daily", "Daily", "", ["Dishes", "Laundry", "Make Beds", "10 Minute Tidy 3x/day", "Pick Up Toys upstairs & downstairs", "Organize something for 10 minutes"]],
-      ["mon", "Monday", "BATHROOMS", ["Wipe down counters, mirrors", "Clean toilets, take out trash", "Every other week scrub Showers/tubs"]],
-      ["tue", "Tuesday", "BEDROOMS", ["Change Bedding, wash sheets", "Organize Clothing", "General Pick up & Vacuum Floor", "Organize Closets"]],
-      ["wed", "Wednesday", "KITCHEN", ["Wash countertops, stovetop, & sink", "Wipe down appliances & microwave", "Clean out Fridge, Freezer & Pantry", "Wash out garbage can", "Organize cupboards & pantry"]],
-      ["thu", "Thursday", "", ["Grocery Shopping/ Errands", "Plan Meals for the week", "Update Mint account and enter receipts"]],
-      ["fri", "Friday", "FLOORS and DUSTING", ["Vacuum all carpets & Mop tile floors", "Vacuum stairs, under sofas & inside sofa cushions every other week"]],
-      ["sat", "Saturday", "Work Outside or Indoor Home Projects", ["Wash cars, clean out garage, sweep, weed, garden, wash windows.", "Organize garage or work on other home improvement projects"]],
-      ["sun", "Sunday", "", ["Blogging, Journaling, Digital Scrapbooking", "Back up Photos", "Plan Monday's FHE lesson", "Spend the day with Family & Friends"]]
-    ];
-    return {
-      v: 1, updated: 0, title: "Daily Homemaking Schedule",
-      cards: cards.map((c) => ({ id: c[0], name: c[1], sub: c[2], items: c[3].map((t) => ({ id: uid(), text: t })) })),
-      done: {}, todos: [], groceries: [], appts: [], settings: { remind: "30" }
-    };
+  // ---- server ----
+  let token = load("katie-token"), doc = null, base = null, rev = 0, feedKey = "";
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ "Content-Type": "application/json", Authorization: "Bearer " + (token || "") }, opts.headers || {});
+    opts.cache = "no-store";
+    return fetch("/api/katie/" + path, opts).then((r) => r.json().catch(() => ({})).then((j) => ({ status: r.status, j: j })));
   }
 
-  // ---- saving ----
-  const CODE_KEY = "katie-code", DOC_KEY = "katie-doc";
-  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  let code = (location.hash.match(/b=([a-z0-9]{16,40})/) || [])[1] || load(CODE_KEY);
-  if (!code) code = Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => (b % 36).toString(36)).join("");
-  if (load(CODE_KEY) !== code) { store(CODE_KEY, code); store(DOC_KEY, ""); }
-  if (location.hash) history.replaceState(null, "", location.pathname);
-  let doc;
-  try { doc = JSON.parse(load(DOC_KEY) || "null"); } catch (e) { doc = null; }
-  if (!doc || !doc.cards) doc = defaults();
+  // Three-way merge: start from the server's copy and replay what this device
+  // changed since it last synced (adds, edits, removals, check marks).
+  function merge(b, l, s) {
+    if (same(l, b)) return s === undefined ? undefined : clone(s);
+    if (same(s, b)) return l === undefined ? undefined : clone(l);
+    const idList = (a) => Array.isArray(a) && a.every((x) => x && typeof x === "object" && x.id);
+    if (idList(l) && idList(s)) {
+      const bm = {}, lm = {}, sm = {};
+      (idList(b) ? b : []).forEach((x) => { bm[x.id] = x; });
+      l.forEach((x) => { lm[x.id] = x; });
+      s.forEach((x) => { sm[x.id] = x; });
+      const out = [];
+      s.forEach((x) => {
+        if (bm[x.id] && !lm[x.id]) return;            // removed here
+        out.push(lm[x.id] ? merge(bm[x.id], lm[x.id], x) : clone(x));
+      });
+      l.forEach((x, i) => {
+        if (sm[x.id] || bm[x.id]) return;             // already placed, or removed there
+        out.splice(Math.min(i, out.length), 0, clone(x)); // added here
+      });
+      return out;
+    }
+    const isObj = (o) => o && typeof o === "object" && !Array.isArray(o);
+    if (isObj(l) && isObj(s)) {
+      const out = {}, bb = isObj(b) ? b : {};
+      new Set(Object.keys(l).concat(Object.keys(s))).forEach((k) => {
+        const v = merge(bb[k], l[k], s[k]);
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+    // One side removed a whole group (like a week's check marks) while the
+    // other changed inside it: apply the changes to an empty group.
+    if (isObj(b) && (isObj(l) || l === undefined) && (isObj(s) || s === undefined)) {
+      const r = merge(b, l || {}, s || {});
+      return Object.keys(r).length ? r : undefined;
+    }
+    return l === undefined ? undefined : clone(l);    // both changed the same thing: this device wins
+  }
 
-  let saveTimer = 0, saving = false, dirty = false;
-  function status(t) { $("kt-save").textContent = t; }
+  let edits = 0, sentEdits = 0, inflight = false, saveTimer = 0;
+  function status(t, bad) { const n = $("kt-save"); n.textContent = t; n.classList.toggle("bad", !!bad); }
+  const unsaved = () => edits !== sentEdits || inflight;
   function changed() {
-    doc.updated = Date.now();
-    store(DOC_KEY, JSON.stringify(doc));
-    dirty = true;
+    edits++;
     status("Saving...");
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(push, 1500);
+    saveTimer = setTimeout(push, 700);
   }
   function push() {
-    if (saving) { saveTimer = setTimeout(push, 1000); return; }
-    saving = true; dirty = false;
-    fetch("/api/katie/" + code, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) })
-      .then((r) => { if (!r.ok) throw 0; if (!dirty) status("Saved"); })
-      .catch(() => { dirty = true; status("Saved on this device. Will sync when online."); saveTimer = setTimeout(push, 15000); })
-      .then(() => { saving = false; });
+    clearTimeout(saveTimer);
+    if (inflight || !token || !doc || edits === sentEdits) return;
+    inflight = true;
+    const n = edits, sent = clone(doc);
+    api("board", { method: "PUT", body: JSON.stringify({ baseRev: rev, doc: sent }) }).then((r) => {
+      inflight = false;
+      if (r.status === 200) {
+        rev = r.j.rev; base = sent; sentEdits = n;
+        if (edits !== sentEdits) push(); else status("Saved ✓");
+      } else if (r.status === 409) {
+        doc = merge(base, doc, r.j.doc || sent);
+        base = r.j.doc; rev = r.j.rev;
+        render(false);
+        push();
+      } else if (r.status === 401) {
+        status("Locked. Enter your code to save.", true);
+        lock(false);
+      } else {
+        status("Not saved: " + (r.j.error || "server error") + ". Retrying...", true);
+        saveTimer = setTimeout(push, 5000);
+      }
+    }).catch(() => {
+      inflight = false;
+      status("Not saved yet: no connection. Retrying...", true);
+      saveTimer = setTimeout(push, 5000);
+    });
   }
-  // Pull the server copy when the page opens or comes back into view, so
-  // edits made on another device show up.
+  // Pick up changes made on another device (or by the Shortcut).
   function pull() {
-    if (dirty || saving) return;
-    fetch("/api/katie/" + code, { cache: "no-store" }).then((r) => r.json()).then((d) => {
-      if (dirty || saving) return;
-      if (d && d.cards && (d.updated || 0) > (doc.updated || 0)) {
-        doc = d; store(DOC_KEY, JSON.stringify(doc)); render();
-      } else if (d && d.empty && doc.updated) push();
-      status("Saved");
-    }).catch(() => status("Offline. Changes save on this device."));
+    if (!token || inflight || !doc) return;
+    api("board").then((r) => {
+      if (r.status === 401) return lock(false);
+      if (r.status !== 200 || inflight || r.j.rev === rev || !r.j.doc) return;
+      doc = unsaved() ? merge(base, doc, r.j.doc) : clone(r.j.doc);
+      base = r.j.doc; rev = r.j.rev; feedKey = r.j.key || feedKey;
+      render(false);
+      if (unsaved()) push();
+    }).catch(() => {});
   }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
+  setInterval(() => { if (document.visibilityState === "visible") pull(); }, 20000);
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); push(); return; }
+    // Lock again after 15 minutes away, like a phone.
+    if (token && hiddenAt && Date.now() - hiddenAt > 15 * 60000 && !unsaved()) return lock(true);
+    pull();
+  });
+  window.addEventListener("beforeunload", (e) => { if (unsaved()) { push(); e.preventDefault(); e.returnValue = ""; } });
+
+  function open() {
+    status("Loading...");
+    return api("board").then((r) => {
+      if (r.status !== 200) return lock(false);
+      feedKey = r.j.key || "";
+      if (r.j.doc) {
+        // Keep anything typed while locked out, merged onto the saved copy.
+        doc = doc && unsaved() ? merge(base, doc, r.j.doc) : clone(r.j.doc);
+        base = r.j.doc; rev = r.j.rev;
+      } else if (!doc) { doc = katieDefaults(uid); base = null; rev = r.j.rev || 0; edits++; }
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      doc.settings = doc.settings || {};
+      if (tz && doc.settings.tz !== tz) { doc.settings.tz = tz; edits++; }
+      $("kt-lock").hidden = true;
+      $("kt-app").hidden = false;
+      tab(load("katie-tab") || "week");
+      render(true);
+      if (edits !== sentEdits) push(); else status("Saved ✓");
+    }).catch(() => { status("No connection. Try again in a moment.", true); });
+  }
+
+  // ---- lock screen ----
+  let pin = "", pinLen = 4, waitTimer = 0, checking = false;
+  const LETTERS = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "+"];
+  function clock() {
+    const d = new Date();
+    $("kt-lock-time").textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "");
+    $("kt-lock-date").textContent = DAY_NAMES[d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate();
+  }
+  function dots() {
+    const box = $("kt-dots");
+    box.innerHTML = "";
+    for (let i = 0; i < pinLen; i++) box.append(el("span", "kt-dot-pin" + (i < pin.length ? " on" : "")));
+  }
+  function buildPad() {
+    const pad = $("kt-pad");
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((n) => {
+      const b = el("button", "kt-key" + (n === 0 ? " zero" : ""));
+      b.type = "button";
+      b.setAttribute("aria-label", String(n));
+      b.append(el("span", "kt-key-n", n), el("span", "kt-key-l", LETTERS[n === 0 ? 9 : n - 1] || " "));
+      b.onclick = () => press(String(n));
+      pad.append(b);
+    });
+  }
+  function press(d) {
+    if (waitTimer || checking || pin.length >= pinLen) return;
+    pin += d;
+    dots();
+    if (pin.length === pinLen) setTimeout(tryPin, 120);
+  }
+  $("kt-del").onclick = () => { if (!checking) { pin = pin.slice(0, -1); dots(); } };
+  document.addEventListener("keydown", (e) => {
+    if ($("kt-lock").hidden) return;
+    if (/^\d$/.test(e.key)) press(e.key);
+    else if (e.key === "Backspace" && !checking) { pin = pin.slice(0, -1); dots(); }
+  });
+  function wait(sec) {
+    const title = $("kt-lock-title");
+    clearInterval(waitTimer);
+    const tick = () => {
+      if (sec <= 0) { clearInterval(waitTimer); waitTimer = 0; title.textContent = "Enter Passcode"; $("kt-pad").classList.remove("off"); return; }
+      title.textContent = "Too many tries. Try again in " + (sec >= 60 ? Math.ceil(sec / 60) + " min" : sec + " sec");
+      sec--;
+    };
+    $("kt-pad").classList.add("off");
+    tick();
+    waitTimer = setInterval(tick, 1000);
+  }
+  function tryPin() {
+    checking = true;
+    fetch("/api/katie/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: pin }), cache: "no-store" })
+      .then((r) => r.json().catch(() => ({})).then((j) => ({ status: r.status, j: j })))
+      .then((r) => {
+        checking = false;
+        pin = "";
+        dots();
+        if (r.j.token) {
+          token = r.j.token;
+          store("katie-token", token);
+          return open();
+        }
+        const box = $("kt-dots");
+        box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+        if (navigator.vibrate) navigator.vibrate(200);
+        if (r.j.wait) wait(r.j.wait);
+        else $("kt-lock-title").textContent = "Wrong passcode. Try again.";
+      })
+      .catch(() => { checking = false; pin = ""; dots(); $("kt-lock-title").textContent = "No connection. Try again."; });
+  }
+  // tellServer: the Lock button (end this session and forget the board).
+  // Otherwise the session ran out; keep unsaved edits to send after unlocking.
+  function lock(tellServer) {
+    if (tellServer && token) api("lock", { method: "POST" }).catch(() => {});
+    token = null;
+    store("katie-token", null);
+    if (tellServer) { doc = null; base = null; rev = 0; edits = sentEdits = 0; }
+    pin = "";
+    $("kt-app").hidden = true;
+    $("kt-lock").hidden = false;
+    if (!waitTimer) $("kt-lock-title").textContent = "Enter Passcode";
+    fetch("/api/katie/unlock", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+      if (j.len) { pinLen = j.len; dots(); }
+      if (j.wait) wait(j.wait);
+    }).catch(() => {});
+    dots(); clock();
+  }
+  setInterval(clock, 10000);
+  $("kt-lockbtn").onclick = () => {
+    if (unsaved()) { push(); return status("Saving first. Tap Lock again in a second.", true); }
+    lock(true);
+  };
 
   // ---- shared list row ----
   // A row: a circle to cross it off, text you can tap to edit (clear it to
@@ -102,8 +266,8 @@
     const li = el("li", o.done ? "done" : "");
     const check = el("button", "kt-check");
     check.type = "button";
-    check.setAttribute("aria-label", o.done ? "Mark not done" : "Cross off");
-    check.onclick = () => { o.toggle(); changed(); render(); };
+    check.setAttribute("aria-label", (o.done ? "Mark not done: " : "Cross off: ") + o.text);
+    check.onclick = () => { o.toggle(); changed(); render(true); };
     const text = el("span", "kt-text", o.text);
     text.contentEditable = "true";
     text.spellcheck = true;
@@ -118,8 +282,8 @@
     if (o.extra) li.append(o.extra);
     const x = el("button", "kt-x", "×");
     x.type = "button";
-    x.setAttribute("aria-label", "Remove");
-    x.onclick = () => { o.remove(); changed(); render(); };
+    x.setAttribute("aria-label", "Remove: " + o.text);
+    x.onclick = () => { o.remove(); changed(); render(true); };
     li.append(x);
     return li;
   }
@@ -128,13 +292,14 @@
     const i = el("input");
     i.placeholder = ph;
     i.setAttribute("aria-label", ph);
+    i.autocomplete = "off";
     f.append(i);
     f.onsubmit = (e) => {
       e.preventDefault();
       const t = i.value.trim();
       if (!t) return;
-      onAdd(t); changed(); render();
-      const again = document.querySelector('[aria-label="' + ph + '"]');
+      onAdd(t); changed(); render(true);
+      const again = Array.from(document.querySelectorAll(".kt-add input")).find((n) => n.getAttribute("aria-label") === ph);
       if (again) again.focus();
     };
     return f;
@@ -144,46 +309,53 @@
     node.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); node.blur(); } };
     node.onblur = () => { const t = node.textContent.replace(/\s+/g, " ").trim(); if (t !== get()) { set(t); changed(); later(); } };
   }
-
-  // ---- schedule ----
-  let weekStart = monday(today()), dailyDay = iso(today());
-  // Read-only lookups don't create empty records; a check mark does.
-  const doneSet = (key) => {
-    const has = () => doc.done[key] || {};
-    return new Proxy({}, {
-      get: (t, id) => has()[id],
-      set: (t, id, v) => { (doc.done[key] = has())[id] = v; return true; },
-      deleteProperty: (t, id) => { const o = has(); delete o[id]; if (!Object.keys(o).length) delete doc.done[key]; return true; }
+  // Check marks: "w<monday>" for the weekly cards, "d<date>" for Daily.
+  // Reading never creates an empty record; only a check mark does.
+  function marks(key) {
+    return {
+      has: (id) => !!(doc.done[key] && doc.done[key][id]),
+      flip: (id) => {
+        const set = doc.done[key] || (doc.done[key] = {});
+        if (set[id]) delete set[id]; else set[id] = 1;
+        if (!Object.keys(set).length) delete doc.done[key];
+      }
+    };
+  }
+  const keyFor = (card, date) => card.id === "daily" ? "d" + iso(date) : "w" + iso(monday(date));
+  function choreRow(card, it, date) {
+    const m = marks(keyFor(card, date));
+    return row({
+      text: it.text, done: m.has(it.id),
+      toggle: () => m.flip(it.id),
+      edit: (t) => { it.text = t; },
+      remove: () => { card.items.splice(card.items.indexOf(it), 1); }
     });
-  };
-  function keysFor(card, date) {
-    return card.id === "daily" ? "d" + iso(date) : "w" + iso(monday(date));
   }
-  function cardDate(card) {
-    if (card.id === "daily") return fromIso(dailyDay);
-    return addDays(weekStart, (CARD_DAY[card.id] + 6) % 7);
-  }
+
+  // ---- schedule: Daily across the top, then Monday to Sunday ----
+  let weekStart = monday(today()), dailyDay = iso(today());
   function renderWeek() {
-    const end = addDays(weekStart, 6), now = today();
-    $("kt-weeklabel").textContent = "Week of " + short(weekStart) + " to " + short(end) + (iso(weekStart) === iso(monday(now)) ? " (this week)" : "");
+    const end = addDays(weekStart, 6), now = today(), thisWeek = iso(weekStart) === iso(monday(now));
+    $("kt-weeklabel").textContent = "Week of " + short(weekStart) + " to " + short(end) + (thisWeek ? " (this week)" : "");
     editable($("kt-title"), () => doc.title, (t) => { doc.title = t || "Schedule"; });
-    if (fromIso(dailyDay) < weekStart || fromIso(dailyDay) > end) dailyDay = iso(iso(weekStart) === iso(monday(now)) ? now : weekStart);
+    if (fromIso(dailyDay) < weekStart || fromIso(dailyDay) > end) dailyDay = iso(thisWeek ? now : weekStart);
     const grid = $("kt-grid");
     grid.innerHTML = "";
     doc.cards.forEach((card) => {
-      const date = cardDate(card), key = keysFor(card, date);
-      const sec = el("section", "kt-card" + (card.id !== "daily" && iso(date) === iso(now) ? " today" : ""));
+      const daily = card.id === "daily";
+      const date = daily ? fromIso(dailyDay) : addDays(weekStart, (CARD_DAY[card.id] + 6) % 7);
+      const sec = el("section", "kt-card" + (daily ? " daily" : "") + (!daily && iso(date) === iso(now) ? " today" : ""));
       const tab = el("div", "kt-tab");
       tab.append(el("span", "kt-day-name", card.name.toUpperCase()));
-      if (card.id !== "daily") tab.append(el("span", "kt-date", short(date)));
+      if (!daily) tab.append(el("span", "kt-date", short(date)));
       sec.append(tab);
       const paper = el("div", "kt-paper");
-      if (card.id === "daily") {
+      if (daily) {
         const chips = el("div", "kt-chips");
         for (let i = 0; i < 7; i++) {
-          const d = addDays(weekStart, i), b = el("button", "kt-chip" + (iso(d) === dailyDay ? " on" : "") + (iso(d) === iso(now) ? " now" : ""), DAY_NAMES[d.getDay()].slice(0, 2));
+          const d = addDays(weekStart, i);
+          const b = el("button", "kt-chip" + (iso(d) === dailyDay ? " on" : "") + (iso(d) === iso(now) ? " now" : ""), DAY_NAMES[d.getDay()].slice(0, 3) + " " + d.getDate());
           b.type = "button";
-          b.title = DAY_NAMES[d.getDay()] + " " + short(d);
           b.onclick = () => { dailyDay = iso(d); renderWeek(); };
           chips.append(b);
         }
@@ -195,13 +367,7 @@
       editable(sub, () => card.sub, (t) => { card.sub = t; });
       paper.append(sub);
       const ul = el("ul", "kt-items");
-      const set = doneSet(key);
-      card.items.forEach((it) => ul.append(row({
-        text: it.text, done: !!set[it.id],
-        toggle: () => { if (set[it.id]) delete set[it.id]; else set[it.id] = 1; },
-        edit: (t) => { it.text = t; },
-        remove: () => { card.items.splice(card.items.indexOf(it), 1); }
-      })));
+      card.items.forEach((it) => ul.append(choreRow(card, it, date)));
       paper.append(ul, addForm("+ Add to " + card.name, (t) => card.items.push({ id: uid(), text: t })));
       sec.append(paper);
       grid.append(sec);
@@ -212,22 +378,25 @@
   $("kt-thisweek").onclick = () => { weekStart = monday(today()); dailyDay = iso(today()); renderWeek(); };
 
   // ---- lists ----
+  function todoRow(t) {
+    const due = el("input", "kt-due" + (t.due ? "" : " none"));
+    due.type = "date";
+    due.value = t.due || "";
+    due.setAttribute("aria-label", "Due date for " + t.text);
+    if (t.due && !t.done && t.due < iso(today())) due.classList.add("late");
+    due.onchange = () => { t.due = due.value; changed(); render(true); };
+    return row({
+      text: t.text, done: t.done, extra: due,
+      toggle: () => { t.done = !t.done; }, edit: (x) => { t.text = x; },
+      remove: () => { doc.todos.splice(doc.todos.indexOf(t), 1); }
+    });
+  }
   function renderLists() {
     const todos = $("kt-todos");
     todos.innerHTML = "";
-    doc.todos.slice().sort((a, b) => (a.done - b.done) || ((a.due || "9") < (b.due || "9") ? -1 : (a.due || "9") > (b.due || "9") ? 1 : 0)).forEach((t) => {
-      const due = el("input", "kt-due");
-      due.type = "date";
-      due.value = t.due || "";
-      due.setAttribute("aria-label", "Due date");
-      if (t.due && !t.done && t.due < iso(today())) due.classList.add("late");
-      due.onchange = () => { t.due = due.value; changed(); render(); };
-      todos.append(row({
-        text: t.text, done: t.done, extra: due,
-        toggle: () => { t.done = !t.done; }, edit: (x) => { t.text = x; },
-        remove: () => { doc.todos.splice(doc.todos.indexOf(t), 1); }
-      }));
-    });
+    const k = (t) => (t.done ? "1" : "0") + (t.due || "9999");
+    doc.todos.slice().sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0).forEach((t) => todos.append(todoRow(t)));
+    if (!doc.todos.length) todos.append(el("li", "kt-empty", "Nothing to do. Nice."));
     const gro = $("kt-groceries");
     gro.innerHTML = "";
     doc.groceries.slice().sort((a, b) => a.done - b.done).forEach((g) => gro.append(row({
@@ -235,6 +404,7 @@
       toggle: () => { g.done = !g.done; }, edit: (x) => { g.text = x; },
       remove: () => { doc.groceries.splice(doc.groceries.indexOf(g), 1); }
     })));
+    if (!doc.groceries.length) gro.append(el("li", "kt-empty", "List is empty."));
   }
   $("kt-todo-add").onsubmit = (e) => {
     e.preventDefault();
@@ -242,17 +412,17 @@
     if (!t) return;
     doc.todos.push({ id: uid(), text: t, done: false, due: f[1].value || "" });
     f[0].value = ""; f[1].value = "";
-    changed(); render(); f[0].focus();
+    changed(); render(true); f[0].focus();
   };
   $("kt-grocery-add").onsubmit = (e) => {
     e.preventDefault();
     const i = e.target[0];
     i.value.split(/\s*,\s*/).filter(Boolean).forEach((t) => doc.groceries.push({ id: uid(), text: t, done: false }));
     i.value = "";
-    changed(); render(); i.focus();
+    changed(); render(true); i.focus();
   };
   document.querySelectorAll(".kt-clear").forEach((b) => {
-    b.onclick = () => { const k = b.dataset.clear; doc[k] = doc[k].filter((x) => !x.done); changed(); render(); };
+    b.onclick = () => { const k = b.dataset.clear; doc[k] = doc[k].filter((x) => !x.done); changed(); render(true); };
   });
 
   // ---- calendar ----
@@ -266,12 +436,13 @@
     const start = monday(month), now = iso(today());
     for (let i = 0; i < 42; i++) {
       const d = addDays(start, i), ds = iso(d);
-      if (i >= 35 && d.getMonth() !== month.getMonth()) break;
+      if (i % 7 === 0 && i > 0 && d.getMonth() !== month.getMonth()) break;
       const cell = el("button", "kt-cell" + (d.getMonth() !== month.getMonth() ? " out" : "") + (ds === now ? " now" : "") + (ds === picked ? " on" : ""));
       cell.type = "button";
+      cell.setAttribute("aria-label", DAY_NAMES[d.getDay()] + " " + MONTHS[d.getMonth()] + " " + d.getDate());
       cell.append(el("span", "kt-num", d.getDate()));
       const list = apptsOn(ds);
-      list.slice(0, 3).forEach((a) => cell.append(el("span", "kt-ev", (a.time ? niceTime(a.time).replace(" ", "").toLowerCase() + " " : "") + a.title)));
+      list.slice(0, 3).forEach((a) => cell.append(el("span", "kt-ev" + (a.done ? " done" : ""), (a.time ? niceTime(a.time).replace(" ", "").toLowerCase() + " " : "") + a.title)));
       if (list.length > 3) cell.append(el("span", "kt-ev more", "+" + (list.length - 3) + " more"));
       if (doc.todos.some((t) => t.due === ds && !t.done)) cell.append(el("span", "kt-dot", "to do"));
       cell.onclick = () => { picked = ds; renderCal(); };
@@ -290,12 +461,12 @@
       const time = el("input");
       time.type = "time";
       time.value = a.time || "";
-      time.setAttribute("aria-label", "Time");
-      time.onchange = () => { a.time = time.value; changed(); render(); };
+      time.setAttribute("aria-label", "Time for " + a.title);
+      time.onchange = () => { a.time = time.value; changed(); render(true); };
       const rem = $("kt-remind").cloneNode(true);
       rem.removeAttribute("id");
       rem.value = a.remind == null ? "" : String(a.remind);
-      rem.setAttribute("aria-label", "Reminder");
+      rem.setAttribute("aria-label", "Reminder for " + a.title);
       rem.onchange = () => { a.remind = rem.value; changed(); };
       extra.append(time, rem);
       ul.append(row({
@@ -304,29 +475,19 @@
         remove: () => { doc.appts.splice(doc.appts.indexOf(a), 1); }
       }));
     });
-    box.append(ul, addForm("+ Add an appointment (like Dentist 3pm)", (t) => addAppt(t, d)));
-
+    if (!apptsOn(picked).length) ul.append(el("li", "kt-empty", "No appointments."));
+    box.append(ul, addForm("+ Add an appointment (like Dentist 3pm)", (t) => addAppt(t, picked)));
     // That day's chores from the schedule, checkable right here.
     const chores = el("ul", "kt-items");
     doc.cards.forEach((card) => {
       if (card.id !== "daily" && CARD_DAY[card.id] !== d.getDay()) return;
-      const set = doneSet(keysFor(card, d));
-      card.items.forEach((it) => chores.append(row({
-        text: it.text, done: !!set[it.id],
-        toggle: () => { if (set[it.id]) delete set[it.id]; else set[it.id] = 1; },
-        edit: (t) => { it.text = t; },
-        remove: () => { card.items.splice(card.items.indexOf(it), 1); }
-      })));
+      card.items.forEach((it) => chores.append(choreRow(card, it, d)));
     });
     box.append(el("h3", "", "Chores"), chores);
     const due = doc.todos.filter((t) => t.due === picked);
     if (due.length) {
       const tl = el("ul", "kt-items");
-      due.forEach((t) => tl.append(row({
-        text: t.text, done: t.done,
-        toggle: () => { t.done = !t.done; }, edit: (x) => { t.text = x; },
-        remove: () => { doc.todos.splice(doc.todos.indexOf(t), 1); }
-      })));
+      due.forEach((t) => tl.append(todoRow(t)));
       box.append(el("h3", "", "To do"), tl);
     }
   }
@@ -334,46 +495,12 @@
   $("kt-mnext").onclick = () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); renderCal(); };
   $("kt-mtoday").onclick = () => { month = new Date(today().getFullYear(), today().getMonth(), 1); picked = iso(today()); renderCal(); };
 
-  // ---- quick add: "Dentist fri 3pm", "Haircut 12/5 10:30am", "Call mom tomorrow" ----
-  const DOW = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, weds: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };
-  function parseWhen(text, base) {
-    let s = " " + text + " ", date = null, time = "";
-    const cut = (re, fn) => { const m = s.match(re); if (m && fn(m) !== false) s = s.replace(m[0], " "); };
-    cut(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|a|p)(?=[\s.,!]|$)/i, (m) => {
-      let h = +m[1] % 12;
-      if (/^p/i.test(m[3])) h += 12;
-      time = pad(h) + ":" + (m[2] || "00");
-    });
-    if (!time) cut(/\s(?:at\s+)?(\d{1,2}):(\d{2})(?=[\s.,!]|$)/, (m) => {
-      let h = +m[1];
-      if (h > 23) return false;
-      if (h >= 1 && h <= 7) h += 12;   // "at 3:30" means the afternoon
-      time = pad(h) + ":" + m[2];
-    });
-    if (!time) cut(/\s(?:at\s+)?noon(?=\s|$)/i, () => { time = "12:00"; });
-    const t0 = today();
-    cut(/\s(?:on\s+)?(today|tonight|tomorrow|tmrw|tmw)(?=[\s.,!]|$)/i, (m) => { date = /^to(day|night)/i.test(m[1]) ? t0 : addDays(t0, 1); });
-    if (!date) cut(/\s(?:on\s+)?(next\s+)?(sun|sunday|mon|monday|tue|tues|tuesday|wed|weds|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday)(?=[\s.,!]|$)/i, (m) => {
-      let n = (DOW[m[2].toLowerCase()] - t0.getDay() + 7) % 7;
-      if (m[1] && n === 0) n = 7;
-      date = addDays(t0, n);
-    });
-    if (!date) cut(/\s(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=[\s.,!]|$)/i, (m) => {
-      const mo = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[1].slice(0, 3).toLowerCase());
-      date = new Date(m[3] ? +m[3] : t0.getFullYear(), mo, +m[2]);
-      if (!m[3] && date < t0) date = new Date(t0.getFullYear() + 1, mo, +m[2]);
-    });
-    if (!date) cut(/\s(?:on\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=[\s.,!]|$)/, (m) => {
-      const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : t0.getFullYear();
-      date = new Date(y, +m[1] - 1, +m[2]);
-      if (!m[3] && date < t0) date = new Date(y + 1, +m[1] - 1, +m[2]);
-    });
-    const title = s.replace(/\s+(at|on)\s*$/i, "").replace(/\s+/g, " ").trim();
-    return { title: title || text.trim(), date: date || base || t0, time: time };
-  }
-  function addAppt(text, base) {
-    const w = parseWhen(text, base);
-    const a = { id: uid(), title: w.title.charAt(0).toUpperCase() + w.title.slice(1), date: iso(w.date), time: w.time, remind: doc.settings.remind == null ? "30" : doc.settings.remind };
+  // ---- quick add ----
+  // On a picked calendar day, a plain "Dentist 3pm" lands on that day.
+  function addAppt(text, dayIso) {
+    const p = katieParse(text, iso(today()));
+    const saidDay = p.date !== iso(today()) || /\b(today|tonight)\b/i.test(text);
+    const a = { id: uid(), title: p.title, date: dayIso && !saidDay ? dayIso : p.date, time: p.time, remind: doc.settings.remind == null ? "30" : doc.settings.remind };
     doc.appts.push(a);
     return a;
   }
@@ -387,22 +514,23 @@
   }
   function quick(to) {
     const i = $("kt-quick-in"), t = i.value.trim();
-    if (!t) { i.focus(); return; }
+    if (!t) { i.focus(); return toast("Type something first, like: Dentist fri 3pm"); }
     if (to === "appt") {
       const a = addAppt(t, null), d = fromIso(a.date);
       picked = a.date;
       month = new Date(d.getFullYear(), d.getMonth(), 1);
-      toast("Added " + a.title + " on " + DAY_NAMES[d.getDay()] + " " + short(d) + (a.time ? " at " + niceTime(a.time) : ""));
+      toast("Added " + a.title + " on " + DAY_NAMES[d.getDay()] + " " + short(d) + (a.time ? " at " + niceTime(a.time) : "") + ". It's on the calendar.");
     } else if (to === "todo") {
-      const w = parseWhen(t, null), dated = w.title !== t.trim() && w.title;
-      doc.todos.push({ id: uid(), text: dated || t, done: false, due: dated ? iso(w.date) : "" });
-      toast("Added to your to do list");
+      const p = katieParse(t, iso(today()));
+      doc.todos.push({ id: uid(), text: p.found ? p.title : t, done: false, due: p.found ? p.date : "" });
+      toast("Added to your to do list" + (p.found ? ", due " + short(fromIso(p.date)) : ""));
     } else {
-      t.split(/\s*,\s*/).filter(Boolean).forEach((x) => doc.groceries.push({ id: uid(), text: x, done: false }));
-      toast("Added to groceries");
+      const items = t.split(/\s*,\s*/).filter(Boolean);
+      items.forEach((x) => doc.groceries.push({ id: uid(), text: x, done: false }));
+      toast("Added to groceries: " + items.join(", "));
     }
     i.value = "";
-    changed(); render();
+    changed(); render(true);
   }
   $("kt-quick").onsubmit = (e) => { e.preventDefault(); quick("appt"); };
   document.querySelectorAll("#kt-quick button[type=button]").forEach((b) => { b.onclick = () => quick(b.dataset.to); });
@@ -416,37 +544,52 @@
   document.querySelectorAll("#kt-tabs button").forEach((b) => { b.onclick = () => tab(b.dataset.tab); });
 
   // ---- phone & sync ----
+  const links = () => ({
+    ics: location.origin + "/api/katie/cal.ics?k=" + feedKey,
+    add: location.origin + "/api/katie/add?k=" + feedKey
+  });
   function renderSync() {
-    const ics = location.host + "/api/katie/" + code + "/cal.ics";
-    $("kt-webcal").href = "webcal://" + ics;
-    $("kt-link").textContent = location.origin + "/katie#b=" + code;
-    $("kt-code").textContent = code;
+    $("kt-webcal").href = links().ics.replace(/^https?:/, "webcal:");
     $("kt-remind").value = doc.settings.remind == null ? "30" : doc.settings.remind;
   }
   $("kt-remind").onchange = (e) => { doc.settings.remind = e.target.value; changed(); };
   document.querySelectorAll(".kt-copy").forEach((b) => {
     b.onclick = () => {
-      const t = b.dataset.copy === "ics" ? location.origin + "/api/katie/" + code + "/cal.ics" : location.origin + "/katie#b=" + code;
+      const t = links()[b.dataset.copy];
       navigator.clipboard.writeText(t).then(() => toast("Copied"), () => toast(t));
     };
   });
-  $("kt-usecode").onsubmit = (e) => {
+  $("kt-rekey").onclick = () => {
+    api("rekey", { method: "POST" }).then((r) => {
+      if (r.j.key) { feedKey = r.j.key; renderSync(); toast("New links made. Set up the iPhone calendar and the Shortcut again with the new links."); }
+    });
+  };
+  $("kt-pinform").onsubmit = (e) => {
     e.preventDefault();
-    const c = e.target[0].value.trim().toLowerCase().replace(/.*b=/, "");
-    if (!/^[a-z0-9]{16,40}$/.test(c)) return toast("That doesn't look like a board code.");
-    store(CODE_KEY, c); store(DOC_KEY, "");
-    location.reload();
+    const f = e.target;
+    api("pin", { method: "POST", body: JSON.stringify({ old: f[0].value, pin: f[1].value }) }).then((r) => {
+      if (r.j.ok) { f.reset(); toast("Passcode changed. Your other devices will ask for the new code."); }
+      else toast(r.j.error || "Couldn't change the code.");
+    });
   };
 
-  // After an edit, redraw once focus has settled (and not under new typing).
-  function later() { setTimeout(render, 0); }
-  function render() {
-    // Don't redraw under someone who is typing.
+  // ---- drawing ----
+  // Redraw everything, except while someone is typing in a box (then wait
+  // until they leave it). Local actions pass force to redraw right away.
+  let pending = false;
+  function typing() {
     const a = document.activeElement;
-    if (a && a.isContentEditable) return;
+    return a && (a.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
+  }
+  function later() { setTimeout(() => render(false), 0); }
+  function render(force) {
+    if (!doc) return;
+    if (!force && typing()) { pending = true; return; }
+    pending = false;
     renderWeek(); renderLists(); renderCal(); renderSync();
   }
-  tab(load("katie-tab") || "week");
-  render();
-  pull();
+  document.addEventListener("focusout", () => setTimeout(() => { if (pending && !typing()) render(false); }, 0));
+
+  buildPad();
+  if (token) open(); else lock(false);
 })();
