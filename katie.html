@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Katie: Solos Gems</title>
+<meta name="description" content="A simple life organizer: weekly chore schedule, to-do list, grocery list and calendar, saved automatically.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<meta name="theme-color" content="#101010">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="styles.css?v=ec77a71f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="katie.css?v=26ee4c1b">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="/"><svg class="gem-icon" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <defs>
+          <linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#5ce8f0"/>
+            <stop offset="100%" stop-color="#0e9aa7"/>
+          </linearGradient>
+        </defs>
+        <polygon points="16,2 27,12 16,30 5,12" fill="url(#gemGrad)" stroke="#101010" stroke-width="1"/>
+        <polygon points="16,2 27,12 21,12" fill="#dcfbff"/>
+        <polygon points="16,2 5,12 11,12" fill="#b5f5fb"/>
+        <polygon points="5,12 11,12 16,30" fill="#139fae"/>
+        <polygon points="27,12 21,12 16,30" fill="#0b7d88"/>
+        <line x1="11" y1="12" x2="21" y2="12" stroke="#101010" stroke-width="0.6"/>
+      </svg><span class="logo-word">SOLOS GEMS</span></a>
+    <nav>
+      <a href="/soloai">Solo AI</a>
+      <a href="/herald">Herald</a>
+      <a href="/database">Database</a>
+      <a href="news.html">News</a>
+      <a href="pdf.html">PDF Tools</a>
+      <a href="/scrypt">Scrypt</a>
+      <a href="/katie"><svg class="nav-kitty" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 2.5l4.2 4.3h7.6L20 2.5V13a8 8 0 0 1-16 0z" fill="#2ee6d6"/><path d="M5.6 5.2l2 2M18.4 5.2l-2 2" stroke="#0b7d88" stroke-width="1.2"/><ellipse cx="9" cy="12.2" rx="1.3" ry="1.8" fill="#101010"/><ellipse cx="15" cy="12.2" rx="1.3" ry="1.8" fill="#101010"/><circle cx="9.4" cy="11.6" r="0.45" fill="#fff"/><circle cx="15.4" cy="11.6" r="0.45" fill="#fff"/><path d="M11 15.2h2l-1 1.1z" fill="#ff8fc7"/><path d="M12 16.3v.8M12 17.1q-1.2 1-2.2.2M12 17.1q1.2 1 2.2.2" stroke="#101010" stroke-width="0.7" fill="none"/><path d="M1 14.2l5 .4M1 16.8l5-.6M23 14.2l-5 .4M23 16.8l-5-.6" stroke="#9ff3ea" stroke-width="0.7"/></svg>Katie</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wide kt">
+  <div class="kt-top">
+    <h1>Katie</h1>
+    <span class="kt-save" id="kt-save">Saved</span>
+  </div>
+  <form class="kt-quick" id="kt-quick" autocomplete="off">
+    <input id="kt-quick-in" placeholder="Add anything: Dentist fri 3pm, call mom, milk..." aria-label="Quick add">
+    <button type="submit" data-to="appt">+ Appointment</button>
+    <button type="button" data-to="todo">+ To do</button>
+    <button type="button" data-to="grocery">+ Grocery</button>
+  </form>
+  <div class="kt-toast" id="kt-toast" hidden></div>
+  <nav class="kt-tabs" id="kt-tabs">
+    <button data-tab="week" class="on">Schedule</button>
+    <button data-tab="cal">Calendar</button>
+    <button data-tab="lists">To do &amp; Groceries</button>
+    <button data-tab="sync">Phone &amp; sync</button>
+  </nav>
+
+  <section class="kt-view" id="kt-week">
+    <div class="kt-weekbar">
+      <button id="kt-prev" aria-label="Previous week">&#9664;</button>
+      <span id="kt-weeklabel"></span>
+      <button id="kt-next" aria-label="Next week">&#9654;</button>
+      <button id="kt-thisweek">This week</button>
+    </div>
+    <div class="kt-board">
+      <h2 class="kt-title" id="kt-title" contenteditable="true" spellcheck="false"></h2>
+      <div class="kt-grid" id="kt-grid"></div>
+    </div>
+    <p class="kt-hint">Tap the circle to cross something off. Tap any text to change it; clear it to remove it. Check marks are kept per week, and Daily resets each day.</p>
+  </section>
+
+  <section class="kt-view" id="kt-cal" hidden>
+    <div class="kt-weekbar">
+      <button id="kt-mprev" aria-label="Previous month">&#9664;</button>
+      <span id="kt-monthlabel"></span>
+      <button id="kt-mnext" aria-label="Next month">&#9654;</button>
+      <button id="kt-mtoday">Today</button>
+    </div>
+    <div class="kt-month" id="kt-month"></div>
+    <div class="kt-day" id="kt-day"></div>
+  </section>
+
+  <section class="kt-view kt-lists" id="kt-lists" hidden>
+    <div class="kt-listcard">
+      <h2>To do</h2>
+      <form class="kt-add" id="kt-todo-add"><input placeholder="+ Add a to do" aria-label="New to do"><input type="date" aria-label="Due date (optional)"><button>Add</button></form>
+      <ul class="kt-items" id="kt-todos"></ul>
+      <button class="kt-clear" data-clear="todos">Clear crossed off</button>
+    </div>
+    <div class="kt-listcard">
+      <h2>Groceries</h2>
+      <form class="kt-add" id="kt-grocery-add"><input placeholder="+ Add an item" aria-label="New grocery item"><button>Add</button></form>
+      <ul class="kt-items" id="kt-groceries"></ul>
+      <button class="kt-clear" data-clear="groceries">Clear crossed off</button>
+    </div>
+  </section>
+
+  <section class="kt-view kt-sync" id="kt-sync" hidden>
+    <h2>Reminders on your iPhone</h2>
+    <p>Your appointments can show up in the iPhone Calendar app, with alerts:</p>
+    <ol>
+      <li>Open this page on your iPhone and tap <a id="kt-webcal" href="#">Add to iPhone Calendar</a>.</li>
+      <li>Tap <b>Subscribe</b>. If it offers to <b>Remove Alerts</b>, turn that off so the reminders ring.</li>
+      <li>Done. New appointments appear on the phone within the hour (Settings, Calendar, Accounts, Fetch controls how often).</li>
+    </ol>
+    <p>Google Calendar or another app: add a calendar "from URL" with this link. <button class="kt-copy" data-copy="ics">Copy calendar link</button></p>
+    <label>Default reminder for new appointments
+      <select id="kt-remind">
+        <option value="">No reminder</option><option value="0">At the time</option><option value="10">10 minutes before</option>
+        <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option><option value="1440">1 day before</option>
+      </select>
+    </label>
+    <h2>Use it on another device</h2>
+    <p>Everything saves automatically. Open this link on your phone or another computer to see and edit the same board:</p>
+    <p><code id="kt-link"></code> <button class="kt-copy" data-copy="link">Copy link</button></p>
+    <p class="kt-hint">Anyone with this link can see and change your board, so only share it with people you trust.</p>
+    <details><summary>Board code</summary>
+      <p>Your code: <code id="kt-code"></code></p>
+      <form id="kt-usecode"><input placeholder="Paste a board code" aria-label="Board code"> <button>Open that board</button></form>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Solos Gems is an independent site. Some links may be affiliate links; we only recommend tools we'd use ourselves. See <a href="about.html">About</a>, <a href="privacy.html">Privacy</a>, and <a href="terms.html">Terms</a>.</p>
+  </div>
+</footer>
+
+<script src="katie.js?v=615c3c0d" defer></script>
+</body>
+</html>

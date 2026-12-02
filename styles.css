@@ -2335,3 +2335,5 @@ footer .wrap { max-width: var(--max-width); margin: 0 auto; }
 .about-submit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .submit-btn { display: inline-block; padding: 8px 16px; border-radius: 6px; background: var(--rust-dark); color: #fff; text-decoration: none; font-weight: 600; }
 .submit-btn:hover { opacity: 0.9; }
+
+.nav-kitty { vertical-align: -3px; margin-right: 4px; }

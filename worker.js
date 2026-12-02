@@ -43,6 +43,11 @@ const solo = new URL(request.url);
 solo.pathname = "/soloai";
 return Response.redirect(solo.toString(), 301);
 }
+if (url.pathname === "/katie.html" || url.pathname === "/katie/") {
+const katie = new URL(request.url);
+katie.pathname = "/katie";
+return Response.redirect(katie.toString(), 301);
+}
 // Scrypt (live captions) lives at /scrypt; keep ?room= codes on the way.
 if (url.pathname === "/captions.html" || url.pathname === "/captions" || url.pathname === "/scrypt/") {
 const scrypt = new URL(request.url);
@@ -66,7 +71,7 @@ const herald = new URL(request.url);
 herald.pathname = "/herald";
 return Response.redirect(herald.toString(), 302);
 }
-const PAGES = { "/": "/dream.html", "/soloai": "/dream.html", "/scrypt": "/captions.html", "/herald": "/home.html", "/database": "/index.html" };
+const PAGES = { "/": "/dream.html", "/soloai": "/dream.html", "/scrypt": "/captions.html", "/herald": "/home.html", "/database": "/index.html", "/katie": "/katie.html" };
 if (PAGES[url.pathname]) {
 const assetUrl = new URL(request.url);
 assetUrl.pathname = PAGES[url.pathname];
@@ -138,6 +143,8 @@ if (url.pathname === "/api/quest-gif") {
 return handleQuestGif(request, env);
 }
 
+const katieM = url.pathname.match(/^\/api\/katie\/([a-z0-9]+)(\/cal\.ics|\.ics)?$/);
+if (katieM && KATIE_CODE.test(katieM[1])) return handleKatie(request, env, katieM[1], !!katieM[2]);
 if (url.pathname === "/api/caption-quip" && request.method === "POST") {
 return handleCaptionQuip(request, env);
 }
@@ -3461,4 +3468,60 @@ const a = ws.deserializeAttachment() || {};
 ws.serializeAttachment({ ...a, gone: true });
 this.sendRoster(ws);
 }
+}
+
+// ---- Katie: a private life organizer (schedule, lists, calendar) ----
+// Each board is one JSON document in KV under a random private code. The
+// code is the only key, so the page keeps it on the device and shares it by link.
+const KATIE_CODE = /^[a-z0-9]{16,40}$/;
+const KATIE_MAX = 300000;
+async function handleKatie(request, env, code, ics) {
+const key = "katie:" + code;
+if (ics) {
+const doc = JSON.parse((await env.NEWS.get(key)) || "{}");
+return new Response(katieIcs(doc), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store" } });
+}
+const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+if (request.method === "GET") {
+const raw = await env.NEWS.get(key);
+return raw ? new Response(raw, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }) : json({ empty: true });
+}
+if (request.method === "PUT") {
+const body = await request.text();
+if (body.length > KATIE_MAX) return json({ error: "too big" }, 413);
+let doc;
+try { doc = JSON.parse(body); } catch (e) { return json({ error: "bad json" }, 400); }
+if (!doc || typeof doc !== "object" || Array.isArray(doc)) return json({ error: "bad doc" }, 400);
+await env.NEWS.put(key, body);
+return json({ ok: true });
+}
+return json({ error: "method" }, 405);
+}
+function katieIcs(doc) {
+const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Solos Gems//Katie//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:" + esc((doc.settings && doc.settings.calName) || "Katie"), "REFRESH-INTERVAL;VALUE=DURATION:PT15M", "X-PUBLISHED-TTL:PT15M"];
+const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+for (const a of Array.isArray(doc.appts) ? doc.appts.slice(0, 2000) : []) {
+if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(a.date || "")) continue;
+const d = a.date.replace(/-/g, "");
+lines.push("BEGIN:VEVENT", "UID:" + esc(a.id) + "@solosgems.com", "DTSTAMP:" + stamp, "SUMMARY:" + esc(a.title));
+if (/^\d{2}:\d{2}$/.test(a.time || "")) {
+// Floating local time: the phone shows it in its own time zone.
+const t = a.time.replace(":", "") + "00";
+const mins = Math.max(15, Number(a.mins) || 60);
+const end = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +t.slice(0, 2), +t.slice(2, 4) + mins));
+lines.push("DTSTART:" + d + "T" + t, "DTEND:" + end.toISOString().replace(/[-:]/g, "").slice(0, 15));
+} else {
+const next = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, "");
+lines.push("DTSTART;VALUE=DATE:" + d, "DTEND;VALUE=DATE:" + next);
+}
+if (a.notes) lines.push("DESCRIPTION:" + esc(a.notes));
+if (a.remind != null && a.remind !== "" && Number(a.remind) >= 0) {
+lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + esc(a.title), "TRIGGER:-PT" + Number(a.remind) + "M", "END:VALARM");
+}
+lines.push("END:VEVENT");
+}
+lines.push("END:VCALENDAR");
+// Fold long lines at 74 octets-ish (chars) as the format asks.
+return lines.map((l) => l.length <= 74 ? l : l.match(/.{1,73}/g).join("\r\n ")).join("\r\n") + "\r\n";
 }
