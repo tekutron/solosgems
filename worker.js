@@ -1757,7 +1757,7 @@ const xml = await (await fetch(d.downloadUrl, { headers: { "X-API-KEY": env.USPT
 // Downloads come as a tar archive: drop the header and padding.
 return xml.replace(/^[\s\S]*?ustar[\s\x000-9]*/, "").replace(/\0+/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 };
-const abs = (await read("ABST")).replace(/^.*?\bABSTRACT\b\s*/, "");
+const abs = (await read("ABST")).replace(/^.*?\babstract\b(?: of the disclosure)?\s*/i, "");
 const claim = (await read("CLM")).replace(/^.*?(?=\b1\s*\.)/, "");
 extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: " + claim.slice(0, 900) : "");
 } catch (err) {
