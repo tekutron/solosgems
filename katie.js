@@ -242,7 +242,12 @@
     if (tellServer && token) api("lock", { method: "POST" }).catch(() => {});
     token = null;
     store("katie-token", null);
-    if (tellServer) { doc = null; base = null; rev = 0; edits = sentEdits = 0; }
+    if (tellServer) {
+      doc = null; base = null; rev = 0; edits = sentEdits = 0; feedKey = "";
+      // Wipe the board from the page too, not just hide it.
+      ["kt-grid", "kt-todos", "kt-groceries", "kt-month", "kt-day", "kt-title", "kt-toast"].forEach((id) => { $(id).textContent = ""; });
+      $("kt-webcal").href = "#";
+    }
     pin = "";
     $("kt-app").hidden = true;
     $("kt-lock").hidden = false;
