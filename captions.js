@@ -393,7 +393,7 @@
   }
 
   // ---- sync rooms ----
-  // Devices that join the same code share captions live through a Crier
+  // Devices that join the same code share captions live through a Scrypt
   // room on the server. Each device gets its own voice slot (color + font).
   var ws = null, room = "", wantRoom = false, retry = 0, remote = {};
   var ROOM_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

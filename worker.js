@@ -139,7 +139,7 @@ if (url.pathname.startsWith("/api/account/")) {
 return handleAccount(request, env, url.pathname.slice("/api/account/".length));
 }
 
-// Crier rooms: devices with the same code share live captions.
+// Scrypt rooms: devices with the same code share live captions.
 const crierCode = url.pathname.match(/^\/api\/crier\/([A-Z0-9]{4,8})$/);
 if (crierCode) {
 if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
@@ -3347,7 +3347,7 @@ await this.state.storage.deleteAll();
 }
 
 // ---- Crier rooms ------------------------------------------------------------
-// Live caption sync for the Crier page (captions.html). Every device that
+// Live caption sync for the Scrypt page (captions.html). Every device that
 // joins a code gets a voice slot (its color and font on screen), and each
 // caption message is relayed to the other devices as-is. Nothing is stored:
 // the room only holds open sockets (hibernating between messages).
