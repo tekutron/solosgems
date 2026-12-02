@@ -304,7 +304,7 @@
   tick();
 
   // ---- speech ----
-  var rec = null, running = false, session = 0, starts = {}, t0 = 0, log = [], lock = null, restartTimer = 0, lastFinal = { words: [], at: 0 };
+  var rec = null, running = false, session = 0, starts = {}, t0 = 0, log = [], lock = null, restartTimer = 0, lastFinal = { words: [], at: -1e9 };
 
   function say(msg) {
     var line = newLine(-1);
@@ -317,9 +317,11 @@
     var words = raw.trim().split(/\s+/).filter(Boolean);
     if (!words.length && !final) return;
     if (starts[id] == null) starts[id] = Date.now() - t0;
-    // Phones sometimes resend the end of the last sentence when the mic
-    // restarts; drop a final that only repeats it.
-    if (final && Date.now() - lastFinal.at < 4000 && words.length) {
+    // The speech engine often echoes the end of the last sentence as a new
+    // one ("...click start." then "start"), and may leave it hanging until the
+    // mic resets. Hide a sentence that began right after the last one ended
+    // and only repeats its tail.
+    if (words.length && words.length <= lastFinal.words.length && starts[id] - lastFinal.at < 3000) {
       var tail = lastFinal.words.slice(-words.length).map(clean).join(" ");
       if (tail === words.map(clean).join(" ")) words = [];
     }
@@ -327,7 +329,7 @@
     send({ t: "text", id: id, words: words.slice(0, 60), final: final });
     if (final && words.length) {
       var shown = tidy(words, true);
-      lastFinal = { words: words, at: Date.now() };
+      lastFinal = { words: words, at: Date.now() - t0 };
       log.push({ voice: myVoice, start: starts[id] || 0, end: Date.now() - t0, text: shown.join(" ") });
       maybeQuip(words.length);
     }
