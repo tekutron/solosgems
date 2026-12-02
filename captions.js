@@ -482,6 +482,7 @@
   // Devices that join the same code share captions live through a Scrypt
   // room on the server. Each device gets its own voice slot (color + font).
   var ws = null, room = "", wantRoom = false, retry = 0, remote = {};
+  var styleNote = "";
   var ROOM_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", pinger = 0;
   // A stable id per tab (survives reloads), so a reconnect replaces the old connection.
   var deviceId = "";
@@ -526,7 +527,7 @@
       }
       if (m.t === "you") {
         var got = m.style, wanted = opts.style;
-        if (wanted && got !== wanted) roomStatus("That style was taken, so you got " + got + ".");
+        styleNote = wanted && got !== wanted ? " Your style was taken, so you got " + got + "." : "";
         return;
       }
       if (m.t === "roster") {
@@ -534,7 +535,7 @@
         m.people.forEach(function (p) { people[p.voice] = p; });
         wrap.classList.toggle("multi", m.people.length > 1);
         $("cc-sync").classList.add("on");
-        roomStatus("Room " + room + ": " + m.people.length + " device" + (m.people.length === 1 ? "" : "s") + " connected.");
+        roomStatus("Room " + room + ": " + m.people.length + " device" + (m.people.length === 1 ? "" : "s") + " connected." + styleNote);
         showRoster(m.people);
         return;
       }
