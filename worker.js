@@ -3360,6 +3360,7 @@ await this.state.storage.deleteAll();
 // the room only holds open sockets (hibernating between messages).
 const CRIER_MAX = 8;
 const CRIER_STALE = 75000;
+const CRIER_STYLES = ["classic", "ocean", "neon", "lime", "sunset", "violet"];
 export class CrierRoom {
 constructor(ctx, env) {
 this.ctx = ctx;
@@ -3380,6 +3381,19 @@ return true;
 }
 devices(except) {
 return new Set(this.live(except).map((w) => (w.deserializeAttachment() || {}).d)).size;
+}
+// Who's in the room: one entry per device, with its name and caption style.
+roster(except) {
+const seen = new Map();
+for (const w of this.live(except)) {
+const a = w.deserializeAttachment() || {};
+seen.set(a.d, { voice: a.voice, name: a.name || "", style: a.style || "" });
+}
+return [...seen.values()].sort((x, y) => x.voice - y.voice);
+}
+sendRoster(except) {
+const people = this.roster(except);
+this.broadcast({ t: "roster", people, devices: people.length }, except);
 }
 async fetch(request) {
 const d = (new URL(request.url).searchParams.get("d") || "").replace(/[^a-z0-9]/gi, "").slice(0, 24) || crypto.randomUUID();
@@ -3403,9 +3417,8 @@ while (taken.has(voice)) voice++;
 const pair = new WebSocketPair();
 this.ctx.acceptWebSocket(pair[1]);
 pair[1].serializeAttachment({ voice, d, seen: Date.now() });
-const count = this.devices();
-pair[1].send(JSON.stringify({ t: "hello", voice, devices: count }));
-this.broadcast({ t: "devices", devices: count }, pair[1]);
+pair[1].send(JSON.stringify({ t: "hello", voice, devices: this.devices() }));
+this.sendRoster();
 return new Response(null, { status: 101, webSocket: pair[0] });
 }
 broadcast(msg, except) {
@@ -3421,6 +3434,13 @@ ws.serializeAttachment({ ...a, seen: Date.now() });
 if (typeof data !== "string" || data.length > 4000) return;
 let m;
 try { m = JSON.parse(data); } catch (err) { return; }
+if (m && m.t === "me") {
+const name = String(m.name || "").replace(/[<>]/g, "").trim().slice(0, 20);
+const style = CRIER_STYLES.includes(m.style) ? m.style : "";
+ws.serializeAttachment({ ...a, seen: Date.now(), name, style });
+this.sendRoster();
+return;
+}
 if (!m || !["words", "end", "quip"].includes(m.t)) return;
 const out = { t: m.t, voice: a.voice || 0 };
 if (m.t === "words") out.words = (Array.isArray(m.words) ? m.words : []).slice(0, 60).map((w) => String(w).slice(0, 40));
@@ -3430,6 +3450,6 @@ this.broadcast(out, ws);
 async webSocketClose(ws) {
 const a = ws.deserializeAttachment() || {};
 ws.serializeAttachment({ ...a, gone: true });
-this.broadcast({ t: "devices", devices: this.devices(ws) }, ws);
+this.sendRoster(ws);
 }
 }

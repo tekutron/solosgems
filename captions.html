@@ -65,6 +65,13 @@
       <button type="button" id="cc-room-join">Join</button>
       <button type="button" id="cc-room-link">Copy link</button>
       <button type="button" id="cc-room-leave">Leave</button>
+      <label>Your name <input type="text" id="cc-name" maxlength="20" placeholder="e.g. Grandma" autocomplete="off"></label>
+      <label>Your style <select id="cc-style">
+        <option value="">Auto</option><option value="classic">Classic (white)</option><option value="ocean">Ocean (turquoise serif)</option>
+        <option value="neon">Neon (pink typewriter)</option><option value="lime">Lime (bold block)</option>
+        <option value="sunset">Sunset (orange round)</option><option value="violet">Violet (purple handwriting)</option>
+      </select></label>
+      <div class="cc-roster" id="cc-roster" aria-label="Who's in the room"></div>
       <span class="cc-room-status" id="cc-room-status">Not connected. Make a room, then open this page on another device and enter the same code.</span>
     </div>
     <div class="cc-panel" id="cc-panel" hidden>

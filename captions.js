@@ -64,10 +64,11 @@
     think: "thinking", idea: "idea", smart: "smart", fast: "fast", slow: "slow motion", secret: "secret", gift: "gift",
     family: "family", friend: "friends", mom: "mom", dad: "dad", grandpa: "grandpa", kids: "kids", puppy: "puppy", kitty: "kitten"
   };
+  var KEEP_REPEAT = { very: 1, no: 1, ha: 1, haha: 1, bye: 1, yeah: 1, yes: 1, go: 1, so: 1, really: 1, hey: 1, ok: 1, okay: 1, oh: 1, wow: 1, more: 1, now: 1, that: 1, had: 1 };
   var QWORDS = /^(what|why|how|who|where|when|which|whose|is|are|do|does|did|can|could|would|will|should|qué|cómo|dónde|quién|cuándo|por qué)$/i;
 
   // ---- settings ----
-  var opts = { size: MOBILE ? 34 : 52, emoji: true, fx: true, gifs: true, herald: false, bg: "dark", lang: "" };
+  var opts = { size: MOBILE ? 34 : 52, emoji: true, fx: true, gifs: true, herald: false, bg: "dark", lang: "", name: "", style: "" };
   try { Object.assign(opts, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
   if (!opts.lang) {
     var nav = navigator.language || "en-US";
@@ -113,6 +114,16 @@
   // ---- the screen ----
   // Each voice (this device, or another device in the room) writes its own
   // line, in its own color and font. Tokens: {w, v} word, {end, v}, {quip, v}.
+  var STYLES = ["classic", "ocean", "neon", "lime", "sunset", "violet"];
+  var people = {};   // voice -> {name, style} from the room roster
+  function styleOf(v) {
+    var p = v === myVoice ? { style: opts.style } : people[v] || {};
+    return STYLES.indexOf(p.style) >= 0 ? p.style : STYLES[Math.max(0, v) % STYLES.length];
+  }
+  function nameOf(v) {
+    var n = v === myVoice ? opts.name : (people[v] || {}).name;
+    return n || "Voice " + (v + 1);
+  }
   var queue = [], cur = {}, myVoice = 0, sinceEmoji = 9, lastGif = 0, gifOff = false, gifTimer = 0, level = 0;
 
   function clean(w) { return w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, ""); }
@@ -128,7 +139,8 @@
       l.classList.toggle("old", age === 1);
       l.classList.toggle("older", age > 1);
     });
-    var line = el("p", "cc-line cc-v" + (v % 4));
+    var line = el("p", "cc-line cc-st-" + styleOf(v) + (v % 2 ? " cc-right" : ""));
+    if (v >= 0 && wrap.classList.contains("multi")) line.appendChild(el("span", "cc-who", nameOf(v)));
     stage.appendChild(line);
     cur[v] = { el: line, first: "" };
     return line;
@@ -144,7 +156,12 @@
     if (!cur[v]) newLine(v);
     var line = cur[v].el;
     var c = clean(word);
-    if (!cur[v].first) cur[v].first = c;
+    // Light cleanup for reading: drop stutters ("the the"), fix "i", and
+    // capitalize the start. Real repeats like "very very" or "no no" stay.
+    if (c && c === cur[v].last && !KEEP_REPEAT[c]) return;
+    cur[v].last = c;
+    if (/^i('|$)/.test(word)) word = "I" + word.slice(1);
+    if (!cur[v].first) { cur[v].first = c; word = word.charAt(0).toUpperCase() + word.slice(1); }
     var span = el("span", "cc-w", word);
     var kind = lookup(FX, c);
     if (opts.fx) {
@@ -168,10 +185,12 @@
   function endLine(v) {
     v = v || 0;
     if (!cur[v]) return;
-    var line = cur[v].el, last = line.querySelector(".cc-w:last-of-type");
+    var line = cur[v].el, words = line.querySelectorAll(".cc-w"), last = words[words.length - 1];
     if (last && QWORDS.test(cur[v].first) && !/[?？]$/.test(last.textContent)) {
       last.textContent += "?";
       if (opts.fx) line.appendChild(el("span", "cc-emo fx-q", "❓"));
+    } else if (last && !/[.!?,…。？！]$/.test(last.textContent)) {
+      last.textContent += ".";
     }
     cur[v] = null;
   }
@@ -417,7 +436,7 @@
   // Speaker labels only once more than one voice has spoken.
   function who(u) {
     var many = log.some(function (x) { return x.voice !== log[0].voice; });
-    return many ? "Voice " + ((u.voice || 0) + 1) + ": " : "";
+    return many ? nameOf(u.voice || 0) + ": " : "";
   }
 
   // ---- sync rooms ----
@@ -459,10 +478,14 @@
         if (cur[myVoice]) { cur[m.voice] = cur[myVoice]; cur[myVoice] = null; }
         myVoice = m.voice;
       }
-      if (m.t === "hello" || m.t === "devices") {
-        wrap.classList.toggle("multi", m.devices > 1);
+      if (m.t === "hello") { sendMe(); return; }
+      if (m.t === "roster") {
+        people = {};
+        m.people.forEach(function (p) { people[p.voice] = p; });
+        wrap.classList.toggle("multi", m.people.length > 1);
         $("cc-sync").classList.add("on");
-        roomStatus("Room " + room + ": " + m.devices + " device" + (m.devices === 1 ? "" : "s") + " connected. You are Voice " + (myVoice + 1) + ".");
+        roomStatus("Room " + room + ": " + m.people.length + " device" + (m.people.length === 1 ? "" : "s") + " connected.");
+        showRoster(m.people);
         return;
       }
       if (m.voice === myVoice) return;
@@ -490,6 +513,16 @@
       setTimeout(connect, Math.min(10000, 1000 * retry));
     };
   }
+  function sendMe() { send({ t: "me", name: opts.name, style: opts.style }); }
+  function showRoster(list) {
+    var box = $("cc-roster");
+    box.innerHTML = "";
+    list.forEach(function (p) {
+      var chip = el("span", "cc-chip cc-st-" + (STYLES.indexOf(p.style) >= 0 ? p.style : STYLES[p.voice % STYLES.length]));
+      chip.textContent = (p.name || "Voice " + (p.voice + 1)) + (p.voice === myVoice ? " (you)" : "");
+      box.appendChild(chip);
+    });
+  }
   function leave() {
     wantRoom = false;
     clearInterval(pinger);
@@ -499,9 +532,18 @@
     myVoice = 0; room = "";
     wrap.classList.remove("multi");
     $("cc-sync").classList.remove("on");
+    people = {};
+    $("cc-roster").innerHTML = "";
     roomStatus("Not connected. Make a room, then open this page on another device and enter the same code.");
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
   }
+  $("cc-name").value = opts.name;
+  $("cc-style").value = opts.style;
+  $("cc-name").addEventListener("change", function () {
+    opts.name = this.value.replace(/[<>]/g, "").trim().slice(0, 20);
+    saveOpts(); sendMe();
+  });
+  $("cc-style").addEventListener("change", function () { opts.style = this.value; saveOpts(); sendMe(); });
   $("cc-sync").addEventListener("click", function () { $("cc-roombox").hidden = !$("cc-roombox").hidden; });
   $("cc-room-new").addEventListener("click", function () {
     var c = "";
