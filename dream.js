@@ -58,6 +58,14 @@
     }
   }
 
+  // The preview frame is sandboxed without our origin, where localStorage
+  // throws; give it an in-memory stand-in. Saved apps get the real thing.
+  var SHIM = "<script>(function(){function mk(){var m={};return{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}}" +
+    "['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){Object.defineProperty(window,n,{value:mk(),configurable:true})}})})()<\/script>";
+  function withShim(code) {
+    return /<head[^>]*>/i.test(code) ? code.replace(/<head[^>]*>/i, function (h) { return h + SHIM; }) : SHIM + code;
+  }
+
   function codeBox(lang, code) {
     var box = el("div", "dr-codebox");
     var bar = el("div", "dr-codebar");
@@ -80,7 +88,7 @@
         frame = el("iframe", "dr-app");
         frame.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads");
         frame.setAttribute("title", "App preview");
-        frame.srcdoc = code;
+        frame.srcdoc = withShim(code);
         box.appendChild(frame);
         b.textContent = "Close app";
       });
