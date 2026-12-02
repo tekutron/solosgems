@@ -350,3 +350,5 @@ if __name__ == "__main__":
     else:
         print(__doc__)
         sys.exit(1)
+    from version import stamp
+    stamp()

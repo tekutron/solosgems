@@ -94,7 +94,8 @@ helpers (see `make_svg` in site.py). Update the word-number in the intro
 1. `python3 tools/site.py rerank` (safe to run any time; idempotent).
 2. Dash/quote check above prints 0 (it skips tools/, which holds this guide).
 3. `node --check worker.js` if worker.js changed (or skip if node is absent).
-4. Commit with a clear message and push to `main`.
+4. If you changed any .js or .css file, run `python3 tools/version.py` so pages load the new copy.
+5. Commit with a clear message and push to `main`.
 5. New HTML pages must also be added to `assets.run_worker_first` in wrangler.jsonc.
 
 ## Herald (homepage chat)
