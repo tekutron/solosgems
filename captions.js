@@ -100,12 +100,15 @@
   });
 
   // ---- the screen ----
-  var queue = [], line = null, lineFirst = "", sinceEmoji = 9, lastGif = 0, gifOff = false, gifTimer = 0, level = 0;
+  // Each voice (this device, or another device in the room) writes its own
+  // line, in its own color and font. Tokens: {w, v} word, {end, v}, {quip, v}.
+  var queue = [], cur = {}, myVoice = 0, sinceEmoji = 9, lastGif = 0, gifOff = false, gifTimer = 0, level = 0;
 
   function clean(w) { return w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, ""); }
   function lookup(map, c) { return map[c] || (c.length > 3 && c.slice(-1) === "s" ? map[c.slice(0, -1)] : undefined); }
 
-  function newLine() {
+  function newLine(v) {
+    v = v || 0;
     var hello = $("cc-hello");
     if (hello) hello.remove();
     var lines = stage.querySelectorAll(".cc-line");
@@ -114,9 +117,10 @@
       l.classList.toggle("old", age === 1);
       l.classList.toggle("older", age > 1);
     });
-    line = el("p", "cc-line");
-    lineFirst = "";
+    var line = el("p", "cc-line cc-v" + (v % 4));
     stage.appendChild(line);
+    cur[v] = { el: line, first: "" };
+    return line;
   }
 
   function trim() {
@@ -124,16 +128,18 @@
     while (stage.children.length > 1 && stage.firstChild.offsetTop < 0) stage.removeChild(stage.firstChild);
   }
 
-  function show(word) {
-    if (!line) newLine();
+  function show(word, v) {
+    v = v || 0;
+    if (!cur[v]) newLine(v);
+    var line = cur[v].el;
     var c = clean(word);
-    if (!lineFirst) lineFirst = c;
+    if (!cur[v].first) cur[v].first = c;
     var span = el("span", "cc-w", word);
     var kind = lookup(FX, c);
     if (opts.fx) {
       if (kind) span.classList.add("fx-" + kind);
       else if (/^\d/.test(c)) span.classList.add("fx-num");
-      if (!MOBILE && level > 0.18) span.style.fontSize = (1 + Math.min(0.6, (level - 0.18) * 2.5)).toFixed(2) + "em";
+      if (!MOBILE && v === myVoice && level > 0.18) span.style.fontSize = (1 + Math.min(0.6, (level - 0.18) * 2.5)).toFixed(2) + "em";
     }
     line.appendChild(span);
     sinceEmoji++;
@@ -148,14 +154,15 @@
     trim();
   }
 
-  function endLine() {
-    if (!line) return;
-    var last = line.querySelector(".cc-w:last-of-type");
-    if (last && QWORDS.test(lineFirst) && !/[?？]$/.test(last.textContent)) {
+  function endLine(v) {
+    v = v || 0;
+    if (!cur[v]) return;
+    var line = cur[v].el, last = line.querySelector(".cc-w:last-of-type");
+    if (last && QWORDS.test(cur[v].first) && !/[?？]$/.test(last.textContent)) {
       last.textContent += "?";
       if (opts.fx) line.appendChild(el("span", "cc-emo fx-q", "❓"));
     }
-    line = null;
+    cur[v] = null;
   }
 
   // Herald mode: now and then the Herald adds a short aside, set apart from
@@ -172,16 +179,20 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lines: log.slice(-3).map(function (u) { return u.text; }) })
     }).then(function (r) { return r.json().catch(function () { return {}; }); })
-      .then(function (d) { if (d && d.quip && opts.herald && running) queue.push({ quip: d.quip }); })
+      .then(function (d) {
+        if (!d || !d.quip || !opts.herald || !running) return;
+        queue.push({ quip: d.quip, v: myVoice });
+        send({ t: "quip", quip: d.quip });
+      })
       .catch(function () {})
       .then(function () { quipBusy = false; });
   }
-  function showQuip(text) {
-    endLine();
-    newLine();
+  function showQuip(text, v) {
+    endLine(v);
+    var line = newLine(v);
     line.classList.add("cc-quip");
     line.textContent = "📜 " + text;
-    line = null;
+    cur[v || 0] = null;
     trim();
   }
 
@@ -219,9 +230,9 @@
   // so the lag stays short and even.
   function tick() {
     var t = queue.shift();
-    if (t && t.quip) showQuip(t.quip);
-    else if (t === "\n") endLine();
-    else if (t) show(t);
+    if (t && t.quip) showQuip(t.quip, t.v);
+    else if (t && t.end) endLine(t.v);
+    else if (t) show(t.w, t.v);
     var n = queue.length;
     setTimeout(tick, n > 20 ? 60 : n > 10 ? 110 : n > 4 ? 170 : 230);
   }
@@ -231,9 +242,8 @@
   var rec = null, running = false, done = {}, starts = {}, t0 = 0, log = [], lock = null, restartTimer = 0;
 
   function say(msg) {
-    newLine();
-    line.appendChild(el("span", "cc-err", msg));
-    line = null;
+    newLine(-1).appendChild(el("span", "cc-err", msg));
+    cur[-1] = null;
   }
 
   function startRec() {
@@ -248,12 +258,15 @@
         var have = done[i] || 0;
         if (words.length && starts[i] == null) starts[i] = Date.now() - t0;
         var upto = r.isFinal ? words.length : Math.max(have, words.length - 2);
-        for (var k = have; k < upto; k++) queue.push(words[k]);
+        var fresh = words.slice(have, upto);
+        fresh.forEach(function (w) { queue.push({ w: w, v: myVoice }); });
+        if (fresh.length) send({ t: "words", words: fresh });
         done[i] = upto;
         if (r.isFinal) {
           if (words.length) {
-            queue.push("\n");
-            log.push({ start: starts[i] || 0, end: Date.now() - t0, text: r[0].transcript.trim() });
+            queue.push({ end: true, v: myVoice });
+            send({ t: "end" });
+            log.push({ voice: myVoice, start: starts[i] || 0, end: Date.now() - t0, text: r[0].transcript.trim() });
             maybeQuip(words.length);
           }
           done[i] = Infinity;
@@ -272,7 +285,8 @@
       }
     };
     rec.onend = function () {
-      queue.push("\n");
+      queue.push({ end: true, v: myVoice });
+      send({ t: "end" });
       if (running) restartTimer = setTimeout(function () { try { startRec(); } catch (e) {} }, 150);
     };
     try { rec.start(); } catch (e) {}
@@ -295,7 +309,8 @@
       meter();
     } else {
       stopRec();
-      queue.push("\n");
+      queue.push({ end: true, v: myVoice });
+      send({ t: "end" });
       if (lock) { lock.release().catch(function () {}); lock = null; }
       stopMeter();
     }
@@ -362,12 +377,101 @@
     if (!log.length) return say("Nothing captioned yet.");
     download(log.map(function (u, i) {
       var end = Math.max(u.end, u.start + 1000);
-      return (i + 1) + "\n" + stamp(u.start) + " --> " + stamp(end) + "\n" + u.text + "\n";
+      return (i + 1) + "\n" + stamp(u.start) + " --> " + stamp(end) + "\n" + who(u) + u.text + "\n";
     }).join("\n"), "captions.srt", "application/x-subrip");
   });
   $("cc-txt").addEventListener("click", function () {
     if (!log.length) return say("Nothing captioned yet.");
-    download(log.map(function (u) { return u.text; }).join("\n") + "\n", "transcript.txt", "text/plain");
+    download(log.map(function (u) { return who(u) + u.text; }).join("\n") + "\n", "transcript.txt", "text/plain");
   });
-  $("cc-clear").addEventListener("click", function () { stage.innerHTML = ""; line = null; queue = []; });
+  $("cc-clear").addEventListener("click", function () { stage.innerHTML = ""; cur = {}; queue = []; });
+
+  // Speaker labels only once more than one voice has spoken.
+  function who(u) {
+    var many = log.some(function (x) { return x.voice !== log[0].voice; });
+    return many ? "Voice " + ((u.voice || 0) + 1) + ": " : "";
+  }
+
+  // ---- sync rooms ----
+  // Devices that join the same code share captions live through a Crier
+  // room on the server. Each device gets its own voice slot (color + font).
+  var ws = null, room = "", wantRoom = false, retry = 0, remote = {};
+  var ROOM_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  function roomStatus(text) { $("cc-room-status").textContent = text; }
+  function join(code) {
+    code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    if (code.length < 4) return roomStatus("Codes are 4 to 8 letters or numbers.");
+    leave();
+    room = code; wantRoom = true; retry = 0;
+    $("cc-room-code").value = code;
+    try { history.replaceState(null, "", "?room=" + code); } catch (e) {}
+    connect();
+  }
+  function connect() {
+    if (!wantRoom) return;
+    roomStatus("Connecting to " + room + "...");
+    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/crier/" + room);
+    ws.onmessage = function (e) {
+      var m;
+      try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.t === "hello") {
+        retry = 0;
+        if (cur[myVoice]) { cur[m.voice] = cur[myVoice]; cur[myVoice] = null; }
+        myVoice = m.voice;
+      }
+      if (m.t === "hello" || m.t === "devices") {
+        wrap.classList.toggle("multi", m.devices > 1);
+        $("cc-sync").classList.add("on");
+        roomStatus("Room " + room + ": " + m.devices + " device" + (m.devices === 1 ? "" : "s") + " connected. You are Voice " + (myVoice + 1) + ".");
+        return;
+      }
+      if (!t0) t0 = Date.now();
+      var v = m.voice, buf = remote[v] = remote[v] || { words: [], start: 0 };
+      if (m.t === "words") {
+        if (!buf.words.length) buf.start = Date.now() - t0;
+        m.words.forEach(function (w) { queue.push({ w: w, v: v }); buf.words.push(w); });
+      } else if (m.t === "end") {
+        queue.push({ end: true, v: v });
+        if (buf.words.length) log.push({ voice: v, start: buf.start, end: Date.now() - t0, text: buf.words.join(" ") });
+        buf.words = [];
+      } else if (m.t === "quip") {
+        queue.push({ quip: m.quip, v: v });
+      }
+    };
+    ws.onclose = function (e) {
+      ws = null;
+      if (!wantRoom) return;
+      if (e.code === 1006 && retry > 4) return roomStatus("Can't reach room " + room + ". Check your connection, then tap Join.");
+      retry++;
+      roomStatus("Reconnecting to " + room + "...");
+      setTimeout(connect, Math.min(10000, 1000 * retry));
+    };
+  }
+  function leave() {
+    wantRoom = false;
+    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    myVoice = 0; room = "";
+    wrap.classList.remove("multi");
+    $("cc-sync").classList.remove("on");
+    roomStatus("Not connected. Make a room, then open this page on another device and enter the same code.");
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  }
+  $("cc-sync").addEventListener("click", function () { $("cc-roombox").hidden = !$("cc-roombox").hidden; });
+  $("cc-room-new").addEventListener("click", function () {
+    var c = "";
+    var rnd = crypto.getRandomValues(new Uint32Array(6));
+    for (var i = 0; i < 6; i++) c += ROOM_ABC[rnd[i] % ROOM_ABC.length];
+    join(c);
+  });
+  $("cc-room-join").addEventListener("click", function () { join($("cc-room-code").value); });
+  $("cc-room-code").addEventListener("keydown", function (e) { if (e.key === "Enter") join(this.value); });
+  $("cc-room-leave").addEventListener("click", leave);
+  $("cc-room-link").addEventListener("click", function () {
+    if (!room) return roomStatus("Make or join a room first.");
+    var link = location.origin + location.pathname + "?room=" + room;
+    navigator.clipboard.writeText(link).then(function () { roomStatus("Link copied: " + link); }, function () { roomStatus(link); });
+  });
+  var startRoom = new URLSearchParams(location.search).get("room");
+  if (startRoom) { $("cc-roombox").hidden = false; join(startRoom); }
 })();

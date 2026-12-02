@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Live Captions: Solos Gems</title>
+<title>Crier: Live Captions | Solos Gems</title>
 <meta name="description" content="Free live captions from your microphone, big and fun to read: hold up your phone so anyone can follow along, or use it as a caption overlay for videos and streams. Emojis, effects and GIFs included.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="theme-color" content="#101010">
@@ -37,7 +37,7 @@
       <a href="/database">Database</a>
       <a href="news.html">News</a>
       <a href="pdf.html">PDF Tools</a>
-      <a href="captions.html">Captions</a>
+      <a href="captions.html">Crier</a>
       <a href="about.html">About</a>
     </nav>
   </div>
@@ -46,7 +46,7 @@
 <main class="wide cc">
   <div id="cc-wrap" class="cc-wrap">
     <div id="cc-stage" class="cc-stage" aria-live="polite">
-      <p class="cc-hello" id="cc-hello">Tap <strong>Start</strong> and talk. Your words show up here, big enough to read across the table.</p>
+      <p class="cc-hello" id="cc-hello">Tap <strong>Start</strong> and talk. Your words show up here, big enough to read across the table. Tap <strong>Sync</strong> to link more devices.</p>
     </div>
     <img id="cc-gif" class="cc-gif" alt="" hidden>
     <div class="cc-bar">
@@ -56,7 +56,16 @@
       <button type="button" id="cc-flip" title="Turn the text upside down for the person across from you">Flip</button>
       <button type="button" id="cc-smaller" aria-label="Smaller text">A-</button>
       <button type="button" id="cc-bigger" aria-label="Bigger text">A+</button>
+      <button type="button" id="cc-sync" title="Connect other devices with a room code">Sync</button>
       <button type="button" id="cc-more">More</button>
+    </div>
+    <div class="cc-panel" id="cc-roombox" hidden>
+      <button type="button" id="cc-room-new">New room</button>
+      <input type="text" id="cc-room-code" maxlength="8" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Room code">
+      <button type="button" id="cc-room-join">Join</button>
+      <button type="button" id="cc-room-link">Copy link</button>
+      <button type="button" id="cc-room-leave">Leave</button>
+      <span class="cc-room-status" id="cc-room-status">Not connected. Make a room, then open this page on another device and enter the same code.</span>
     </div>
     <div class="cc-panel" id="cc-panel" hidden>
       <label><input type="checkbox" id="cc-emoji" checked> Emojis</label>
