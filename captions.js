@@ -51,7 +51,18 @@
     cat: "cute cat", pizza: "pizza", dance: "dance", dancing: "dance", party: "party", thanks: "thank you", hello: "hello wave",
     goodbye: "bye bye", coffee: "coffee", money: "money", crazy: "crazy", sleep: "sleepy", tired: "tired", hungry: "hungry",
     win: "winning", won: "winning", sad: "sad", angry: "angry", grandma: "grandma", christmas: "christmas", halloween: "halloween",
-    thanksgiving: "thanksgiving", wedding: "wedding", baby: "cute baby", yay: "yay", awesome: "awesome", delicious: "delicious"
+    thanksgiving: "thanksgiving", wedding: "wedding", baby: "cute baby", yay: "yay", awesome: "awesome", delicious: "delicious",
+    yes: "yes", no: "no way", wow: "wow", cool: "cool", nice: "nice", great: "great job", perfect: "perfect", love: "love",
+    happy: "happy dance", funny: "funny", joke: "ba dum tss", weird: "weird", scary: "scared", hot: "hot", cold: "freezing",
+    rain: "rain", snow: "snow", sun: "sunshine", beach: "beach", food: "food", eat: "eating", dinner: "dinner", lunch: "lunch",
+    breakfast: "breakfast", cake: "cake", cookie: "cookie", chocolate: "chocolate", tea: "tea", beer: "cheers", wine: "wine",
+    car: "driving", drive: "driving", work: "working", school: "school", home: "home", sleepy: "sleepy", tired: "tired",
+    music: "music", song: "singing", sing: "singing", game: "gaming", football: "football", basketball: "basketball",
+    soccer: "soccer", baseball: "baseball", horse: "horse", bird: "bird", fish: "fish", money: "money", rich: "rich",
+    magic: "magic", ghost: "ghost", robot: "robot", rocket: "rocket", star: "star", hug: "hug", kiss: "kiss",
+    hi: "hi", hey: "hey", bye: "bye", morning: "good morning", night: "good night", please: "please", sorry: "sorry",
+    think: "thinking", idea: "idea", smart: "smart", fast: "fast", slow: "slow motion", secret: "secret", gift: "gift",
+    family: "family", friend: "friends", mom: "mom", dad: "dad", grandpa: "grandpa", kids: "kids", puppy: "puppy", kitty: "kitten"
   };
   var QWORDS = /^(what|why|how|who|where|when|which|whose|is|are|do|does|did|can|could|would|will|should|qué|cómo|dónde|quién|cuándo|por qué)$/i;
 
@@ -208,7 +219,7 @@
 
   function gif(q) {
     var now = Date.now();
-    if (gifOff || now - lastGif < 20000) return;
+    if (gifOff || now - lastGif < 8000) return;
     lastGif = now;
     fetch("/api/quest-gif?q=" + encodeURIComponent(q))
       .then(function (r) { return r.json().catch(function () { return {}; }); })
@@ -258,7 +269,7 @@
         var have = done[i] || 0;
         if (words.length && starts[i] == null) starts[i] = Date.now() - t0;
         var upto = r.isFinal ? words.length : Math.max(have, words.length - 2);
-        var fresh = words.slice(have, upto);
+        var fresh = dedupe(words.slice(have, upto));
         fresh.forEach(function (w) { queue.push({ w: w, v: myVoice }); });
         if (fresh.length) send({ t: "words", words: fresh });
         done[i] = upto;
@@ -292,6 +303,21 @@
     try { rec.start(); } catch (e) {}
   }
 
+  // Phones sometimes resend the tail of what they just heard when the mic
+  // restarts. Drop a chunk that repeats the last few words shown a moment ago.
+  var recent = [], recentAt = 0;
+  function dedupe(fresh) {
+    if (!fresh.length) return fresh;
+    var now = Date.now(), norm = function (w) { return clean(w); };
+    if (now - recentAt < 4000 && fresh.length >= 2) {
+      var tail = recent.slice(-fresh.length).map(norm).join(" ");
+      if (tail === fresh.map(norm).join(" ")) return [];
+    }
+    recent = recent.concat(fresh).slice(-12);
+    recentAt = now;
+    return fresh;
+  }
+
   function stopRec() {
     clearTimeout(restartTimer);
     if (rec) { rec.onend = null; try { rec.stop(); } catch (e) {} rec = null; }
@@ -299,7 +325,8 @@
 
   function setRunning(on) {
     running = on;
-    go.textContent = on ? "Stop" : "Start";
+    go.textContent = on ? "🔇 Mute" : t0 ? "🎙 Unmute" : "🎙 Start";
+    go.setAttribute("aria-label", on ? "Mute the microphone" : "Turn on the microphone");
     go.classList.toggle("on", on);
     wrap.classList.toggle("running", on);
     if (on) {
