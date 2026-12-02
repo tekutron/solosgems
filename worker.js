@@ -38,10 +38,16 @@ const herald = new URL(request.url);
 herald.pathname = "/herald";
 return Response.redirect(herald.toString(), 301);
 }
-if (url.pathname === "/dream.html" || url.pathname === "/dream") {
-const home = new URL(request.url);
-home.pathname = "/";
-return Response.redirect(home.toString(), 301);
+if (url.pathname === "/dream.html" || url.pathname === "/dream" || url.pathname === "/soloai/") {
+const solo = new URL(request.url);
+solo.pathname = "/soloai";
+return Response.redirect(solo.toString(), 301);
+}
+// Scrypt (live captions) lives at /scrypt; keep ?room= codes on the way.
+if (url.pathname === "/captions.html" || url.pathname === "/captions" || url.pathname === "/scrypt/") {
+const scrypt = new URL(request.url);
+scrypt.pathname = "/scrypt";
+return Response.redirect(scrypt.toString(), 301);
 }
 
 // The Daily Riddle was removed and Ask the Herald moved onto the homepage
@@ -60,9 +66,10 @@ const herald = new URL(request.url);
 herald.pathname = "/herald";
 return Response.redirect(herald.toString(), 302);
 }
-if (url.pathname === "/" || url.pathname === "/herald" || url.pathname === "/database") {
+const PAGES = { "/": "/dream.html", "/soloai": "/dream.html", "/scrypt": "/captions.html", "/herald": "/home.html", "/database": "/index.html" };
+if (PAGES[url.pathname]) {
 const assetUrl = new URL(request.url);
-assetUrl.pathname = url.pathname === "/" ? "/dream.html" : url.pathname === "/herald" ? "/home.html" : "/index.html";
+assetUrl.pathname = PAGES[url.pathname];
 return env.ASSETS.fetch(new Request(assetUrl, request));
 }
 
