@@ -340,7 +340,7 @@
     rec.lang = opts.lang;
     rec.interimResults = true;
     rec.continuous = !MOBILE;   // mobile browsers repeat words in continuous mode
-    var s = ++session;
+    var s = ++session, finals = {}, openId = "";
     rec.onresult = function (e) {
       if (MOBILE) {
         // One sentence per mic session on phones; take the fullest version.
@@ -353,7 +353,23 @@
         heard(s + "-0", best, fin);
         return;
       }
-      for (var i = e.resultIndex; i < e.results.length; i++) heard(s + "-" + i, e.results[i][0].transcript, e.results[i].isFinal);
+      // Chrome sends the sentence in progress as several pieces and merges
+      // them on a pause. Show the pieces as one line, keyed by where the open
+      // part starts, and clear any leftover line the moment it's merged away.
+      var open = -1, parts = [];
+      for (var i = 0; i < e.results.length; i++) {
+        var r = e.results[i];
+        if (r.isFinal) {
+          if (!finals[s + "-" + i]) { finals[s + "-" + i] = 1; heard(s + "-" + i, r[0].transcript, true); }
+        } else {
+          if (open < 0) open = i;
+          parts.push(r[0].transcript.trim());
+        }
+      }
+      var id = open < 0 ? "" : s + "-" + open;
+      if (openId && openId !== id && !finals[openId]) heard(openId, "", true);
+      openId = id;
+      if (id) heard(id, parts.join(" "), false);
     };
     rec.onerror = function (e) {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
