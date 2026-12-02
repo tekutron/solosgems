@@ -242,6 +242,7 @@
       var out = [];
       return seq(targets(), function (p) {
         if (p.kind !== "pdf") return;
+        if (p.marks.some(function (k) { return k.t === "box"; })) return out.push("--- Page " + (pages.indexOf(p) + 1) + " ---\n[redacted page, text not exported]");
         return p.pg.getTextContent().then(function (tc) {
           out.push("--- Page " + (pages.indexOf(p) + 1) + " ---\n" + tc.items.map(function (it) { return it.str + (it.hasEOL ? "\n" : ""); }).join(""));
         });
