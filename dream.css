@@ -38,3 +38,6 @@
 .dr-entry { margin: 10px 0; }
 .dr-entry summary { cursor: pointer; line-height: 1.45; }
 .dr-entry .dr-out { margin: 8px 0; }
+.dr-code { position: relative; background: #111; color: #e8e6df; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-size: 0.85rem; line-height: 1.45; }
+.dr-code code { background: none; padding: 0; white-space: pre; }
+.dr-copy { position: absolute; top: 6px; right: 6px; font: inherit; font-size: 0.75rem; background: var(--card); color: var(--ink-soft); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }

@@ -46,6 +46,26 @@
     body.innerHTML = "";
     // Markdown headings ("## Wild storm") show as bold section titles.
     text = text.replace(/^#{1,4}\s+(.+?)\s*#*$/gm, "**$1**");
+    // Fenced code blocks (odd parts; the last may still be streaming in)
+    // show as-is with a Copy button; everything else as paragraphs and lists.
+    text.split(/```[^\n]*\n([\s\S]*?)(?:\n```|$)/).forEach(function (chunk, k) {
+      if (k % 2) {
+        var pre = el("pre", "dr-code");
+        pre.appendChild(el("code", null, chunk));
+        var copy = el("button", "dr-copy", "Copy");
+        copy.type = "button";
+        copy.addEventListener("click", function () {
+          navigator.clipboard.writeText(chunk).then(function () { copy.textContent = "Copied"; }, function () {});
+        });
+        pre.appendChild(copy);
+        body.appendChild(pre);
+        return;
+      }
+      prose(body, chunk);
+    });
+  }
+
+  function prose(body, text) {
     text.split(/\n{2,}/).forEach(function (para) {
       if (!para.trim()) return;
       var lines = para.split("\n");
