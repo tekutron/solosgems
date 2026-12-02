@@ -1743,6 +1743,63 @@ return m ? JSON.parse(m[0]) : null;
 return null;
 }
 }
+async function dreamPatentText(env, r) {
+// The record has no abstract. Newer filings carry the abstract and claims
+// as XML documents in the file wrapper (newest first); older ones are
+// scanned PDFs only, so those sparks are title-only.
+let extra = "";
+try {
+const docs = (await (await fetch(`https://api.uspto.gov/api/v1/patent/applications/${r.applicationNumberText}/documents`, { headers: { "X-API-KEY": env.USPTO_KEY, Accept: "application/json" } })).json()).documentBag || [];
+const read = async (code) => {
+const d = docs.map((x) => x.documentCode === code && (x.downloadOptionBag || []).find((o) => o.mimeTypeIdentifier === "XML")).find(Boolean);
+if (!d) return "";
+const xml = await (await fetch(d.downloadUrl, { headers: { "X-API-KEY": env.USPTO_KEY } })).text();
+// Downloads come as a tar archive: drop the header and padding.
+return xml.replace(/^[\s\S]*?ustar[\s\x000-9]*/, "").replace(/\0+/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+};
+const abs = (await read("ABST")).replace(/^.*?\bABSTRACT\b\s*/, "");
+const claim = (await read("CLM")).replace(/^.*?(?=\b1\s*\.)/, "");
+extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: " + claim.slice(0, 900) : "");
+} catch (err) {
+// title only
+}
+return extra;
+}
+
+// Patent search for conversations: when the visitor mentions patents, look
+// up granted US patents whose titles match their words (the abstract and
+// main claim for the best match) and hand them to Solo as context.
+async function dreamPatentSearch(env, text) {
+if (!env.USPTO_KEY || !/patent/i.test(text)) return "";
+const words = [...new Set(String(text).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !DREAM_STOP.has(w) && !/^patent/.test(w)))].slice(0, 4);
+if (!words.length) return "";
+const search = async (ws) => {
+const res = await fetch("https://api.uspto.gov/api/v1/patent/applications/search", {
+method: "POST",
+headers: { "X-API-KEY": env.USPTO_KEY, "Content-Type": "application/json", Accept: "application/json" },
+body: JSON.stringify({ q: ws.map((w) => `applicationMetaData.inventionTitle:${w}`).join(" AND "), sort: [{ field: "applicationMetaData.grantDate", order: "desc" }], pagination: { offset: 0, limit: 25 } }),
+});
+if (!res.ok) return [];
+return ((await res.json()).patentFileWrapperDataBag || []).filter((x) => x.applicationMetaData && /^\d/.test(String(x.applicationMetaData.patentNumber || "")));
+};
+try {
+// All the words first, then fewer, until something matches.
+let hits = [];
+for (let n = Math.min(words.length, 3); n >= 1 && !hits.length; n--) hits = await search(words.slice(0, n));
+if (!hits.length) return "\n\nUS patent search (USPTO) for \"" + words.join(" ") + "\": no granted patents with those words in the title. Say so, and suggest better search words.";
+const y = new Date().getUTCFullYear();
+const lines = hits.slice(0, 6).map((x) => {
+const m = x.applicationMetaData;
+const filed = Number(String(m.filingDate || m.grantDate || "").slice(0, 4));
+return `- US ${m.patentNumber}: ${m.inventionTitle} (granted ${m.grantDate || "?"}, ${filed && filed + 20 <= y ? "expired" : "likely active until about " + (filed + 20)}) https://patents.google.com/patent/US${m.patentNumber}`;
+});
+const top = await dreamPatentText(env, hits[0]).catch(() => "");
+return "\n\nUS patent search (USPTO, live) for \"" + words.join(" ") + "\":\n" + lines.join("\n") + (top ? "\nTop match details: " + top : "") + "\nUse these real results when talking about patents; you can only see what is listed here.";
+} catch (err) {
+return "";
+}
+}
+
 // A random US patent from the USPTO Open Data Portal (needs the USPTO_KEY
 // secret). Half the time a recent grant, half the time one old enough
 // (filed before 2006) to have expired and be free for anyone to build.
@@ -1767,25 +1824,7 @@ return res.ok ? ((await res.json()).patentFileWrapperDataBag || []).find((x) => 
 const r = (await search(rnd(50))) || (await search(0));
 const m = r && r.applicationMetaData;
 if (!m || !m.inventionTitle) return null;
-// The record has no abstract. Newer filings carry the abstract and claims
-// as XML documents in the file wrapper (newest first); older ones are
-// scanned PDFs only, so those sparks are title-only.
-let extra = "";
-try {
-const docs = (await (await fetch(`https://api.uspto.gov/api/v1/patent/applications/${r.applicationNumberText}/documents`, { headers: { "X-API-KEY": env.USPTO_KEY, Accept: "application/json" } })).json()).documentBag || [];
-const read = async (code) => {
-const d = docs.map((x) => x.documentCode === code && (x.downloadOptionBag || []).find((o) => o.mimeTypeIdentifier === "XML")).find(Boolean);
-if (!d) return "";
-const xml = await (await fetch(d.downloadUrl, { headers: { "X-API-KEY": env.USPTO_KEY } })).text();
-// Downloads come as a tar archive: drop the header and padding.
-return xml.replace(/^[\s\S]*?ustar[\s\x000-9]*/, "").replace(/\0+/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-};
-const abs = (await read("ABST")).replace(/^.*?\bABSTRACT\b\s*/, "");
-const claim = (await read("CLM")).replace(/^.*?(?=\b1\s*\.)/, "");
-extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: " + claim.slice(0, 900) : "");
-} catch (err) {
-// title only
-}
+const extra = await dreamPatentText(env, r);
 // Old records often lack a filing date; the grant year is close enough.
 const filed = String(m.filingDate || m.grantDate || "").slice(0, 4);
 const expired = filed && Number(filed) + 20 <= y;
@@ -1933,6 +1972,8 @@ if (!env.NEWS) return json({ items: [], learned: 0 });
 // ?patent=1 checks the patent source: one random patent spark, or why not.
 if (new URL(request.url).searchParams.get("patent")) {
 if (!env.USPTO_KEY) return json({ error: "USPTO_KEY secret is not set" });
+const pq = new URL(request.url).searchParams.get("patent");
+if (pq !== "1") return json({ search: await dreamPatentSearch(env, "patent " + pq) });
 return json((await dreamPatent(env).catch((e) => ({ error: String(e) }))) || { error: "no patent came back" });
 }
 // POST runs one study session now, at most once every 10 minutes.
@@ -2034,7 +2075,7 @@ if (mode === "talk") {
 let stream;
 try {
 stream = await env.AI.run(DREAM_MODEL, {
-messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 3)) + (await dreamLookup(env, new URL(request.url).origin, talk[0].content.slice(0, 1200) + " " + talk[talk.length - 1].content, 8)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
+messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 3)) + (await dreamLookup(env, new URL(request.url).origin, talk[0].content.slice(0, 1200) + " " + talk[talk.length - 1].content, 8)) + (await dreamPatentSearch(env, talk[talk.length - 1].content)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
 stream: true,
 max_tokens: 32000,
 temperature: 0.8,
@@ -2057,7 +2098,7 @@ messages: [
 { role: "system", content: DREAM_SYSTEM },
 // The lenses sit next to the question: Llama follows them far better there
 // than at the end of a long system prompt.
-{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 6)}${await dreamLookup(env, new URL(request.url).origin, question + " " + notes, 13)}\n\nRemember: imagine hard in your thinking (layer dive and a wild storm that attack the real problem, no consolation prizes as the answer), believe first (if it looks impossible, try the hands-on hack of the actual thing first), then show only what survived, short and DM-paced, with one or two genuinely funny lines.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 6)}${await dreamLookup(env, new URL(request.url).origin, question + " " + notes, 13)}${await dreamPatentSearch(env, question)}\n\nRemember: imagine hard in your thinking (layer dive and a wild storm that attack the real problem, no consolation prizes as the answer), believe first (if it looks impossible, try the hands-on hack of the actual thing first), then show only what survived, short and DM-paced, with one or two genuinely funny lines.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
 ],
 stream: true,
 max_tokens: 32000,
