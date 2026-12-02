@@ -35,7 +35,7 @@
 .cc-bar, .cc-panel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 0.95rem; }
 .cc-panel { border-top: 1px solid rgba(255, 255, 255, 0.15); }
 .cc-wrap button { font: inherit; padding: 0.45rem 0.85rem; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
-.cc-wrap button.cc-go { background: #c8902a; border-color: #c8902a; color: #1a1a18; font-weight: 700; min-width: 5.5em; }
+.cc-wrap button.cc-go { background: #2ee6d6; border-color: #2ee6d6; color: #101010; font-weight: 700; min-width: 5.5em; }
 .cc-wrap button.cc-go.on { background: #d8261c; border-color: #d8261c; color: #fff; animation: cc-pulse 1.6s ease infinite; }
 .cc-wrap select { font: inherit; padding: 0.2rem; }
 .cc-wrap.full.running .cc-bar { opacity: 0.25; transition: opacity 0.3s; }
@@ -45,6 +45,6 @@
 @media (max-width: 600px) { .cc-wrap { height: calc(100vh - 120px); } .cc-stage { padding: 10px 12px 6px; } }
 @media (prefers-reduced-motion: reduce) { .cc-w, .cc-emo, .fx-hype, .fx-love, .fx-laugh, .fx-shake, .cc-float { animation: none !important; } }
 .cc-panel[hidden], .cc-gif[hidden] { display: none; }
-.cc-quip { font-size: 0.55em; font-style: italic; font-weight: 600; color: #ffcf6e; animation: cc-in 0.4s both; }
-.cc-wrap.bg-light .cc-quip { color: #8a5a12; }
+.cc-quip { font-size: 0.55em; font-style: italic; font-weight: 600; color: #7ff0f5; animation: cc-in 0.4s both; }
+.cc-wrap.bg-light .cc-quip { color: #0b7d88; }
 .cc-wrap button#cc-herald.on { background: #5b3fa0; border-color: #9c7bff; }

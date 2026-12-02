@@ -182,7 +182,7 @@
 .gq-ability-value {
   min-width: 1.4em;
   text-align: center;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-weight: 600;
 }
 
@@ -228,7 +228,7 @@
 
 .gq-hud-route {
   font-size: 0.78rem;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
   color: var(--ink-soft);
   margin-bottom: 8px;
   overflow-wrap: break-word;
@@ -241,7 +241,7 @@
 }
 
 .gq-ability-chip {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 0.72rem;
   padding: 2px 7px;
   border-radius: 3px;
@@ -302,9 +302,9 @@
 }
 
 .gq-ending-lose {
-  background: rgba(177, 69, 14, 0.16);
+  background: rgba(20, 184, 166, 0.16);
   color: var(--rust-dark);
-  border: 1px solid rgba(177, 69, 14, 0.4);
+  border: 1px solid rgba(20, 184, 166, 0.4);
 }
 
 #gq-scene-title {
@@ -335,7 +335,7 @@
 .gq-exit-interview h3 {
   margin: 0 0 12px;
   font-size: 1.05rem;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 .gq-exit-list {
