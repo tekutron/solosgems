@@ -269,7 +269,8 @@
         var have = done[i] || 0;
         if (words.length && starts[i] == null) starts[i] = Date.now() - t0;
         var upto = r.isFinal ? words.length : Math.max(have, words.length - 2);
-        var fresh = dedupe(words.slice(have, upto));
+        var raw = words.slice(have, upto), fresh = dedupe(raw);
+        if (raw.length && !fresh.length && !have) { done[i] = Infinity; continue; }   // a resent repeat
         fresh.forEach(function (w) { queue.push({ w: w, v: myVoice }); });
         if (fresh.length) send({ t: "words", words: fresh });
         done[i] = upto;
