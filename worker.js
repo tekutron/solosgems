@@ -1766,6 +1766,52 @@ extra = (abs ? "Abstract: " + abs.slice(0, 900) : "") + (claim ? " Main claim: "
 return extra;
 }
 
+// Live domain lookups for conversations (RDAP, the JSON successor to
+// WHOIS): when the visitor asks about domains, check each domain they name
+// against its registry, found through IANA's bootstrap file (cached a day
+// per isolate). A registry "not found" means nobody has registered it.
+let dreamRdapBoot = null;
+async function dreamRdapServer(tld) {
+if (!dreamRdapBoot || Date.now() - dreamRdapBoot.at > 86400000) {
+const j = await (await fetch("https://data.iana.org/rdap/dns.json")).json();
+const map = {};
+for (const [tlds, urls] of j.services || []) for (const t of tlds) map[t] = urls.find((u) => u.startsWith("https")) || urls[0];
+dreamRdapBoot = { at: Date.now(), map };
+}
+return dreamRdapBoot.map[tld] || "";
+}
+async function dreamDomainLookup(text) {
+if (!/whois|domain|registrar|registered|availab|expir|taken|rdap|dns|\.com\b/i.test(text)) return "";
+const found = [...new Set((String(text).toLowerCase().match(/\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b/g) || []))].slice(0, 6);
+if (!found.length) return "";
+const out = [];
+for (const d of found) {
+try {
+const server = await dreamRdapServer(d.split(".").pop());
+if (!server) continue;
+const res = await fetch(server.replace(/\/?$/, "/") + "domain/" + d, { headers: { Accept: "application/rdap+json" } });
+if (res.status === 404) {
+out.push(`- ${d}: NOT REGISTERED (the registry has no record, so it should be available to buy; premium or reserved names can still be blocked)`);
+continue;
+}
+if (!res.ok) {
+out.push(`- ${d}: registry lookup failed (HTTP ${res.status})`);
+continue;
+}
+const j = await res.json();
+const ev = (a) => ((j.events || []).find((e) => e.eventAction === a) || {}).eventDate || "";
+const reg = (j.entities || []).find((e) => (e.roles || []).includes("registrar"));
+const regName = reg ? ((((reg.vcardArray || [])[1] || []).find((v) => v[0] === "fn") || [])[3] || reg.handle || "") : "";
+const ns = (j.nameservers || []).map((n) => String(n.ldhName || "").toLowerCase()).filter(Boolean).slice(0, 4);
+out.push(`- ${d}: REGISTERED${regName ? " with " + regName : ""}; created ${ev("registration").slice(0, 10) || "?"}, expires ${ev("expiration").slice(0, 10) || "?"}, last changed ${ev("last changed").slice(0, 10) || "?"}; status ${(j.status || []).join(", ") || "?"}${ns.length ? "; nameservers " + ns.join(", ") : ""}`);
+} catch (err) {
+out.push(`- ${d}: lookup failed`);
+}
+}
+if (!out.length) return "";
+return "\n\nLive domain lookup (RDAP, straight from each registry, just now):\n" + out.join("\n") + "\nUse these real results. Prices are not in RDAP; give typical registrar prices only as estimates. Owner contact details are usually redacted for privacy.";
+}
+
 // Patent search for conversations: when the visitor mentions patents, look
 // up granted US patents whose titles match their words (the abstract and
 // main claim for the best match) and hand them to Solo as context.
@@ -1969,6 +2015,8 @@ dreamNotesCache = null;
 async function handleDreamJournal(request, env) {
 const json = (body, status) => new Response(JSON.stringify(body), { status: status || 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 if (!env.NEWS) return json({ items: [], learned: 0 });
+// ?domain=<text> checks the live domain lookup.
+if (new URL(request.url).searchParams.get("domain")) return json({ domain: await dreamDomainLookup("domain " + new URL(request.url).searchParams.get("domain")) });
 // ?patent=1 checks the patent source: one random patent spark, or why not.
 if (new URL(request.url).searchParams.get("patent")) {
 if (!env.USPTO_KEY) return json({ error: "USPTO_KEY secret is not set" });
@@ -2075,7 +2123,7 @@ if (mode === "talk") {
 let stream;
 try {
 stream = await env.AI.run(DREAM_MODEL, {
-messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 3)) + (await dreamLookup(env, new URL(request.url).origin, talk[0].content.slice(0, 1200) + " " + talk[talk.length - 1].content, 8)) + (await dreamPatentSearch(env, talk[talk.length - 1].content)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
+messages: [{ role: "system", content: DREAM_TALK_SYSTEM + (await dreamContext(env, new URL(request.url).origin, 3)) + (await dreamLookup(env, new URL(request.url).origin, talk[0].content.slice(0, 1200) + " " + talk[talk.length - 1].content, 8)) + (await dreamPatentSearch(env, talk[talk.length - 1].content)) + (await dreamDomainLookup(talk[talk.length - 1].content)) + "\n\nServer dice for this turn (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): " + dice.join(", ") }, ...talk],
 stream: true,
 max_tokens: 32000,
 temperature: 0.8,
@@ -2098,7 +2146,7 @@ messages: [
 { role: "system", content: DREAM_SYSTEM },
 // The lenses sit next to the question: Llama follows them far better there
 // than at the end of a long system prompt.
-{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 6)}${await dreamLookup(env, new URL(request.url).origin, question + " " + notes, 13)}${await dreamPatentSearch(env, question)}\n\nRemember: imagine hard in your thinking (layer dive and a wild storm that attack the real problem, no consolation prizes as the answer), believe first (if it looks impossible, try the hands-on hack of the actual thing first), then show only what survived, short and DM-paced, with one or two genuinely funny lines.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
+{ role: "user", content: `The question: ${question}\n\nSparks to explore:\n${notes}${await dreamContext(env, new URL(request.url).origin, 6)}${await dreamLookup(env, new URL(request.url).origin, question + " " + notes, 13)}${await dreamPatentSearch(env, question)}${await dreamDomainLookup(question)}\n\nRemember: imagine hard in your thinking (layer dive and a wild storm that attack the real problem, no consolation prizes as the answer), believe first (if it looks impossible, try the hands-on hack of the actual thing first), then show only what survived, short and DM-paced, with one or two genuinely funny lines.\n\nServer dice (true random numbers from 1 to 100, use them in order only when something genuinely needs to be random, never for measurements or schedules): ${dice.join(", ")}` },
 ],
 stream: true,
 max_tokens: 32000,
