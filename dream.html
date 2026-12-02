@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css?v=ec77a71f">
 <link rel="stylesheet" href="herald.css?v=c1002906">
-<link rel="stylesheet" href="dream.css?v=aa764fd3">
+<link rel="stylesheet" href="dream.css?v=ed4058f1">
 </head>
 <body>
 
@@ -52,7 +52,6 @@
       <span class="herald-orb dr-orb" aria-hidden="true">&#9790;</span>
       <div>
         <h1 class="herald-title">Solo</h1>
-        <p class="dr-tag">Dreams it up, then builds it.</p>
       </div>
       <button type="button" class="herald-clear" id="dr-new" hidden>New dream</button>
     </div>
@@ -60,15 +59,15 @@
     <form id="dr-form" class="ak-form" autocomplete="off">
       <label for="dr-q" class="visually-hidden">Your question</label>
       <textarea id="dr-q" rows="1" maxlength="1200"></textarea>
-      <button type="submit" class="ak-btn" id="dr-go">Dream</button>
+      <button type="submit" class="ak-btn dr-moonbtn" id="dr-go" aria-label="Ask Solo"><svg class="dr-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15.2 2.6a9.6 9.6 0 1 0 6.3 16.6A8 8 0 0 1 15.2 2.6z"/><circle class="dr-star" cx="19.5" cy="5" r="1.1"/></svg></button>
     </form>
 
     <section id="dr-sparks-box" class="dr-sparks-box" hidden aria-live="polite">
       <h2 class="dr-label">The questions behind your question</h2>
-      <p class="dr-hint">Tap any you don't care about, then dream.</p>
+      <p class="dr-hint">Tap any you don't care about, then tap the moon.</p>
       <ul id="dr-sparks" class="dr-sparks"></ul>
       <div class="dr-actions">
-        <button type="button" class="ak-btn" id="dr-dream">Dream</button>
+        <button type="button" class="ak-btn dr-moonbtn" id="dr-dream" aria-label="Ask Solo"><svg class="dr-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15.2 2.6a9.6 9.6 0 1 0 6.3 16.6A8 8 0 0 1 15.2 2.6z"/><circle class="dr-star" cx="19.5" cy="5" r="1.1"/></svg></button>
       </div>
     </section>
 
@@ -78,7 +77,7 @@
       <form id="dr-more" class="ak-form dr-more" autocomplete="off" hidden>
         <label for="dr-more-q" class="visually-hidden">Keep talking</label>
         <textarea id="dr-more-q" rows="1" maxlength="2000" placeholder="Keep going. Do it, go deeper, try it another way..."></textarea>
-        <button type="submit" class="ak-btn" id="dr-more-go">Send</button>
+        <button type="submit" class="ak-btn dr-moonbtn" id="dr-more-go" aria-label="Send"><svg class="dr-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15.2 2.6a9.6 9.6 0 1 0 6.3 16.6A8 8 0 0 1 15.2 2.6z"/><circle class="dr-star" cx="19.5" cy="5" r="1.1"/></svg></button>
       </form>
       <button type="button" class="herald-clear" id="dr-save" hidden>Save conversation</button>
     </section>
@@ -94,7 +93,7 @@
   <p class="herald-note dr-note">Solo is an AI told to imagine, so it will be wrong in interesting ways. With great power comes great responsibility. Questions are not saved. <a href="privacy.html">Privacy</a></p>
 </main>
 
-<script src="dream.js?v=4c81ad6c" defer></script>
+<script src="dream.js?v=38aac1a2" defer></script>
 <footer>
   <div class="wrap">
     <p>Solos Gems is an independent site. Some links may be affiliate links; we only recommend tools we'd use ourselves. See <a href="about.html">About</a>, <a href="privacy.html">Privacy</a>, and <a href="terms.html">Terms</a>.</p>

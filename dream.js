@@ -145,6 +145,8 @@
     go.disabled = on;
     dreamBtn.disabled = on;
     moreGo.disabled = on;
+    // The moon rocks and glows while Solo is thinking.
+    document.querySelector(".dr").classList.toggle("thinking", on);
   }
 
   function post(body) {
