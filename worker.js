@@ -6194,7 +6194,7 @@ const h = p.hero;
 const b = h.biz;
 const a = this.areas.get(h.area);
 if (m.op === "buy") {
-const npc = a.npcs.get(String(p.supplyAt || ""));
+const npc = a.npcs.get(String(m.at || p.supplyAt || ""));
 if (!npc || !npc.supplier || worldCheb(h.x, h.y, npc.x, npc.y) > 3) return this.game(p, "Walk up to the supplier first.");
 const sup = E.suppliers[npc.supplier];
 const id = String(m.id || "");

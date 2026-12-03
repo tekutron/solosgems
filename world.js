@@ -4120,7 +4120,7 @@ for (const n of r.kind === "part" ? [1] : [1, 5]) {
 const bt = el("button", "w-btn sm", n === 1 ? "Buy" : "×5");
 bt.type = "button";
 bt.disabled = !!r.lock || hero.gold < r.price * n;
-bt.onclick = () => send({ t: "biz", op: "buy", id: r.id, n });
+bt.onclick = () => send({ t: "biz", op: "buy", id: r.id, n, at: m.npc });
 row.appendChild(bt);
 }
 box.appendChild(row);

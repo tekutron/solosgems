@@ -292,7 +292,7 @@
   }
  },
  "heat": {
-  "decay": 1.0,
+  "decay": 0.5,
   "garageDecay": 2.6,
   "drone": 45,
   "enforcer": 78,
