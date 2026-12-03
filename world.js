@@ -8428,36 +8428,24 @@ const r = await fetch("/api/account/me", { credentials: "same-origin" });
 const j = await r.json();
 account = j && j.user;
 } catch (e) {}
+let needAcct = false;
 const who = $("#w-start-who");
 if (account) {
 who.innerHTML = `Playing as <b>${esc(account)}</b>. Your hero saves to your account, on any device. <a href="#" id="w-acct-out">Log out</a>`;
 $("#w-start-name-row").hidden = true;
 $("#w-acct-out").onclick = async (e) => { e.preventDefault(); try { await fetch("/api/account/logout", { method: "POST", credentials: "same-origin" }); } catch (err) {} location.reload(); };
+} else if (slot) {
+who.innerHTML = `Test slot <b>${esc(slot)}</b>: a guest hero saved in this browser.`;
 } else {
-// Guests save in this browser. A username + password keeps the hero on any device;
-// a new account takes this browser's guest hero with it (the server moves it over).
-who.innerHTML = `You're a guest: your hero only saves in this browser. <a href="#" id="w-acct-open">💾 Save it with a username + password</a>
-<form id="w-acct" hidden autocomplete="on">
+// Everyone plays on an account: one username + password box. A new name makes the
+// account (and takes this browser's old guest hero along); a known one logs in.
+needAcct = true;
+$("#w-start-name-row").hidden = true;
+who.innerHTML = `<form id="w-acct" autocomplete="on" onsubmit="return false">
 <input id="w-acct-u" name="username" maxlength="20" autocomplete="username" placeholder="Username" required>
 <input id="w-acct-p" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Password (8+ characters)" required>
-<div class="w-acct-btns"><button type="submit" data-act="signup">Create account</button><button type="submit" data-act="login">Log in</button></div>
-<div id="w-acct-msg" role="status"></div>
+<div id="w-acct-msg" role="status">New name? That's your account. Same name + password next time, on any device.</div>
 </form>`;
-const form = $("#w-acct");
-$("#w-acct-open").onclick = (e) => { e.preventDefault(); form.hidden = !form.hidden; if (!form.hidden) $("#w-acct-u").focus(); };
-form.onsubmit = async (e) => {
-e.preventDefault();
-const act = (e.submitter && e.submitter.dataset.act) || "login", msg = $("#w-acct-msg");
-$("#w-acct-p").autocomplete = act === "signup" ? "new-password" : "current-password";
-msg.textContent = act === "signup" ? "Creating your account..." : "Logging in...";
-try {
-const r = await fetch("/api/account/" + act, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: $("#w-acct-u").value.trim(), password: $("#w-acct-p").value }) });
-const j = await r.json();
-if (!r.ok || !j.user) { msg.textContent = r.status === 409 && act === "signup" ? "That name is taken. If it's yours, hit Log in." : j.error || "That didn't work. Try again."; return; }
-msg.textContent = act === "signup" ? "Saved. Your hero is coming with you..." : "Welcome back...";
-location.reload();
-} catch (err) { msg.textContent = "Couldn't reach the server. Try again."; }
-};
 }
 if (typeof THREE === "undefined") { $("#w-enter").textContent = "3D failed to load. Refresh?"; return; }
 try {
@@ -8475,8 +8463,26 @@ const btn = $("#w-enter");
 btn.disabled = false;
 btn.textContent = "Play " + GAME_NAME;
 $("#w-start-trl").disabled = false;
-const go = () => {
+const go = async () => {
 if (btn.disabled) return;
+if (needAcct) {
+const u = $("#w-acct-u").value.trim(), pw = $("#w-acct-p").value, msg = $("#w-acct-msg");
+if (!u || !pw) { msg.textContent = "Pick a username and a password first."; (u ? $("#w-acct-p") : $("#w-acct-u")).focus(); return; }
+btn.disabled = true;
+btn.textContent = "Signing in...";
+try {
+const r = await fetch("/api/account/enter", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: u, password: pw }) });
+const j = await r.json();
+if (!r.ok || !j.user) throw new Error(j.error || "That didn't work. Try again.");
+msg.textContent = j.created ? `Account made. Welcome, ${j.user}.` : `Welcome back, ${j.user}.`;
+needAcct = false;
+} catch (err) {
+msg.textContent = err.message && !/fetch|JSON/i.test(err.message) ? err.message : "Couldn't reach the server. Try again.";
+btn.disabled = false;
+btn.textContent = "Play " + GAME_NAME;
+return;
+}
+}
 btn.disabled = true;
 btn.textContent = "Entering...";
 connect();
@@ -8484,6 +8490,7 @@ setTimeout(() => { if (!connected) { btn.disabled = false; btn.textContent = "Tr
 };
 btn.addEventListener("click", go);
 nameIn.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+for (const id of ["#w-acct-u", "#w-acct-p"]) { const f = $(id); if (f) f.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }); }
 }
 boot();
 })();

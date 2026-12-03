@@ -2924,7 +2924,7 @@ const user = await currentUser(request, env);
 return json({ user: user ? user.name : null });
 }
 
-if ((action === "signup" || action === "login") && request.method === "POST") {
+if ((action === "signup" || action === "login" || action === "enter") && request.method === "POST") {
 if (env.ASK_LIMITER) {
 const { success } = await env.ASK_LIMITER.limit({ key: "auth:" + ip });
 if (!success) return json({ error: "Too many tries. Wait a minute and try again." }, 429);
@@ -2940,6 +2940,9 @@ return json({ error: "Bad request" }, 400);
 if (!/^[A-Za-z0-9_-]{3,20}$/.test(name)) return json({ error: "Usernames are 3 to 20 letters, numbers, - or _." }, 400);
 if (password.length < 8 || password.length > 128) return json({ error: "Passwords are 8 to 128 characters." }, 400);
 const key = "user:" + name.toLowerCase();
+// "enter" (Octane's one-box sign-in): a new name makes the account, a known one logs in
+const entering = action === "enter";
+if (entering) action = (await env.QUESTS.get(key)) ? "login" : "signup";
 if (action === "signup") {
 if (RESERVED_NAMES.test(name)) return json({ error: "That name is taken." }, 409);
 if (password.toLowerCase() === name.toLowerCase()) return json({ error: "Your password can't be your username." }, 400);
@@ -2948,7 +2951,7 @@ const salt = randomHex(16);
 const hash = await hashPassword(password, salt, ACCOUNT_ITER);
 await env.QUESTS.put(key, JSON.stringify({ name, salt, hash, iter: ACCOUNT_ITER, created: new Date().toISOString() }));
 const token = await startSession(env, name);
-return json({ user: name }, 200, sessionCookie(token, SESSION_DAYS * 86400));
+return json({ user: name, created: true }, 200, sessionCookie(token, SESSION_DAYS * 86400));
 }
 // Login: the same answer for a wrong name and a wrong password, and a
 // short lockout after many misses on one account.
@@ -2959,7 +2962,7 @@ const rec = raw ? JSON.parse(raw) : null;
 const hash = await hashPassword(password, rec ? rec.salt : "00".repeat(16), rec ? rec.iter : ACCOUNT_ITER);
 if (!rec || !sameString(hash, rec.hash)) {
 await env.QUESTS.put("fail:" + name.toLowerCase(), String(fails + 1), { expirationTtl: 900 });
-return json({ error: "Wrong username or password." }, 401);
+return json({ error: entering ? "Wrong password for that username. (New here? That name's taken, pick another.)" : "Wrong username or password." }, 401);
 }
 if (fails) await env.QUESTS.delete("fail:" + name.toLowerCase());
 const token = await startSession(env, rec.name);

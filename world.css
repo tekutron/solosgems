@@ -226,11 +226,7 @@ button, input { font: inherit; }
 #w-start-who { font-size: 13px; margin-bottom: 8px; color: #cfc6e8; }
 #w-start-who a { color: var(--neon); font-weight: 800; }
 #w-acct { display: grid; gap: 6px; margin-top: 8px; }
-#w-acct[hidden] { display: none; }
 #w-acct input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.35); color: #fff; }
-.w-acct-btns { display: flex; gap: 6px; }
-.w-acct-btns button { flex: 1; font: inherit; font-weight: 800; padding: 8px; border-radius: 8px; border: 1px solid var(--neon); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
-.w-acct-btns button[data-act="signup"] { background: var(--neon); color: #12081e; }
 #w-acct-msg { min-height: 1em; font-size: 12px; color: #ffd23f; }
 #w-start-name-row { display: block; font-weight: 800; font-size: 13px; margin-bottom: 10px; }
 #w-start-name { display: block; width: 100%; margin-top: 4px; border: 2px solid var(--neon); background: #000; color: #fff; border-radius: 8px; padding: 8px 10px; font-size: 16px; }
