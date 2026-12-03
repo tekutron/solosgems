@@ -301,8 +301,9 @@ button, input { font: inherit; }
   .w-hotbar { flex: 0 0 auto; gap: 4px; }
   .w-hotbar button { width: 42px; height: 42px; }
   .w-hotbar button small { display: none; }
-  .w-tabs { width: 100%; justify-content: space-between; }
-  .w-tabs button { flex: 1; height: 44px; }
+  .w-tabs:not(.w-more-pop) { width: auto; flex: 1 1 0; min-width: 0; justify-content: space-between; }
+  .w-tabs:not(.w-more-pop) button { flex: 1; height: 44px; }
+  .w-morebtn { flex: 0 0 72px; height: 44px; }
   #w-mapbox, #w-mini { width: 100px; height: 100px; }
   #w-mapbox { top: 6px; right: 6px; }
   #w-compass { width: 24px; height: 24px; font-size: 10px; }
