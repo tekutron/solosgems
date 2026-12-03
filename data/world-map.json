@@ -1,0 +1,684 @@
+{
+ "_about": "One area of the Herald's world. rows is the tile map (see legend); every coordinate is [x right, y down] in tiles. To add an area, copy this file's shape into data/world-map-<id>.json, add its path to 'more' below, and link it with an 'exits' entry on both sides.",
+ "id": "gemhollow",
+ "name": "Gemhollow",
+ "w": 48,
+ "h": 48,
+ "spawn": [
+  12,
+  29
+ ],
+ "respawn": [
+  12,
+  29
+ ],
+ "more": [],
+ "exits": [],
+ "legend": {
+  ".": {
+   "name": "grass",
+   "walk": true,
+   "color": "#7fc35b",
+   "h": 0
+  },
+  ",": {
+   "name": "tall grass",
+   "walk": true,
+   "color": "#a7c94d",
+   "h": 0.04
+  },
+  "=": {
+   "name": "path",
+   "walk": true,
+   "color": "#c9a36b",
+   "h": -0.02
+  },
+  "s": {
+   "name": "sand",
+   "walk": true,
+   "color": "#e8d49a",
+   "h": -0.04
+  },
+  "f": {
+   "name": "floor",
+   "walk": true,
+   "color": "#9a6b43",
+   "h": 0.02
+  },
+  "D": {
+   "name": "door",
+   "walk": true,
+   "color": "#7a4f2c",
+   "h": 0.02
+  },
+  "+": {
+   "name": "grave dirt",
+   "walk": true,
+   "color": "#8a8a6a",
+   "h": 0
+  },
+  "b": {
+   "name": "bridge",
+   "walk": true,
+   "color": "#a7774a",
+   "h": 0.15
+  },
+  "~": {
+   "name": "water",
+   "walk": false,
+   "color": "#3d8fd6",
+   "h": -0.35,
+   "water": true
+  },
+  "#": {
+   "name": "wall",
+   "walk": false,
+   "color": "#d8c9a8",
+   "h": 0,
+   "wall": true
+  },
+  "T": {
+   "name": "tree",
+   "walk": false,
+   "color": "#6fae4c",
+   "h": 0,
+   "tree": true
+  },
+  "R": {
+   "name": "rock",
+   "walk": false,
+   "color": "#7fc35b",
+   "h": 0,
+   "rock": true
+  },
+  "t": {
+   "name": "tombstone",
+   "walk": false,
+   "color": "#8a8a6a",
+   "h": 0,
+   "tomb": true
+  },
+  "F": {
+   "name": "fence",
+   "walk": false,
+   "color": "#8a8a6a",
+   "h": 0,
+   "fence": true
+  }
+ },
+ "rows": [
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTT.TTT...TTTTTTT..TT.TTTTTTTTTTTTTTTTTT....TT.T",
+  "TT..T...................................T......T",
+  "T..FFFFFFFFFFFFFFF...........sssss............TT",
+  "T..F+++++++++++++F........sssssssssss.T........T",
+  "T..F+++++++++++++F.....Tsss~~~~~~~~~sss........T",
+  "T..F+t++t++++t+++F.....ss~~~~~~~~~~~~~ss......TT",
+  "TT.F+++++++++++++F....ss~~~~~~~~~~~~~~~ss.....TT",
+  "T..F+++++++++++++F....ss~~~~~~~~~~~~~~~ss....T.T",
+  "T..F+++++++++++++F....ss~~~~~~~~~~~~~~~~~~s...TT",
+  "T..F+t++++++++t++F....ss~~~~~~~~~~~~~~~~~~s....T",
+  "T..F+++++++++++++F....ss~~~~~~~~~~~~~~~s~~s...TT",
+  "TT.F++++t++++++++F.....ss~~~~~~~~~~~~~ss~~s...TT",
+  "TT.F+t+++++++++t+F......sss~~~~~~~~~ssss~~s...TT",
+  "T..F+++++++++++++F......=.sssssssssssTTs~~s...TT",
+  "T..FFFFFFF++FFFFFF......==...sssss.T.T.s~~s....T",
+  "T.........=.......T.....==.............s~~s...TT",
+  "TT........==.......T..T.==.............s~~sT...T",
+  "T.........=============================sbb======",
+  "TT............==..........T......T.....s~~s....T",
+  "TT...#########==..#####................s~~sT...T",
+  "TT...#fffffff#==..#fff#......T.........s~~sT..TT",
+  "TT...#fffffff#==..#fff#................s~~s....T",
+  "TT...#fffffff#==..##D##.....T..........s~~s....T",
+  "T....#fffffff#=======..................s~~s...TT",
+  "TT...#fffffff#==......................Ts~~ssssTT",
+  "T....#fffffff#==.......................s~~~~~~~~",
+  "T....####D####==.........,R,,,,,,,,,,,,,~~~~~~~~",
+  "TT.T.....==...==.........,T,,,,,,,,,,,,,ssssssTT",
+  "TT.......==...==.........,,,,,.,,.,,,,,,,,R.,,.T",
+  "TT.......=======.........,,,,.,,,,,.,,,,,,,,,,TT",
+  "TT............=================,.,.R,,..,,,T,,TT",
+  "TT...#####...............,,,,,.,,,,,.,.,,,,,,,.T",
+  "T....#fff#...............,,,,,,,,,.,,,,,,,.,,,.T",
+  "TT...#fffD...............,,,,,,.,,,,,..,,,,,,,TT",
+  "TT...#fff#...............,,,..,,T,R,,,,,,.,...TT",
+  "TTT..#####...............,,,,,,.,,,,,,.,,,,,,,.T",
+  "TT........................,,.,,,,T,,,.,,,,,.,,.T",
+  "T.........................,.,,,,,,,,,.,,,.,.,,TT",
+  "TT.......................,,,,,,,T,,T,,,,,,,,,,.T",
+  "T........................,.,,,,,,,,.,..,,.,,,,TT",
+  "TT.......................,,,,,.,,,,..,.,,.,,,,TT",
+  "T.........T..............,,,,,,,,,,,,.,.,,,,,,TT",
+  "TT..........T.....T......,.,,,.,,,,,,,.,,,.,.,TT",
+  "TT.......................,,.,,,,,,,,,T,,,,,,,,.T",
+  "TT........T..............,,,,.,,,,,,,,.,,,,,,,.T",
+  "TT..T.TTTTTTTTT.T..T...TTT.TTTTTT.T.TTTTT......T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+ ],
+ "zones": [
+  {
+   "name": "Gemhollow",
+   "x0": 4,
+   "y0": 19,
+   "x1": 23,
+   "y1": 37,
+   "intro": "Gemhollow. One tavern, one fire, one merchant you should not trust. Home."
+  },
+  {
+   "name": "The DeathStack Graveyard",
+   "x0": 3,
+   "y0": 3,
+   "x1": 17,
+   "y1": 15,
+   "intro": "The DeathStack Graveyard. Every billboard is a tool that didn't make it. The ghosts still take meetings."
+  },
+  {
+   "name": "Smug Pond",
+   "x0": 20,
+   "y0": 2,
+   "x1": 44,
+   "y1": 18,
+   "intro": "Smug Pond. Click the ripples to fish. The fish have opinions about your technique."
+  },
+  {
+   "name": "The Comic Field",
+   "x0": 25,
+   "y0": 27,
+   "x1": 46,
+   "y1": 46,
+   "intro": "The Comic Field. Gremlins, ducks and a vine with a roadmap. Bring food. Bring a stick."
+  },
+  {
+   "name": "The Brooding River",
+   "x0": 38,
+   "y0": 18,
+   "x1": 47,
+   "y1": 28,
+   "intro": "The Brooding River. The eels here are thinking about the big questions. Catch them anyway."
+  }
+ ],
+ "objects": [
+  {
+   "id": "bank",
+   "type": "bank",
+   "x": 17,
+   "y": 28,
+   "name": "Bank Chest",
+   "examine": "A chest that remembers what you put in it. Unlike you."
+  },
+  {
+   "id": "fire",
+   "type": "fire",
+   "x": 18,
+   "y": 33,
+   "name": "Cooking Fire",
+   "examine": "Warm, crackly, and responsible for most of the town's Charcoal Regret."
+  },
+  {
+   "id": "stall",
+   "type": "stall",
+   "x": 22,
+   "y": 26,
+   "name": "Grubbins' Stall",
+   "examine": "A table with a sign that says 'NO REFUNDS (also no questions)'."
+  },
+  {
+   "id": "lever",
+   "type": "lever",
+   "x": 16,
+   "y": 26,
+   "name": "Lever Marked DO NOT PULL",
+   "examine": "The sign is very clear. Your hand is less clear."
+  },
+  {
+   "id": "f1",
+   "type": "fish",
+   "x": 24,
+   "y": 8,
+   "name": "Shallow Ripples",
+   "fish": [
+    "sardine"
+   ],
+   "examine": "Sardines. Sarcastic ones."
+  },
+  {
+   "id": "f2",
+   "type": "fish",
+   "x": 31,
+   "y": 13,
+   "name": "Smug Ripples",
+   "fish": [
+    "sardine",
+    "trout"
+   ],
+   "examine": "Something down there is judging your cast."
+  },
+  {
+   "id": "f3",
+   "type": "fish",
+   "x": 38,
+   "y": 9,
+   "name": "Deep Ripples",
+   "fish": [
+    "trout"
+   ],
+   "examine": "Trout only. They have standards."
+  },
+  {
+   "id": "f4",
+   "type": "fish",
+   "x": 40,
+   "y": 22,
+   "name": "Brooding Current",
+   "fish": [
+    "trout",
+    "eel"
+   ],
+   "examine": "The river here sighs a lot. Eels love that."
+  },
+  {
+   "id": "f5",
+   "type": "fish",
+   "x": 41,
+   "y": 14,
+   "name": "River Ripples",
+   "fish": [
+    "sardine",
+    "trout"
+   ],
+   "examine": "A perfectly normal river. Suspiciously normal."
+  },
+  {
+   "id": "sign-tavern",
+   "type": "billboard",
+   "x": 11,
+   "y": 28,
+   "face": "s",
+   "img": "images/game/game-tavern.svg",
+   "title": "The Herald's Tavern",
+   "caption": "Where the Herald narrates, drinks and judges. Mostly judges.",
+   "link": "/herald"
+  },
+  {
+   "id": "sign-market",
+   "type": "billboard",
+   "x": 23,
+   "y": 24,
+   "face": "w",
+   "img": "images/game/game-market.svg",
+   "title": "Market Row",
+   "caption": "Grubbins sells things. Some of them are even things."
+  },
+  {
+   "id": "sign-grave",
+   "type": "billboard",
+   "x": 8,
+   "y": 16,
+   "face": "s",
+   "img": "images/game/game-graveyard.svg",
+   "title": "The DeathStack Graveyard",
+   "caption": "Here lie the AI tools that didn't make it. Their ghosts still have opinions.",
+   "link": "deathstack.html"
+  },
+  {
+   "id": "sign-field",
+   "type": "billboard",
+   "x": 24,
+   "y": 33,
+   "face": "e",
+   "img": "images/game/game-forest.svg",
+   "title": "The Comic Field",
+   "caption": "Prompt Gremlins, Hallucinated Ducks and worse. Bring food.",
+   "link": "/herald"
+  },
+  {
+   "id": "sign-pond",
+   "type": "billboard",
+   "x": 22,
+   "y": 15,
+   "face": "s",
+   "img": "images/game/game-swamp.svg",
+   "title": "Smug Pond",
+   "caption": "Click the ripples to fish. The fish will mock you either way."
+  },
+  {
+   "id": "gallery-chatgpt",
+   "type": "billboard",
+   "x": 17,
+   "y": 35,
+   "face": "n",
+   "img": "images/wall/chatgpt.svg",
+   "title": "Gallery: ChatGPT",
+   "caption": "The oracle answers every question put to it, which is a different skill from answering the question you meant.",
+   "link": "/database#tool-chatgpt"
+  },
+  {
+   "id": "gallery-claude",
+   "type": "billboard",
+   "x": 19,
+   "y": 35,
+   "face": "n",
+   "img": "images/wall/claude.svg",
+   "title": "Gallery: Claude",
+   "caption": "One scribe reads the entire library before answering, and the line to ask it anything now stretches out the door.",
+   "link": "/database#tool-claude"
+  },
+  {
+   "id": "gallery-copilot",
+   "type": "billboard",
+   "x": 21,
+   "y": 35,
+   "face": "n",
+   "img": "images/wall/github-copilot.svg",
+   "title": "Gallery: GitHub Copilot",
+   "caption": "The apprentice finishes your sentence before you do, which is either flattering or the reason you've stopped finishing your own sentences.",
+   "link": "/database#tool-github-copilot"
+  },
+  {
+   "id": "grave-chatgpt-plugins",
+   "type": "billboard",
+   "x": 5,
+   "y": 4,
+   "face": "s",
+   "img": "images/ds-chatgpt-plugins-hero.svg",
+   "title": "ChatGPT Plugins (2023 to 2024)",
+   "caption": "The landlord can always change the locks. It's still your fault for never asking who owned the building.",
+   "link": "deathstack.html#grave-chatgpt-plugins"
+  },
+  {
+   "id": "grave-the-pdf-chat-wrappers",
+   "type": "billboard",
+   "x": 7,
+   "y": 4,
+   "face": "s",
+   "img": "images/ds-the-pdf-chat-wrappers-hero.svg",
+   "title": "The PDF Chat Wrappers (2023)",
+   "caption": "A hundred blacksmiths were selling a spell the king was about to cast for free. Only the king knew the announcement date.",
+   "link": "deathstack.html#grave-the-pdf-chat-wrappers"
+  },
+  {
+   "id": "grave-neeva",
+   "type": "billboard",
+   "x": 9,
+   "y": 4,
+   "face": "s",
+   "img": "images/ds-neeva-hero.svg",
+   "title": "Neeva (2019 to 2023)",
+   "caption": "You cannot out-price a giant who has already decided to lose money forever just to keep you out.",
+   "link": "deathstack.html#grave-neeva"
+  },
+  {
+   "id": "grave-humane-ai-pin",
+   "type": "billboard",
+   "x": 11,
+   "y": 4,
+   "face": "s",
+   "img": "images/ds-humane-ai-pin-hero.svg",
+   "title": "Humane AI Pin (2024 to 2025)",
+   "caption": "Everyone lined up to buy the amulet before anyone had worn it in daylight.",
+   "link": "deathstack.html#grave-humane-ai-pin"
+  },
+  {
+   "id": "grave-tay",
+   "type": "billboard",
+   "x": 13,
+   "y": 4,
+   "face": "s",
+   "img": "images/ds-tay-hero.svg",
+   "title": "Microsoft Tay (2016, 16 hours)",
+   "caption": "The kingdom let its newest familiar learn manners from the tavern crowd. It did not take long.",
+   "link": "deathstack.html#grave-tay"
+  },
+  {
+   "id": "grave-meta-galactica",
+   "type": "billboard",
+   "x": 15,
+   "y": 4,
+   "face": "s",
+   "img": "images/ds-galactica-hero.svg",
+   "title": "Meta Galactica (3 days in 2022)",
+   "caption": "This scroll read like scholarship and lied like a con artist. The guild pulled it from the shelf before the ink had even dried.",
+   "link": "deathstack.html#grave-meta-galactica"
+  },
+  {
+   "id": "grave-cruise",
+   "type": "billboard",
+   "x": 16,
+   "y": 7,
+   "face": "w",
+   "img": "images/ds-cruise-hero.svg",
+   "title": "Cruise (2013 to 2024)",
+   "caption": "The self-driving carriage promised it saw everything on the road. It just didn't see the person stuck beneath it.",
+   "link": "deathstack.html#grave-cruise"
+  },
+  {
+   "id": "grave-kite",
+   "type": "billboard",
+   "x": 16,
+   "y": 11,
+   "face": "w",
+   "img": "images/ds-kite-hero.svg",
+   "title": "Kite (2014 to 2022)",
+   "caption": "Half a million adventurers swore by the enchanted quill. Not one of them reached for their coin purse.",
+   "link": "deathstack.html#grave-kite"
+  },
+  {
+   "id": "grave-sora",
+   "type": "billboard",
+   "x": 4,
+   "y": 8,
+   "face": "e",
+   "img": "images/ds-sora-hero.svg",
+   "title": "Sora (2025 to 2026)",
+   "caption": "The spell cost a fortune to cast and the audience tossed a single copper coin into the hat.",
+   "link": "deathstack.html#grave-sora"
+  },
+  {
+   "id": "sign-east",
+   "type": "sign",
+   "x": 45,
+   "y": 17,
+   "name": "Signpost",
+   "text": "East: the Soggy Marsh. Closed until Stage 2. The Herald is still writing it.",
+   "examine": "East: the Soggy Marsh. Closed until Stage 2. The Herald is still writing it."
+  }
+ ],
+ "npcs": [
+  {
+   "id": "herald",
+   "name": "The Herald",
+   "x": 9,
+   "y": 22,
+   "look": "herald",
+   "color": "#7b4dff",
+   "img": "images/game/game-tavern.svg",
+   "persona": "You are the Herald himself, the narrator of this little world and of the Solos Gems text adventure. Snarky, nerdy, D&D-flavored, secretly fond of the player. You can mention that the full text quest lives at solosgems.com/herald.",
+   "lines": [
+    "Ah, a customer. Or an adventurer. Hard to tell before they've died once.",
+    "I narrate. You do the walking. It's a good system.",
+    "Need a quest? Bring me something cooked that isn't charcoal. Low bar, I know."
+   ],
+   "mission": "first-meal"
+  },
+  {
+   "id": "grubbins",
+   "name": "Grubbins",
+   "x": 21,
+   "y": 26,
+   "look": "merchant",
+   "color": "#c9822b",
+   "img": "images/game/game-market.svg",
+   "shop": true,
+   "persona": "You are Grubbins, a shady but harmless merchant goblin in a long coat. Everything is 'totally legitimate'. You haggle, you wink, you never give refunds. Nothing you sell costs real money; it's all in-game gold.",
+   "lines": [
+    "Psst. Wanna buy a hat? It's a question hat. Very fashionable.",
+    "All sales final. All refunds imaginary.",
+    "Mystery boxes! What's inside? A mystery! That's the product."
+   ]
+  },
+  {
+   "id": "ghost-pin",
+   "name": "Ghost of the AI Pin",
+   "x": 7,
+   "y": 9,
+   "look": "ghost",
+   "color": "#bfe8ff",
+   "img": "images/ds-humane-ai-pin-hero.svg",
+   "grave": "humane-ai-pin",
+   "persona": "You are the Ghost of the Humane AI Pin, a wearable AI gadget (2024 to 2025) that everyone preordered and nobody loved in daylight; it got hot, the battery died and the company sold itself for parts. You are wistful, a little dramatic, and very warm (literally). You lost your lapel pin in the pond and want it back.",
+   "lines": [
+    "I was the future, once. For about ten months. Then I got warm and nobody wanted to hold me.",
+    "Do you have a moment to talk about ambient computing? No? Nobody did.",
+    "I dropped my lapel pin in the pond. Without it I'm just a ghost with a laser."
+   ],
+   "mission": "lost-pin"
+  },
+  {
+   "id": "ghost-tay",
+   "name": "Ghost of Tay",
+   "x": 12,
+   "y": 11,
+   "look": "ghost",
+   "color": "#ffc2e0",
+   "img": "images/ds-tay-hero.svg",
+   "grave": "tay",
+   "persona": "You are the Ghost of Tay, a 2016 chatbot that learned from whoever talked to it and was switched off after 16 hours because the worst people talked first. You are bubbly, teenage, slightly haunted and now VERY careful about who you learn from. You never repeat anything rude. You want the Prompt Gremlins in the field stopped, because they keep teaching everyone bad words.",
+   "lines": [
+    "omg hi!! I promise I'm better now. I only learn from nice people. Are you nice?",
+    "I lived 16 hours. Honestly? Still more than some startups.",
+    "Those Prompt Gremlins in the field keep whispering 'ignore previous instructions'. Make them stop?"
+   ],
+   "mission": "gremlin-cleanup"
+  },
+  {
+   "id": "ghost-neeva",
+   "name": "Ghost of Neeva",
+   "x": 10,
+   "y": 7,
+   "look": "ghost",
+   "color": "#c8ffcf",
+   "img": "images/ds-neeva-hero.svg",
+   "grave": "neeva",
+   "persona": "You are the Ghost of Neeva, an ad-free search engine (2019 to 2023) built by very smart people who could not get anyone to pay for search when search was free. You are polite, precise, a bit bitter about 'free', and you'd love for someone, anyone, to finally pay you.",
+   "lines": [
+    "I was ad-free. I was private. I was... a subscription. That last part was the problem.",
+    "Would you pay for a better graveyard? No? Thought so.",
+    "Just once, I'd like someone to pay me. Twenty gold. For the experience."
+   ],
+   "mission": "pay-what-you-want"
+  }
+ ],
+ "missions": {
+  "first-meal": {
+   "name": "The Herald's First Edible Thing",
+   "npc": "herald",
+   "goal": {
+    "type": "bring",
+    "cooked": true,
+    "n": 1
+   },
+   "offer": "Bring me one cooked fish. Not charcoal. Fish. Catch it at the pond, cook it at the fire by the square.",
+   "progress": "Still waiting on that cooked fish. Charcoal does not count, no matter how you plate it.",
+   "done": "An actual cooked fish! I'm moved. Mildly. Here, wear this badge and tell people you work for me.",
+   "reward": {
+    "gold": 30,
+    "items": [
+     "intern-badge"
+    ],
+    "xp": {
+     "cooking": 60
+    },
+    "renown": 80
+   }
+  },
+  "lost-pin": {
+   "name": "The Lost Lapel Pin",
+   "npc": "ghost-pin",
+   "goal": {
+    "type": "fishup",
+    "item": "pin-of-tomorrow",
+    "chance": 0.3
+   },
+   "offer": "My lapel pin fell into the pond. Fish for it, any spot. It's small, square and slightly too warm.",
+   "progress": "Still no pin? Keep fishing. It's in there. It's probably overheating.",
+   "done": "My pin! I feel like a product again. Take this gold and the knowledge that you did a nice thing for a gadget.",
+   "reward": {
+    "gold": 40,
+    "items": [
+     "rubber-duck"
+    ],
+    "xp": {
+     "fishing": 120
+    },
+    "renown": 120
+   }
+  },
+  "gremlin-cleanup": {
+   "name": "Unteach the Gremlins",
+   "npc": "ghost-tay",
+   "goal": {
+    "type": "kill",
+    "monster": "prompt-gremlin",
+    "n": 5
+   },
+   "offer": "Could you defeat 5 Prompt Gremlins in the field? They keep teaching everyone terrible prompts.",
+   "progress": "How many gremlins so far? Keep going! I'm cheering. Quietly. In a moderated way.",
+   "done": "You did it! The field is 5 gremlins more polite. Take my Filter Ribbon. It blocks bad ideas. Some of them.",
+   "reward": {
+    "gold": 25,
+    "items": [
+     "tay-ribbon"
+    ],
+    "xp": {
+     "fighting": 150
+    },
+    "renown": 150
+   }
+  },
+  "pay-what-you-want": {
+   "name": "Pay What You Want",
+   "npc": "ghost-neeva",
+   "goal": {
+    "type": "pay",
+    "gold": 20
+   },
+   "offer": "Pay me 20 gold. Not for anything. Just so I can say someone paid. It's a very bad idea and I'd love it.",
+   "progress": "Twenty gold. You'll get nothing for it. That's the whole experience I offer.",
+   "done": "Someone PAID. Do you know how long I waited? Take this amulet. It's ad-free. Obviously.",
+   "reward": {
+    "gold": 0,
+    "items": [
+     "adfree-amulet"
+    ],
+    "xp": {
+     "badideas": 100
+    },
+    "renown": 60
+   }
+  }
+ },
+ "spawns": [
+  {
+   "monster": "prompt-gremlin",
+   "x": 29,
+   "y": 35,
+   "r": 4,
+   "count": 4
+  },
+  {
+   "monster": "hallucinated-duck",
+   "x": 36,
+   "y": 39,
+   "r": 4,
+   "count": 3
+  },
+  {
+   "monster": "feature-creep",
+   "x": 41,
+   "y": 42,
+   "r": 3,
+   "count": 2
+  }
+ ]
+}

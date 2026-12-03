@@ -44,6 +44,11 @@ const solo = new URL(request.url);
 solo.pathname = "/soloai";
 return Response.redirect(solo.toString(), 301);
 }
+if (url.pathname === "/world.html" || url.pathname === "/world/") {
+const world = new URL(request.url);
+world.pathname = "/world";
+return Response.redirect(world.toString(), 301);
+}
 if (url.pathname === "/katie.html" || url.pathname === "/katie/") {
 const katie = new URL(request.url);
 katie.pathname = "/katie";
@@ -72,7 +77,7 @@ const herald = new URL(request.url);
 herald.pathname = "/herald";
 return Response.redirect(herald.toString(), 302);
 }
-const PAGES = { "/": "/dream.html", "/soloai": "/dream.html", "/scrypt": "/captions.html", "/herald": "/home.html", "/database": "/index.html", "/katie": "/katie.html" };
+const PAGES = { "/": "/dream.html", "/soloai": "/dream.html", "/scrypt": "/captions.html", "/herald": "/home.html", "/database": "/index.html", "/katie": "/katie.html", "/world": "/world.html" };
 if (PAGES[url.pathname]) {
 const assetUrl = new URL(request.url);
 assetUrl.pathname = PAGES[url.pathname];
@@ -166,6 +171,20 @@ const crierCode = url.pathname.match(/^\/api\/crier\/([A-Z0-9]{4,8})$/);
 if (crierCode) {
 if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
 return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
+}
+
+// The Herald's world (world.html): one live WorldRoom for everyone. A
+// signed-in player's account name rides along in a header the room trusts,
+// so it is always set here and never taken from the browser.
+if (url.pathname === "/api/world/ws") {
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
+const origin = request.headers.get("Origin");
+if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
+if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
+const user = env.QUESTS ? await currentUser(request, env).catch(() => null) : null;
+const headers = new Headers(request.headers);
+headers.set("X-World-User", user ? user.name : "");
+return env.WORLD.get(env.WORLD.idFromName("world-1")).fetch(new Request(request, { headers }));
 }
 
 if (url.pathname.startsWith("/api/party/")) {
@@ -3648,4 +3667,1262 @@ lines.push("END:VEVENT");
 lines.push("END:VCALENDAR");
 // Fold long lines at 74 octets-ish (chars) as the format asks.
 return lines.map((l) => l.length <= 74 ? l : l.match(/.{1,73}/g).join("\r\n ")).join("\r\n") + "\r\n";
+}
+
+// ---- The Herald's world: a small live multiplayer world (world.html) ----
+// One WorldRoom Durable Object runs the whole world over WebSocket at
+// /api/world/ws. The server is the referee: it paths every move, owns the
+// monsters and their HP, and rolls every d20, catch, burn and loot drop from
+// data/world-loot.json. Areas come from data/world-map.json (plus any files
+// it lists under "more"), so a new area is a new map file and spawn entries.
+// Heroes persist in this object's storage, keyed by account name for signed-in
+// players and by a random browser id for guests.
+const WORLD_TICK = 600;
+const WORLD_VIEW = 24;
+const WORLD_MAX_PLAYERS = 120;
+const WORLD_AI_PER_DAY = 25;
+const WORLD_AI_GLOBAL_DAY = 2500;
+const WORLD_SKILLS = ["fishing", "cooking", "fighting", "badideas"];
+const WORLD_SKILL_NAMES = { fishing: "Fishing", cooking: "Cooking", fighting: "Fighting", badideas: "Bad Ideas" };
+const WORLD_SLOTS = ["head", "hand", "trinket", "lint"];
+// XP needed for each level, 1 to 99: an exponential curve (each level costs
+// about 10% more than the last), so early levels come fast and 99 is a lifetime.
+const WORLD_XP = (() => {
+const t = [0, 0];
+let pts = 0;
+for (let l = 1; l < 99; l++) {
+pts += Math.floor(l + 280 * Math.pow(2, l / 7.2));
+t[l + 1] = Math.floor(pts / 4);
+}
+return t;
+})();
+function worldLevel(xp) {
+let l = 1;
+while (l < 99 && xp >= WORLD_XP[l + 1]) l++;
+return l;
+}
+const WORLD_SYSTEM = `You are a character in the Herald's world, a small, cozy, comic fantasy world on the Solos Gems website. Dead AI tools from the site's DeathStack comics live on here as ghosts, and silly comic creatures roam the field. Reply in character in one to three short sentences, under 60 words. Be funny and a little snarky, but kind underneath, and keep it PG. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.`;
+function worldClean(s, n) {
+return String(s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+}
+function worldPick(a) {
+return a[Math.floor(Math.random() * a.length)];
+}
+function worldFill(t, v) {
+return String(t).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
+}
+function worldD20() {
+return 1 + Math.floor(Math.random() * 20);
+}
+function worldCheb(ax, ay, bx, by) {
+return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+}
+function worldToday() {
+return new Date().toISOString().slice(0, 10);
+}
+function worldAiText(out) {
+const t = (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || "";
+return String(t).replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 360);
+}
+
+export class WorldRoom {
+constructor(ctx, env) {
+this.ctx = ctx;
+this.env = env;
+this.loaded = null;
+this.players = new Map();
+this.areas = new Map();
+this.seq = 0;
+this.tickN = 0;
+this.timer = null;
+this.aiDay = { d: "", n: 0 };
+}
+
+async loadJSON(origin, path) {
+if (this.env.ASSETS) {
+try {
+const r = await this.env.ASSETS.fetch(new Request(origin + path));
+if (r.ok) return await r.json();
+} catch (err) {}
+}
+const r = await fetch(origin + path, { cf: { cacheTtl: 60 } });
+if (!r.ok) throw new Error("could not load " + path);
+return r.json();
+}
+
+async ensureLoaded(origin) {
+if (!this.loaded) {
+this.loaded = (async () => {
+this.loot = await this.loadJSON(origin, "/data/world-loot.json");
+const first = await this.loadJSON(origin, "/data/world-map.json");
+const maps = [first];
+for (const more of first.more || []) {
+try { maps.push(await this.loadJSON(origin, "/" + String(more).replace(/^\//, ""))); } catch (err) {}
+}
+this.missions = {};
+for (const m of maps) {
+Object.assign(this.missions, m.missions || {});
+this.areas.set(m.id, this.buildArea(m));
+}
+this.startArea = first.id;
+const ai = await this.ctx.storage.get("aiday");
+if (ai) this.aiDay = ai;
+})().catch((err) => {
+this.loaded = null;
+throw err;
+});
+}
+return this.loaded;
+}
+
+buildArea(map) {
+const a = { id: map.id, map, w: map.w, h: map.h, walk: new Uint8Array(map.w * map.h), objs: new Map(), npcs: new Map(), mons: [], keys: new Set() };
+for (let y = 0; y < map.h; y++) {
+for (let x = 0; x < map.w; x++) {
+const c = (map.rows[y] || "")[x] || "T";
+a.walk[y * map.w + x] = map.legend[c] && map.legend[c].walk ? 1 : 0;
+}
+}
+for (const o of map.objects || []) {
+a.objs.set(o.id, o);
+a.walk[o.y * map.w + o.x] = 0;
+}
+for (const n of map.npcs || []) {
+a.npcs.set(n.id, n);
+a.walk[n.y * map.w + n.x] = 0;
+}
+let mid = 0;
+for (const s of map.spawns || []) {
+const def = this.loot.monsters[s.monster];
+if (!def) continue;
+for (let i = 0; i < (s.count || 1); i++) {
+const m = { id: ++mid, type: s.monster, def, sx: s.x, sy: s.y, r: s.r || 3, x: s.x, y: s.y, hp: def.hp, max: def.hp, dead: 0, target: null, atkCd: 0, d: true };
+this.placeMonster(a, m);
+a.mons.push(m);
+}
+}
+return a;
+}
+
+placeMonster(a, m) {
+for (let i = 0; i < 30; i++) {
+const x = m.sx + Math.floor(Math.random() * (m.r * 2 + 1)) - m.r;
+const y = m.sy + Math.floor(Math.random() * (m.r * 2 + 1)) - m.r;
+if (this.canWalk(a, x, y)) { m.x = x; m.y = y; return; }
+}
+m.x = m.sx;
+m.y = m.sy;
+}
+
+canWalk(a, x, y) {
+return x >= 0 && y >= 0 && x < a.w && y < a.h && a.walk[y * a.w + x] === 1;
+}
+
+// A* over the tile grid, 8 directions, no cutting corners past walls.
+findPath(a, sx, sy, goal, hx, hy, limit) {
+const W = a.w;
+const start = sy * W + sx;
+const open = [start];
+const g = new Map([[start, 0]]);
+const f = new Map([[start, worldCheb(sx, sy, hx, hy)]]);
+const from = new Map();
+const closed = new Set();
+let n = 0;
+while (open.length && n++ < (limit || 2500)) {
+let bi = 0;
+for (let i = 1; i < open.length; i++) if (f.get(open[i]) < f.get(open[bi])) bi = i;
+const cur = open.splice(bi, 1)[0];
+const cx = cur % W, cy = (cur - cx) / W;
+if (goal(cx, cy)) {
+const path = [];
+let k = cur;
+while (k !== start) { path.push([k % W, Math.floor(k / W)]); k = from.get(k); }
+return path.reverse();
+}
+closed.add(cur);
+for (let dy = -1; dy <= 1; dy++) {
+for (let dx = -1; dx <= 1; dx++) {
+if (!dx && !dy) continue;
+const nx = cx + dx, ny = cy + dy;
+if (!this.canWalk(a, nx, ny)) continue;
+if (dx && dy && (!this.canWalk(a, cx + dx, cy) || !this.canWalk(a, cx, cy + dy))) continue;
+const k = ny * W + nx;
+if (closed.has(k)) continue;
+const ng = g.get(cur) + (dx && dy ? 1.41 : 1);
+if (ng < (g.has(k) ? g.get(k) : Infinity)) {
+from.set(k, cur);
+g.set(k, ng);
+f.set(k, ng + worldCheb(nx, ny, hx, hy));
+if (!open.includes(k)) open.push(k);
+}
+}
+}
+}
+return null;
+}
+
+pathNextTo(p, tx, ty) {
+const a = this.areas.get(p.hero.area);
+const h = p.hero;
+if (worldCheb(h.x, h.y, tx, ty) <= 1 && !(h.x === tx && h.y === ty)) { p.path = []; return true; }
+const path = this.findPath(a, h.x, h.y, (x, y) => worldCheb(x, y, tx, ty) <= 1 && !(x === tx && y === ty), tx, ty);
+p.path = path || [];
+return !!path;
+}
+
+// ---- heroes ----
+newHero(key, name, guest) {
+const a = this.areas.get(this.startArea);
+const [x, y] = a.map.spawn;
+const inv = Array(28).fill(null);
+inv[0] = "bread";
+inv[1] = "bread";
+inv[2] = "pocket-fluff";
+return { v: 1, key, name, guest, area: a.id, x, y, hp: 10, renown: 0, skills: { fishing: 0, cooking: 0, fighting: 0, badideas: 0 }, inv, equip: { head: null, hand: null, trinket: null, lint: null }, gold: 15, bank: {}, ledger: { bread: 1, "pocket-fluff": 1 }, missions: {}, kills: {}, petFails: 0, pet: null, deaths: 0, ai: { d: "", n: 0 }, created: Date.now() };
+}
+lvl(h, s) {
+return worldLevel(h.skills[s] || 0);
+}
+maxHp(h) {
+return 9 + this.lvl(h, "fighting");
+}
+mods(h) {
+const m = { atk: 0, dmg: 0, def: 0, fish: 0, cook: 0, luck: 0 };
+for (const s of WORLD_SLOTS) {
+const it = h.equip[s] && this.loot.items[h.equip[s]];
+if (it && it.mod) for (const k in it.mod) m[k] = (m[k] || 0) + it.mod[k];
+}
+m.luck += Math.floor(this.lvl(h, "badideas") / 10);
+return m;
+}
+priv(p) {
+const h = p.hero;
+const skills = {};
+for (const s of WORLD_SKILLS) skills[s] = { xp: h.skills[s] || 0, lvl: this.lvl(h, s) };
+return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area };
+}
+pub(p) {
+const h = p.hero;
+return { id: p.id, name: h.name, guest: !!h.guest, x: h.x, y: h.y, hp: h.hp, max: this.maxHp(h), eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "" };
+}
+touch(p) {
+p.privDirty = true;
+p.saveDirty = true;
+}
+save(p) {
+p.saveDirty = false;
+this.ctx.storage.put("hero:" + p.key, p.hero).catch(() => {});
+}
+
+// ---- sending ----
+send(p, msg) {
+try { p.ws.send(JSON.stringify(msg)); } catch (err) {}
+}
+toArea(areaId, msg, except) {
+const a = this.areas.get(areaId);
+if (!a) return;
+const text = JSON.stringify(msg);
+for (const k of a.keys) {
+const p = this.players.get(k);
+if (p && p !== except) try { p.ws.send(text); } catch (err) {}
+}
+}
+toAll(msg) {
+const text = JSON.stringify(msg);
+for (const p of this.players.values()) try { p.ws.send(text); } catch (err) {}
+}
+game(p, text, k) {
+this.send(p, { t: "msg", k: k || "game", text });
+}
+herald(text, p, scope) {
+const msg = { t: "msg", k: "herald", text };
+if (scope === "me") this.send(p, msg);
+else if (scope === "area") this.toArea(p.hero.area, msg);
+else this.toAll(msg);
+}
+sfx(p, text, kind, x, y) {
+this.toArea(p.hero.area, { t: "sfx", text, kind, x: x != null ? x : p.hero.x, y: y != null ? y : p.hero.y });
+}
+bark(kind, vars) {
+const list = this.loot.barks[kind] || ["{name} did a thing."];
+return worldFill(worldPick(list), vars);
+}
+
+// ---- AI ----
+aiBudget(p) {
+const d = worldToday();
+if (this.aiDay.d !== d) this.aiDay = { d, n: 0 };
+if (this.aiDay.n >= WORLD_AI_GLOBAL_DAY) return false;
+if (p) {
+if (p.hero.ai.d !== d) p.hero.ai = { d, n: 0 };
+if (p.hero.ai.n >= WORLD_AI_PER_DAY) return false;
+}
+return true;
+}
+aiSpend(p) {
+this.aiDay.n++;
+if (this.aiDay.n % 10 === 1) this.ctx.storage.put("aiday", this.aiDay).catch(() => {});
+if (p) { p.hero.ai.n++; p.saveDirty = true; }
+}
+async aiRun(model, system, user, maxTokens) {
+if (!this.env.AI) return "";
+const out = await this.env.AI.run(model, { messages: [{ role: "system", content: system }, { role: "user", content: user }], max_tokens: maxTokens || 120, temperature: 0.9 });
+return worldAiText(out);
+}
+// The Herald announces something rare: a template first, then (budget
+// permitting) one sarcastic AI line on top.
+async heraldMoment(p, kind, vars, event, big) {
+const line = this.bark(kind, vars);
+if (!this.aiBudget(null)) return this.herald(line, p);
+this.aiSpend(null);
+try {
+const t = await this.aiRun(big ? BIG_MODEL : CHAT_MODEL, "You are the Herald, the snarky, nerdy, D&D-loving narrator of a small comic fantasy world. Write ONE sarcastic, funny sentence (under 28 words) announcing the event to everyone in the world. No em dashes, no hashtags, no quotes around it.", event, 70);
+this.herald(t || line, p);
+} catch (err) {
+this.herald(line, p);
+}
+}
+
+// ---- items and XP ----
+freeSlot(h) {
+return h.inv.indexOf(null);
+}
+give(p, id, why) {
+const h = p.hero;
+const it = this.loot.items[id];
+if (!it) return false;
+const first = !h.ledger[id];
+h.ledger[id] = (h.ledger[id] || 0) + 1;
+if (it.pet) {
+h.pet = id;
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+this.touch(p);
+return true;
+}
+const slot = this.freeSlot(h);
+if (slot < 0) {
+this.game(p, `Your bag is full. The ${it.name} rolls away and a goose eats it.`);
+this.touch(p);
+return false;
+}
+h.inv[slot] = id;
+this.touch(p);
+this.send(p, { t: "got", id, first, why: why || "" });
+if (it.rarity === "rare") this.herald(this.bark("rare", { name: h.name, item: it.name }), p);
+if (it.rarity === "mythic") {
+this.sfx(p, "MYTHICALLY STUPID!", "mythic");
+this.heraldMoment(p, "mythic", { name: h.name, item: it.name }, `${h.name} just got a Mythically Stupid drop: the ${it.name} (${it.quirk}).`, false);
+} else if (it.rarity === "rare") this.sfx(p, "RARE!", "rare");
+return true;
+}
+take(h, id, n) {
+let left = n || 1;
+for (let i = 0; i < h.inv.length && left; i++) if (h.inv[i] === id) { h.inv[i] = null; left--; }
+return left === 0;
+}
+has(h, id) {
+return h.inv.includes(id);
+}
+xp(p, skill, n) {
+const h = p.hero;
+n = Math.max(0, Math.round(n));
+if (!n) return;
+const before = this.lvl(h, skill);
+const rBefore = worldLevel(h.renown);
+h.skills[skill] = Math.min(200000000, (h.skills[skill] || 0) + n);
+h.renown += Math.ceil(n / 2);
+this.send(p, { t: "xp", s: skill, n });
+const after = this.lvl(h, skill);
+if (after > before) {
+this.sfx(p, "LEVEL UP!", "level");
+this.herald(this.bark("levelup", { name: h.name, skill: WORLD_SKILL_NAMES[skill], level: after }), p, after >= 10 ? "all" : "area");
+if (skill === "fighting") { h.hp += after - before; this.dirty(p); }
+}
+this.renownCheck(p, rBefore);
+this.touch(p);
+}
+renown(p, n) {
+const rBefore = worldLevel(p.hero.renown);
+p.hero.renown += n;
+this.send(p, { t: "xp", s: "renown", n });
+this.renownCheck(p, rBefore);
+this.touch(p);
+}
+renownCheck(p, before) {
+const after = worldLevel(p.hero.renown);
+if (after > before) {
+this.herald(this.bark("renown", { name: p.hero.name, level: after }), p, "area");
+this.toArea(p.hero.area, { t: "pinfo", p: this.pub(p) });
+}
+}
+rollTier(luck) {
+const w = Object.assign({}, this.loot.tierWeights);
+w.uncommon *= 1 + luck * 0.1;
+w.rare *= 1 + luck * 0.15;
+w.mythic *= 1 + luck * 0.25;
+let r = Math.random() * (w.common + w.uncommon + w.rare + w.mythic);
+for (const t of ["mythic", "rare", "uncommon", "common"]) {
+if (r < w[t]) return t;
+r -= w[t];
+}
+return "common";
+}
+rollTable(name, luck) {
+const tab = this.loot.tables[name];
+if (!tab) return null;
+const tier = this.rollTier(luck);
+const list = tab[tier] && tab[tier].length ? tab[tier] : tab.common;
+return worldPick(list);
+}
+petRoll(p) {
+const h = p.hero;
+if (h.pet) return;
+const cfg = this.loot.pet;
+const odds = Math.max(cfg.floor, cfg.base - (h.petFails || 0));
+if (Math.random() * odds < 1) {
+h.petFails = 0;
+this.give(p, cfg.id, "pet");
+this.sfx(p, "HONK?!", "mythic");
+this.heraldMoment(p, "pet", { name: h.name }, `${h.name} just got a 1-in-500 pet: a Judgmental Goose that follows them and disapproves of everything.`, false);
+} else {
+h.petFails = (h.petFails || 0) + 1;
+}
+}
+
+// ---- dirty state for the tick update ----
+dirty(p) {
+p.d = true;
+}
+
+// ---- connections ----
+async fetch(request) {
+const url = new URL(request.url);
+try {
+await this.ensureLoaded(url.origin);
+} catch (err) {
+return new Response("World failed to load", { status: 503 });
+}
+if (request.headers.get("Upgrade") !== "websocket") return new Response(JSON.stringify({ online: this.players.size }), { headers: { "Content-Type": "application/json" } });
+const acct = request.headers.get("X-World-User") || "";
+let key, name, guest;
+if (acct) {
+key = "u:" + acct.toLowerCase();
+name = acct;
+guest = false;
+} else {
+const g = (url.searchParams.get("g") || "").replace(/[^a-z0-9]/gi, "").slice(0, 32);
+if (g.length < 12) return new Response("Bad guest id", { status: 400 });
+key = "g:" + g;
+name = worldClean(url.searchParams.get("n"), 16).replace(/[^A-Za-z0-9 _-]/g, "") || "Wanderer";
+guest = true;
+}
+const old = this.players.get(key);
+if (old) {
+this.send(old, { t: "kicked", why: "You opened the world in another tab." });
+this.dropPlayer(old);
+try { old.ws.close(4001, "replaced"); } catch (err) {}
+}
+if (this.players.size >= WORLD_MAX_PLAYERS) return new Response("The world is full", { status: 409 });
+let hero = await this.ctx.storage.get("hero:" + key);
+if (!hero) hero = this.newHero(key, name, guest);
+if (guest) hero.name = name;
+hero.guest = guest;
+if (!this.areas.has(hero.area)) hero.area = this.startArea;
+const a = this.areas.get(hero.area);
+if (!this.canWalk(a, hero.x, hero.y)) [hero.x, hero.y] = a.map.spawn;
+if (!(hero.hp > 0)) hero.hp = 1;
+for (const s of WORLD_SKILLS) if (!(s in hero.skills)) hero.skills[s] = 0;
+const pair = new WebSocketPair();
+this.ctx.acceptWebSocket(pair[1]);
+pair[1].serializeAttachment({ key });
+const p = { key, ws: pair[1], id: ++this.seq, hero, path: [], act: null, atkCd: 0, skillT: 0, anim: "", d: true, privDirty: true, saveDirty: true, lastChat: 0, lastAi: 0, lastTalk: 0, msgT: 0, msgN: 0, eatT: 0, leverT: 0, zone: "", shopOpen: false, bankOpen: false };
+this.players.set(key, p);
+a.keys.add(key);
+const players = [];
+for (const k of a.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP });
+this.toArea(a.id, { t: "pinfo", p: this.pub(p) }, p);
+this.game(p, this.bark("welcome", { name: hero.name }), "herald");
+this.startTick();
+return new Response(null, { status: 101, webSocket: pair[0] });
+}
+
+dropPlayer(p) {
+if (this.players.get(p.key) !== p) return;
+this.players.delete(p.key);
+const a = this.areas.get(p.hero.area);
+if (a) {
+a.keys.delete(p.key);
+for (const m of a.mons) if (m.target === p.key) m.target = null;
+}
+this.save(p);
+this.toArea(p.hero.area, { t: "leave", id: p.id });
+}
+
+playerFor(ws) {
+const a = ws.deserializeAttachment() || {};
+const p = this.players.get(a.key);
+return p && p.ws === ws ? p : null;
+}
+
+async webSocketClose(ws) {
+const p = this.playerFor(ws);
+if (p) this.dropPlayer(p);
+}
+async webSocketError(ws) {
+const p = this.playerFor(ws);
+if (p) this.dropPlayer(p);
+}
+
+async webSocketMessage(ws, data) {
+const p = this.playerFor(ws);
+if (!p) {
+// The object restarted and lost this player: ask the page to reconnect.
+try { ws.close(4000, "reconnect"); } catch (err) {}
+return;
+}
+this.startTick();
+if (typeof data !== "string" || data.length > 1500) return;
+const now = Date.now();
+if (now - p.msgT > 2000) { p.msgT = now; p.msgN = 0; }
+if (++p.msgN > 30) return;
+let m;
+try { m = JSON.parse(data); } catch (err) { return; }
+if (!m || typeof m.t !== "string") return;
+const h = p.hero;
+const a = this.areas.get(h.area);
+switch (m.t) {
+case "ping":
+return this.send(p, { t: "pong", n: m.n });
+case "move": {
+const x = m.x | 0, y = m.y | 0;
+if (x < 0 || y < 0 || x >= a.w || y >= a.h) return;
+this.stopAct(p);
+let path;
+if (this.canWalk(a, x, y)) path = this.findPath(a, h.x, h.y, (cx, cy) => cx === x && cy === y, x, y);
+else path = this.findPath(a, h.x, h.y, (cx, cy) => worldCheb(cx, cy, x, y) <= 1, x, y, 1200);
+p.path = path || [];
+if (!path) this.game(p, "You can't get there from here.");
+return;
+}
+case "stop":
+this.stopAct(p);
+p.path = [];
+return;
+case "act": {
+const k = m.k, id = m.id;
+if (k === "mon") {
+const mon = a.mons.find((x) => x.id === (id | 0));
+if (!mon || mon.dead) return;
+this.stopAct(p);
+p.act = { k, id: mon.id };
+this.pathNextTo(p, mon.x, mon.y);
+} else if (k === "npc" || k === "obj") {
+const t = k === "npc" ? a.npcs.get(String(id)) : a.objs.get(String(id));
+if (!t) return;
+this.stopAct(p);
+p.act = { k, id: t.id };
+if (!this.pathNextTo(p, t.x, t.y)) { this.game(p, "You can't reach that."); p.act = null; }
+}
+return;
+}
+case "opt":
+return this.option(p, String(m.npc || ""), String(m.opt || ""));
+case "say":
+return this.talkAi(p, String(m.npc || ""), worldClean(m.text, 240));
+case "chat": {
+const text = worldClean(m.text, 140);
+if (!text || now - p.lastChat < 900) return;
+p.lastChat = now;
+this.toArea(h.area, { t: "chat", id: p.id, name: h.name, guest: !!h.guest, text });
+return;
+}
+case "item":
+return this.itemOp(p, m.slot | 0, String(m.op || ""));
+case "unequip": {
+const s = String(m.slot || "");
+if (!WORLD_SLOTS.includes(s) || !h.equip[s]) return;
+const free = this.freeSlot(h);
+if (free < 0) return this.game(p, "No room in your bag to take that off.");
+h.inv[free] = h.equip[s];
+h.equip[s] = null;
+this.touch(p);
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+if (h.hp > this.maxHp(h)) h.hp = this.maxHp(h);
+return;
+}
+case "shop":
+return this.shopOp(p, m);
+case "bank":
+return this.bankOp(p, m);
+case "close":
+p.shopOpen = false;
+p.bankOpen = false;
+return;
+}
+}
+
+stopAct(p) {
+p.act = null;
+p.skillT = 0;
+if (p.anim) { p.anim = ""; this.dirty(p); }
+}
+
+// ---- the tick ----
+startTick() {
+if (this.timer) return;
+this.timer = setInterval(() => {
+try { this.tick(); } catch (err) { console.log("world tick", err && err.stack); }
+}, WORLD_TICK);
+}
+
+tick() {
+if (!this.players.size) {
+clearInterval(this.timer);
+this.timer = null;
+return;
+}
+this.tickN++;
+for (const a of this.areas.values()) {
+if (!a.keys.size && this.tickN % 5) continue;
+for (const m of a.mons) this.monTick(a, m);
+}
+for (const p of this.players.values()) this.playerTick(p);
+const full = this.tickN % 8 === 0;
+for (const a of this.areas.values()) {
+if (!a.keys.size) continue;
+const ps = [...a.keys].map((k) => this.players.get(k)).filter(Boolean);
+for (const p of ps) {
+const h = p.hero;
+const pl = [], ml = [];
+for (const q of ps) {
+if ((full || q.d) && worldCheb(q.hero.x, q.hero.y, h.x, h.y) <= WORLD_VIEW) pl.push([q.id, q.hero.x, q.hero.y, q.hero.hp, this.maxHp(q.hero), q.anim || ""]);
+}
+for (const m of a.mons) {
+if ((full || m.d) && worldCheb(m.x, m.y, h.x, h.y) <= WORLD_VIEW) ml.push([m.id, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]);
+}
+if (pl.length || ml.length) this.send(p, { t: "tick", n: this.tickN, full, p: pl, m: ml });
+if (p.privDirty) { p.privDirty = false; this.send(p, { t: "me", hero: this.priv(p) }); }
+}
+for (const p of ps) p.d = false;
+for (const m of a.mons) m.d = false;
+}
+if (this.tickN % 25 === 0) for (const p of this.players.values()) if (p.saveDirty) this.save(p);
+}
+
+playerTick(p) {
+const h = p.hero;
+const a = this.areas.get(h.area);
+if (p.atkCd > 0) p.atkCd--;
+if (p.eatT > 0) p.eatT--;
+// Walk: two tiles a tick (a jog).
+for (let i = 0; i < 2 && p.path.length; i++) {
+const [x, y] = p.path.shift();
+if (!this.canWalk(a, x, y) || worldCheb(x, y, h.x, h.y) > 1) { p.path = []; break; }
+h.x = x;
+h.y = y;
+this.dirty(p);
+p.saveDirty = true;
+}
+if (p.shopOpen || p.bankOpen) {
+const npc = a.npcs.get("grubbins"), bank = a.objs.get("bank");
+if (p.shopOpen && (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2)) { p.shopOpen = false; this.send(p, { t: "closewin" }); }
+if (p.bankOpen && (!bank || worldCheb(h.x, h.y, bank.x, bank.y) > 2)) { p.bankOpen = false; this.send(p, { t: "closewin" }); }
+}
+this.zoneCheck(p, a);
+this.exitCheck(p, a);
+if (this.tickN % 10 === 0 && h.hp < this.maxHp(h) && h.hp > 0) { h.hp++; this.dirty(p); p.privDirty = true; }
+const act = p.act;
+if (!act) return;
+if (act.k === "mon") return this.fightTick(p, a, act);
+const t = act.k === "npc" ? a.npcs.get(act.id) : a.objs.get(act.id);
+if (!t) { p.act = null; return; }
+if (worldCheb(h.x, h.y, t.x, t.y) > 1) {
+if (!p.path.length && !this.pathNextTo(p, t.x, t.y)) p.act = null;
+return;
+}
+if (p.path.length) return;
+if (act.k === "npc") {
+p.act = null;
+return this.openTalk(p, t);
+}
+switch (t.type) {
+case "fish": return this.fishTick(p, t);
+case "fire": return this.cookTick(p, t);
+case "bank":
+p.act = null;
+p.bankOpen = true;
+return this.send(p, { t: "bank", items: h.bank });
+case "stall":
+p.act = null;
+return this.openShop(p);
+case "lever":
+p.act = null;
+return this.pullLever(p);
+default:
+p.act = null;
+if (t.examine || t.text) this.game(p, t.text || t.examine);
+}
+}
+
+zoneCheck(p, a) {
+const h = p.hero;
+const z = (a.map.zones || []).find((z) => h.x >= z.x0 && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1);
+const name = z ? z.name : "";
+if (name !== p.zone) {
+p.zone = name;
+if (z) this.send(p, { t: "zone", name, intro: z.intro || "" });
+}
+}
+
+exitCheck(p, a) {
+const h = p.hero;
+const ex = (a.map.exits || []).find((e) => e.x === h.x && e.y === h.y);
+if (!ex) return;
+const to = this.areas.get(ex.to);
+if (!to) return;
+a.keys.delete(p.key);
+this.toArea(a.id, { t: "leave", id: p.id });
+h.area = to.id;
+h.x = ex.tx;
+h.y = ex.ty;
+p.path = [];
+p.act = null;
+to.keys.add(p.key);
+const players = [];
+for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP });
+this.toArea(to.id, { t: "pinfo", p: this.pub(p) }, p);
+this.touch(p);
+}
+
+// ---- combat ----
+fightTick(p, a, act) {
+const h = p.hero;
+const mon = a.mons.find((m) => m.id === act.id);
+if (!mon || mon.dead) { this.stopAct(p); return; }
+const dist = worldCheb(h.x, h.y, mon.x, mon.y);
+if (dist > 1 || (h.x === mon.x && h.y === mon.y)) {
+const end = p.path.length ? p.path[p.path.length - 1] : null;
+if (!end || worldCheb(end[0], end[1], mon.x, mon.y) > 1) {
+if (!this.pathNextTo(p, mon.x, mon.y)) { this.game(p, "You can't reach it."); this.stopAct(p); }
+}
+return;
+}
+p.path = [];
+if (!mon.target) mon.target = p.key;
+if (p.atkCd > 0) return;
+p.atkCd = 4;
+const mods = this.mods(h);
+const fl = this.lvl(h, "fighting");
+const bonus = Math.floor(fl / 4) + mods.atk;
+const d = worldD20();
+const total = d + bonus;
+const hit = d === 20 || (d !== 1 && total >= mon.def.ac);
+let dmg = 0;
+if (hit) {
+const maxHit = Math.max(1, 2 + Math.floor(fl / 6) + mods.dmg);
+dmg = 1 + Math.floor(Math.random() * maxHit);
+if (d === 20) dmg *= 2;
+dmg = Math.min(dmg, mon.hp);
+}
+mon.hp -= dmg;
+mon.d = true;
+p.anim = "atk";
+this.dirty(p);
+this.toArea(h.area, { t: "hit", on: "m", id: mon.id, by: p.id, dmg, miss: !hit, crit: d === 20, roll: { d, b: bonus, tot: total, vs: mon.def.ac } });
+if (d === 20) {
+this.sfx(p, worldPick(["KRAK!", "NAT 20!", "WHAMMO!", "CRIT!"]), "crit", mon.x, mon.y);
+this.game(p, this.bark("crit", { name: h.name, target: mon.def.name }), "herald");
+} else if (d === 1) {
+this.sfx(p, worldPick(["WHIFF!", "NAT 1!", "OOPS!"]), "fumble");
+this.game(p, this.bark("fumble", { name: h.name, target: mon.def.name }), "herald");
+this.xp(p, "badideas", 4);
+} else if (dmg >= 5) this.sfx(p, worldPick(["POW!", "BONK!", "THWACK!"]), "big", mon.x, mon.y);
+if (dmg) this.xp(p, "fighting", dmg * 4);
+if (mon.hp <= 0) this.killMon(p, a, mon);
+}
+
+killMon(p, a, mon) {
+const h = p.hero;
+const def = mon.def;
+mon.dead = 1;
+mon.hp = 0;
+mon.respawnAt = this.tickN + (def.respawn || 20);
+mon.target = null;
+mon.d = true;
+this.stopAct(p);
+this.toArea(h.area, { t: "die", id: mon.id });
+this.xp(p, "fighting", def.xp || 10);
+h.kills[mon.type] = (h.kills[mon.type] || 0) + 1;
+const gold = def.gold ? def.gold[0] + Math.floor(Math.random() * (def.gold[1] - def.gold[0] + 1)) : 0;
+if (gold) { h.gold += gold; this.game(p, `The ${def.name} drops ${gold} gold.`); }
+for (const id of def.always || []) this.give(p, id, "drop");
+const luck = this.mods(h).luck + (def.luckBonus || 0);
+for (let i = 0; i < (def.rolls || 1); i++) {
+if (Math.random() < 0.55) {
+const id = this.rollTable(def.table, luck);
+if (id) this.give(p, id, "drop");
+}
+}
+this.petRoll(p);
+for (const mid in this.missions) {
+const ms = this.missions[mid];
+const st = h.missions[mid];
+if (st && st.s === "active" && ms.goal.type === "kill" && ms.goal.monster === mon.type) {
+st.n = (st.n || 0) + 1;
+if (st.n <= ms.goal.n) this.game(p, `${ms.name}: ${Math.min(st.n, ms.goal.n)} of ${ms.goal.n}.`, "quest");
+}
+}
+this.touch(p);
+}
+
+monTick(a, m) {
+if (m.dead) {
+if (this.tickN >= m.respawnAt) {
+m.dead = 0;
+m.hp = m.max;
+this.placeMonster(a, m);
+m.d = true;
+}
+return;
+}
+if (m.atkCd > 0) m.atkCd--;
+let t = m.target ? this.players.get(m.target) : null;
+if (t && (t.hero.area !== a.id || t.hero.hp <= 0 || worldCheb(t.hero.x, t.hero.y, m.sx, m.sy) > m.r + 10)) {
+m.target = null;
+t = null;
+}
+if (!t && m.def.aggressive && this.tickN % 2 === 0) {
+for (const k of a.keys) {
+const q = this.players.get(k);
+if (q && worldCheb(q.hero.x, q.hero.y, m.x, m.y) <= 3 && this.lvl(q.hero, "fighting") < m.def.level * 2) {
+m.target = k;
+t = q;
+this.game(q, `The ${m.def.name} notices you. It looks like it wants to add you to its roadmap.`);
+break;
+}
+}
+}
+if (t) {
+const th = t.hero;
+const dist = worldCheb(m.x, m.y, th.x, th.y);
+if (dist <= 1 && !(m.x === th.x && m.y === th.y)) {
+if (m.atkCd <= 0) {
+m.atkCd = m.def.speed || 5;
+this.monAttack(a, m, t);
+}
+} else {
+this.monStep(a, m, th.x, th.y);
+}
+return;
+}
+// Wander near home, or walk back if it strayed.
+if (worldCheb(m.x, m.y, m.sx, m.sy) > m.r) this.monStep(a, m, m.sx, m.sy);
+else if (Math.random() < 0.12) {
+const nx = m.x + Math.floor(Math.random() * 3) - 1, ny = m.y + Math.floor(Math.random() * 3) - 1;
+if (this.canWalk(a, nx, ny) && worldCheb(nx, ny, m.sx, m.sy) <= m.r) { m.x = nx; m.y = ny; m.d = true; }
+}
+}
+
+monStep(a, m, tx, ty) {
+let best = null, bd = worldCheb(m.x, m.y, tx, ty) + Math.hypot(m.x - tx, m.y - ty) * 0.01;
+for (let dy = -1; dy <= 1; dy++) {
+for (let dx = -1; dx <= 1; dx++) {
+if (!dx && !dy) continue;
+const nx = m.x + dx, ny = m.y + dy;
+if (!this.canWalk(a, nx, ny)) continue;
+if (dx && dy && (!this.canWalk(a, m.x + dx, m.y) || !this.canWalk(a, m.x, m.y + dy))) continue;
+if (nx === tx && ny === ty) continue;
+const d = worldCheb(nx, ny, tx, ty) + Math.hypot(nx - tx, ny - ty) * 0.01;
+if (d < bd) { bd = d; best = [nx, ny]; }
+}
+}
+if (best) { m.x = best[0]; m.y = best[1]; m.d = true; }
+}
+
+monAttack(a, m, p) {
+const h = p.hero;
+const mods = this.mods(h);
+const ac = 10 + mods.def + Math.floor(this.lvl(h, "fighting") / 8);
+const d = worldD20();
+const total = d + m.def.atk;
+const hit = d === 20 || (d !== 1 && total >= ac);
+let dmg = 0;
+if (hit) dmg = 1 + Math.floor(Math.random() * m.def.maxHit);
+if (d === 20) dmg += m.def.maxHit;
+h.hp = Math.max(0, h.hp - dmg);
+this.dirty(p);
+p.privDirty = true;
+this.toArea(h.area, { t: "hit", on: "p", id: p.id, by: m.id, dmg, miss: !hit, crit: d === 20, roll: { d, b: m.def.atk, tot: total, vs: ac } });
+// Fight back on your own if you were just standing around.
+if (!p.act && !p.path.length) { p.act = { k: "mon", id: m.id }; }
+if (h.hp <= 0) this.die(p, m);
+}
+
+die(p, m) {
+const h = p.hero;
+const a = this.areas.get(h.area);
+const lost = Math.floor(h.gold * 0.1);
+h.gold -= lost;
+h.deaths = (h.deaths || 0) + 1;
+this.sfx(p, "K.O.!", "death");
+this.herald(this.bark("death", { name: h.name, killer: "a " + m.def.name }), p, "area");
+for (const mm of a.mons) if (mm.target === p.key) mm.target = null;
+this.stopAct(p);
+p.path = [];
+const start = this.areas.get(this.startArea);
+if (start !== a) {
+a.keys.delete(p.key);
+this.toArea(a.id, { t: "leave", id: p.id });
+}
+h.area = start.id;
+[h.x, h.y] = start.map.respawn || start.map.spawn;
+h.hp = this.maxHp(h);
+this.game(p, `You wake up in Gemhollow${lost ? `, ${lost} gold lighter` : ""}. The Herald pretends not to have watched.`);
+if (start !== a) {
+start.keys.add(p.key);
+this.exitInit(p, start);
+}
+this.send(p, { t: "dead" });
+this.dirty(p);
+this.touch(p);
+}
+exitInit(p, to) {
+const players = [];
+for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP });
+}
+
+// ---- skilling ----
+fishTick(p, spot) {
+const h = p.hero;
+if (p.anim !== "fish") { p.anim = "fish"; this.dirty(p); p.skillT = 4; this.game(p, `You cast into the ${spot.name}.`); return; }
+if (--p.skillT > 0) return;
+p.skillT = 5;
+if (this.freeSlot(h) < 0) { this.game(p, "Your bag is full of fish. That's the dream, technically."); return this.stopAct(p); }
+const fl = this.lvl(h, "fishing");
+const mods = this.mods(h);
+const can = (spot.fish || []).filter((f) => this.loot.fish[f] && this.loot.fish[f].level <= fl);
+if (!can.length) {
+const need = Math.min(...(spot.fish || []).map((f) => (this.loot.fish[f] || {}).level || 1));
+this.game(p, `You need Fishing level ${need} to fish here. The fish laugh at you.`);
+return this.stopAct(p);
+}
+const kind = can.length > 1 && Math.random() < 0.5 ? can[can.length - 1] : worldPick(can);
+const fish = this.loot.fish[kind];
+const bonus = Math.floor(fl / 3) + mods.fish;
+const d = worldD20();
+const total = d + bonus;
+const roll = `d20 ${d} ${bonus >= 0 ? "+" : "-"}${Math.abs(bonus)} = ${total} vs DC ${fish.dc}`;
+if (d === 1) {
+const junk = worldPick(this.loot.tables.pond.common);
+this.send(p, { t: "roll", text: roll, ok: false, d });
+this.game(p, `Natural 1. You hook something that isn't a fish.`);
+this.give(p, junk, "fish");
+this.xp(p, "badideas", 3);
+return;
+}
+if (d !== 20 && total < fish.dc) {
+this.send(p, { t: "roll", text: roll, ok: false, d });
+return;
+}
+this.send(p, { t: "roll", text: roll, ok: true, d });
+const raw = this.loot.items[fish.raw];
+this.game(p, `You catch a ${raw.name}.`);
+this.give(p, fish.raw, "fish");
+this.xp(p, "fishing", fish.xp);
+if (d === 20 || Math.random() < 0.03) {
+if (d === 20) this.sfx(p, "NAT 20 CATCH!", "crit");
+const odd = this.rollTable("pond", mods.luck + (d === 20 ? 2 : 0));
+if (odd) { this.game(p, "Something else came up with the line..."); this.give(p, odd, "fish"); }
+}
+for (const mid in this.missions) {
+const ms = this.missions[mid];
+const st = h.missions[mid];
+if (st && st.s === "active" && ms.goal.type === "fishup" && !this.has(h, ms.goal.item) && Math.random() < (ms.goal.chance || 0.25)) {
+this.sfx(p, "!!!", "rare");
+this.game(p, `You fish up the ${this.loot.items[ms.goal.item].name}! Someone in the graveyard will want this.`, "quest");
+this.give(p, ms.goal.item, "quest");
+}
+}
+this.petRoll(p);
+}
+
+cookTick(p, fire) {
+const h = p.hero;
+if (p.anim !== "cook") {
+if (!h.inv.some((id) => id && this.loot.items[id] && this.loot.items[id].raw)) { this.game(p, "You have nothing raw to cook. The fire looks disappointed."); return this.stopAct(p); }
+p.anim = "cook";
+this.dirty(p);
+p.skillT = 2;
+return;
+}
+if (--p.skillT > 0) return;
+p.skillT = 3;
+const slot = h.inv.findIndex((id) => id && this.loot.items[id] && this.loot.items[id].raw);
+if (slot < 0) { this.game(p, "Nothing left to burn. I mean cook."); return this.stopAct(p); }
+const fish = this.loot.fish[this.loot.items[h.inv[slot]].raw];
+const cl = this.lvl(h, "cooking");
+const bonus = Math.floor(cl / 3) + this.mods(h).cook;
+const d = worldD20();
+const total = d + bonus;
+const ok = d === 20 || (d !== 1 && total >= fish.cookDc);
+this.send(p, { t: "roll", text: `d20 ${d} +${bonus} = ${total} vs burn DC ${fish.cookDc}`, ok, d });
+if (ok) {
+h.inv[slot] = fish.cooked;
+h.ledger[fish.cooked] = (h.ledger[fish.cooked] || 0) + 1;
+this.game(p, d === 20 ? `A perfect ${this.loot.items[fish.cooked].name}. Chef's kiss. Nat 20.` : `You cook the fish. It's a ${this.loot.items[fish.cooked].name} now.`);
+if (d === 20) this.sfx(p, "SIZZLE!", "crit");
+this.xp(p, "cooking", fish.cookXp * (d === 20 ? 2 : 1));
+} else {
+h.inv[slot] = "charcoal-regret";
+h.ledger["charcoal-regret"] = (h.ledger["charcoal-regret"] || 0) + 1;
+this.game(p, d === 1 ? "Natural 1. You set the fish, the fire and a nearby bird slightly on fire." : "You burn it. Charcoal Regret, served.");
+this.xp(p, "cooking", 2);
+}
+this.touch(p);
+}
+
+pullLever(p) {
+const h = p.hero;
+if (p.leverT > Date.now()) return this.game(p, "The lever is still recovering from the last time.");
+p.leverT = Date.now() + 8000;
+const r = Math.random();
+if (r < 0.3) {
+h.hp = Math.max(1, h.hp - 1);
+this.dirty(p);
+this.sfx(p, "ZAP!", "big");
+this.game(p, "ZAP. You take 1 damage and gain wisdom. Not much wisdom.");
+this.xp(p, "badideas", 18);
+} else if (r < 0.55) {
+this.game(p, "A trapdoor opens under nobody. It closes again, disappointed.");
+this.xp(p, "badideas", 12);
+} else if (r < 0.75) {
+this.game(p, "Something rattles out of the lever's base.");
+this.give(p, worldPick(this.loot.tables.field.common), "lever");
+this.xp(p, "badideas", 10);
+} else {
+this.herald(`${h.name} pulled the lever marked DO NOT PULL. I'm adding it to their permanent record.`, p, "area");
+this.xp(p, "badideas", 15);
+}
+}
+
+// ---- items ----
+itemOp(p, slot, op) {
+const h = p.hero;
+const id = h.inv[slot];
+if (slot < 0 || slot >= 28 || !id) return;
+const it = this.loot.items[id];
+if (!it) { h.inv[slot] = null; return this.touch(p); }
+if (op === "drop") {
+h.inv[slot] = null;
+this.game(p, `You drop the ${it.name}. It's someone else's problem now.`);
+return this.touch(p);
+}
+if (op === "use") {
+if (it.heal != null) {
+if (p.eatT > 0) return;
+p.eatT = 2;
+h.inv[slot] = null;
+const max = this.maxHp(h);
+const healed = Math.min(it.heal, max - h.hp);
+h.hp += healed;
+this.dirty(p);
+this.game(p, it.heal ? `You eat the ${it.name}. It heals ${healed}.` : `You eat the ${it.name}. Crunchy. Why did you do that?`);
+if (it.bad) this.xp(p, "badideas", it.bad);
+if (p.act && p.act.k === "mon") p.atkCd = Math.max(p.atkCd, 2);
+return this.touch(p);
+}
+if (it.open) {
+h.inv[slot] = null;
+const got = this.rollTable(it.open, this.mods(h).luck + 1);
+this.game(p, `You open the ${it.name}...`);
+this.sfx(p, "?!", "big");
+if (got) this.give(p, got, "box");
+if (it.bad) this.xp(p, "badideas", it.bad);
+return this.touch(p);
+}
+}
+if ((op === "use" || op === "equip") && WORLD_SLOTS.includes(it.slot)) {
+h.inv[slot] = h.equip[it.slot];
+h.equip[it.slot] = id;
+this.game(p, `You equip the ${it.name}.${it.quirk ? " " + it.quirk : ""}`);
+if (it.bad && it.slot === "head") this.xp(p, "badideas", 3);
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+if (h.hp > this.maxHp(h)) h.hp = this.maxHp(h);
+return this.touch(p);
+}
+this.game(p, "Nothing interesting happens. The Herald yawns.");
+}
+
+openShop(p) {
+p.shopOpen = true;
+p.bankOpen = false;
+this.send(p, { t: "shop", name: this.loot.shop.name, stock: this.loot.shop.stock, rate: this.loot.shop.sellRate });
+}
+shopOp(p, m) {
+const h = p.hero;
+if (!p.shopOpen) return;
+if (m.op === "buy") {
+const row = this.loot.shop.stock.find((s) => s.id === m.id);
+if (!row) return;
+if (h.gold < row.price) return this.game(p, "Grubbins: 'No gold, no goods. That's capitalism, friend.'");
+if (this.freeSlot(h) < 0) return this.game(p, "Your bag is full.");
+h.gold -= row.price;
+this.give(p, row.id, "shop");
+this.game(p, `You buy the ${this.loot.items[row.id].name} for ${row.price} gold. Grubbins winks. That's never good.`);
+if (row.id === "mystery-box") this.xp(p, "badideas", 5);
+return this.touch(p);
+}
+if (m.op === "sell") {
+const slot = m.slot | 0;
+const id = h.inv[slot];
+const it = id && this.loot.items[id];
+if (!it) return;
+if (it.quest) return this.game(p, "Grubbins: 'That's quest stuff. Even I have standards. Small ones.'");
+const price = it.value ? Math.max(1, Math.floor(it.value * this.loot.shop.sellRate)) : 0;
+h.inv[slot] = null;
+h.gold += price;
+this.game(p, price ? `You sell the ${it.name} for ${price} gold.` : `Grubbins takes the ${it.name} off your hands. For free. He looks delighted.`);
+return this.touch(p);
+}
+}
+
+bankOp(p, m) {
+const h = p.hero;
+if (!p.bankOpen) return;
+if (m.op === "dep" || m.op === "depall") {
+const slots = m.op === "depall" ? h.inv.map((_, i) => i) : [m.slot | 0];
+for (const s of slots) {
+const id = h.inv[s];
+if (!id) continue;
+if (!h.bank[id] && Object.keys(h.bank).length >= 200) { this.game(p, "The bank chest is full of your stuff. Impressive, honestly."); break; }
+h.bank[id] = (h.bank[id] || 0) + 1;
+h.inv[s] = null;
+}
+} else if (m.op === "wd") {
+const id = String(m.id || "");
+if (!h.bank[id]) return;
+const n = Math.max(1, Math.min(28, m.n | 0 || 1));
+for (let i = 0; i < n && h.bank[id]; i++) {
+const free = this.freeSlot(h);
+if (free < 0) { this.game(p, "Your bag is full."); break; }
+h.inv[free] = id;
+if (--h.bank[id] <= 0) delete h.bank[id];
+}
+} else return;
+this.touch(p);
+this.send(p, { t: "bank", items: h.bank });
+}
+
+// ---- NPCs and missions ----
+missionGoalMet(h, ms, st) {
+const g = ms.goal;
+if (g.type === "kill") return (st.n || 0) >= g.n;
+if (g.type === "fishup") return this.has(h, g.item);
+if (g.type === "pay") return h.gold >= g.gold;
+if (g.type === "bring") {
+if (g.cooked) return h.inv.some((id) => id && this.loot.items[id] && this.loot.items[id].cooked);
+return h.inv.filter((id) => id === g.item).length >= (g.n || 1);
+}
+return false;
+}
+openTalk(p, npc) {
+const h = p.hero;
+const opts = [];
+let text = worldPick(npc.lines || ["..."]);
+if (npc.shop) opts.push({ id: "trade", label: "Trade" });
+if (npc.mission && this.missions[npc.mission]) {
+const ms = this.missions[npc.mission];
+const st = h.missions[npc.mission];
+if (!st) {
+text += " " + ms.offer;
+opts.push({ id: "accept", label: `Accept: ${ms.name}` });
+} else if (st.s === "active") {
+if (this.missionGoalMet(h, ms, st)) {
+text = ms.goal.type === "pay" ? ms.offer : "You've got it? Hand it over!";
+opts.push({ id: "turnin", label: ms.goal.type === "pay" ? `Pay ${ms.goal.gold} gold` : "Hand it over" });
+} else {
+text = ms.progress + (ms.goal.type === "kill" ? ` (${st.n || 0} of ${ms.goal.n})` : "");
+}
+}
+}
+opts.push({ id: "ask", label: "Say something..." });
+opts.push({ id: "bye", label: "Bye" });
+p.talking = npc.id;
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text, opts });
+this.toArea(h.area, { t: "say", id: "n:" + npc.id, text: text.slice(0, 90) });
+}
+option(p, npcId, opt) {
+const h = p.hero;
+const a = this.areas.get(h.area);
+const npc = a.npcs.get(npcId);
+if (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2) return;
+if (opt === "trade" && npc.shop) return this.openShop(p);
+if (opt === "bye") { p.talking = null; return; }
+const ms = npc.mission && this.missions[npc.mission];
+if (!ms) return;
+const st = h.missions[npc.mission];
+if (opt === "accept" && !st) {
+h.missions[npc.mission] = { s: "active", n: 0 };
+this.game(p, `New side mission: ${ms.name}.`, "quest");
+this.sfx(p, "QUEST!", "level");
+this.touch(p);
+return this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text: "Wonderful. " + ms.offer, opts: [{ id: "ask", label: "Say something..." }, { id: "bye", label: "Bye" }] });
+}
+if (opt === "turnin" && st && st.s === "active" && this.missionGoalMet(h, ms, st)) {
+const g = ms.goal;
+if (g.type === "pay") h.gold -= g.gold;
+if (g.type === "fishup") this.take(h, g.item, 1);
+if (g.type === "bring") {
+if (g.cooked) {
+const i = h.inv.findIndex((id) => id && this.loot.items[id] && this.loot.items[id].cooked);
+h.inv[i] = null;
+} else this.take(h, g.item, g.n || 1);
+}
+st.s = "done";
+st.at = Date.now();
+const r = ms.reward || {};
+if (r.gold) h.gold += r.gold;
+for (const id of r.items || []) this.give(p, id, "quest");
+for (const s in r.xp || {}) this.xp(p, s, r.xp[s]);
+if (r.renown) this.renown(p, r.renown);
+this.sfx(p, "QUEST DONE!", "mythic");
+this.touch(p);
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text: ms.done, opts: [{ id: "ask", label: "Say something..." }, { id: "bye", label: "Bye" }] });
+this.heraldMoment(p, "mission", { name: h.name, mission: ms.name }, `${h.name} just completed the side mission "${ms.name}" for ${npc.name}. ${ms.done}`, true);
+}
+}
+async talkAi(p, npcId, text) {
+const h = p.hero;
+const a = this.areas.get(h.area);
+const npc = a.npcs.get(npcId);
+if (!npc || !text || worldCheb(h.x, h.y, npc.x, npc.y) > 2) return;
+const now = Date.now();
+if (now - p.lastAi < 4000) return this.send(p, { t: "npcsay", npc: npc.id, name: npc.name, text: "(One thing at a time. Even ghosts need a breath.)" });
+p.lastAi = now;
+let ok = this.aiBudget(p);
+if (ok && this.env.ASK_LIMITER) {
+try { ok = (await this.env.ASK_LIMITER.limit({ key: "world:" + p.key })).success; } catch (err) {}
+}
+const fallback = () => worldPick(npc.lines || ["..."]) + " " + this.bark("tired", { name: h.name });
+if (!ok) return this.npcSay(p, npc, fallback(), true);
+this.aiSpend(p);
+this.send(p, { t: "typing", npc: npc.id });
+const ms = npc.mission && this.missions[npc.mission];
+const st = ms && h.missions[npc.mission];
+const lv = (s) => this.lvl(h, s);
+const ctx = `The player is ${h.name}, Renown level ${worldLevel(h.renown)}, Fishing ${lv("fishing")}, Cooking ${lv("cooking")}, Fighting ${lv("fighting")}, Bad Ideas ${lv("badideas")}, carrying ${h.gold} gold, died ${h.deaths || 0} times.${h.pet ? " A judgmental goose follows them." : ""}${ms ? ` Your side mission "${ms.name}": ${!st ? "not offered yet (" + ms.offer + ")" : st.s === "done" ? "they already finished it for you" : "in progress (" + ms.progress + ")"}.` : ""}${npc.shop ? " You run the shop; you sell bread, a ladle, a hat, a fishing rod, an oven mitt, a lucky pebble and mystery boxes." : ""}`;
+let reply = "";
+try {
+reply = await this.aiRun(CHAT_MODEL, `${WORLD_SYSTEM}\n\n${npc.persona}\n\n${ctx}`, text, 120);
+} catch (err) {}
+this.npcSay(p, npc, reply || fallback(), !reply);
+}
+npcSay(p, npc, text, canned) {
+if (!this.players.has(p.key)) return;
+this.send(p, { t: "npcsay", npc: npc.id, name: npc.name, text, canned: !!canned });
+this.toArea(p.hero.area, { t: "say", id: "n:" + npc.id, text: text.slice(0, 90) }, p);
+}
 }

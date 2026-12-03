@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>The Herald's World | Solos Gems</title>
+<meta name="description" content="A small live multiplayer world narrated by the Herald. Fish, cook, fight comic creatures, collect silly loot and help the ghosts of the DeathStack graveyard.">
+<link rel="canonical" href="https://solosgems.com/world">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<meta name="theme-color" content="#1b1430">
+<meta property="og:title" content="The Herald's World">
+<meta property="og:description" content="A tiny live multiplayer world narrated by the Herald. Fish, cook, fight comic creatures and collect Mythically Stupid loot.">
+<meta property="og:image" content="https://solosgems.com/images/og-default.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="world.css?v=32d63fe1">
+</head>
+<body>
+<div id="w-root">
+  <canvas id="w-canvas" aria-label="The Herald's world"></canvas>
+  <div id="w-labels" aria-hidden="true"></div>
+  <div id="w-sfx" aria-hidden="true"></div>
+
+  <div id="w-topbar">
+    <a class="w-home" href="/herald" title="Back to the Herald">&larr; Herald</a>
+    <span id="w-zone">Gemhollow</span>
+    <span id="w-online"></span>
+  </div>
+  <div id="w-narr" aria-live="polite" hidden></div>
+  <div id="w-hover" hidden></div>
+
+  <div id="w-hud">
+    <div id="w-orb" title="Hitpoints"><div id="w-orb-fill"></div><span id="w-orb-num">10</span></div>
+    <div id="w-renown" title="Renown level (account-wide)"><small>Renown</small><b id="w-renown-lvl">1</b></div>
+    <canvas id="w-mini" width="160" height="160" title="Minimap: tap to walk"></canvas>
+    <button id="w-compass" type="button" title="Face north" aria-label="Face north">N</button>
+  </div>
+  <div id="w-xpdrops" aria-hidden="true"></div>
+
+  <section id="w-chat">
+    <div class="w-chat-tabs" role="tablist">
+      <button type="button" data-f="all" class="on">All</button>
+      <button type="button" data-f="herald">Herald</button>
+      <button type="button" data-f="chat">Chat</button>
+      <button type="button" data-f="game">Game</button>
+      <button type="button" id="w-chat-min" title="Shrink chat" aria-label="Shrink chat">&#9662;</button>
+    </div>
+    <div id="w-log" role="log" aria-live="polite"></div>
+    <form id="w-chat-form" autocomplete="off">
+      <input id="w-chat-input" maxlength="140" placeholder="Say something to nearby players..." enterkeyhint="send">
+    </form>
+  </section>
+
+  <section id="w-panel">
+    <div id="w-pane" hidden>
+      <div class="w-pane-body" data-pane="inv">
+        <div class="w-pane-head"><b>Inventory</b><span id="w-gold">0 gold</span></div>
+        <div id="w-inv" class="w-grid"></div>
+      </div>
+      <div class="w-pane-body" data-pane="equip">
+        <div class="w-pane-head"><b>Equipment</b><span id="w-pet"></span></div>
+        <div id="w-equip"></div>
+        <div id="w-mods"></div>
+      </div>
+      <div class="w-pane-body" data-pane="skills">
+        <div class="w-pane-head"><b>Skills</b><span id="w-total"></span></div>
+        <div id="w-skills"></div>
+      </div>
+      <div class="w-pane-body" data-pane="ledger">
+        <div class="w-pane-head"><b>Ledger</b><span id="w-ledger-count"></span></div>
+        <div id="w-ledger" class="w-grid"></div>
+      </div>
+      <div class="w-pane-body" data-pane="quests">
+        <div class="w-pane-head"><b>Side missions</b></div>
+        <div id="w-quests"></div>
+      </div>
+    </div>
+    <nav id="w-tabs" aria-label="Panels">
+      <button type="button" data-tab="inv" title="Inventory"><span>&#127890;</span><small>Bag</small></button>
+      <button type="button" data-tab="equip" title="Equipment"><span>&#129686;</span><small>Gear</small></button>
+      <button type="button" data-tab="skills" title="Skills"><span>&#128202;</span><small>Skills</small></button>
+      <button type="button" data-tab="ledger" title="Ledger"><span>&#128214;</span><small>Ledger</small></button>
+      <button type="button" data-tab="quests" title="Side missions"><span>&#128220;</span><small>Quests</small></button>
+    </nav>
+  </section>
+
+  <section id="w-dlg" hidden>
+    <img id="w-dlg-img" alt="">
+    <div class="w-dlg-main">
+      <div class="w-dlg-name" id="w-dlg-name"></div>
+      <p id="w-dlg-text"></p>
+      <div id="w-dlg-opts"></div>
+      <form id="w-dlg-form" hidden autocomplete="off">
+        <input id="w-dlg-input" maxlength="240" placeholder="Ask anything..." enterkeyhint="send">
+        <button type="submit">Say</button>
+      </form>
+    </div>
+    <button type="button" class="w-x" id="w-dlg-x" aria-label="Close">&times;</button>
+  </section>
+
+  <section id="w-win" hidden>
+    <div class="w-win-head"><b id="w-win-title"></b><button type="button" class="w-x" id="w-win-x" aria-label="Close">&times;</button></div>
+    <div id="w-win-body"></div>
+  </section>
+
+  <div id="w-menu" hidden></div>
+  <div id="w-tip" hidden></div>
+  <div id="w-toast" hidden></div>
+
+  <section id="w-start">
+    <div class="w-start-card">
+      <h1>The Herald's World</h1>
+      <p class="w-start-sub">A tiny live world, narrated by the Herald. Fish, cook, bonk comic creatures, collect Mythically Stupid loot, and help the ghosts of the DeathStack graveyard.</p>
+      <div id="w-start-who"></div>
+      <label id="w-start-name-row">Hero name <input id="w-start-name" maxlength="16" autocomplete="nickname" placeholder="Wanderer"></label>
+      <button type="button" id="w-enter" disabled>Loading the world...</button>
+      <ul class="w-help">
+        <li><b>Walk:</b> click or tap the ground.</li>
+        <li><b>Do things:</b> click fish ripples, the fire, people, ghosts and monsters.</li>
+        <li><b>Camera:</b> drag or arrow keys to rotate; wheel or pinch to zoom.</li>
+      </ul>
+      <p class="w-start-note">No real money, nothing to buy. Be nice in chat; the ghosts are watching.</p>
+    </div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="world.js?v=a72cfcac" defer></script>
+</body>
+</html>
