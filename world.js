@@ -6796,8 +6796,17 @@ if (lab && LM && (lab.got || []).length) {
 if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "lab" }; }
 if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract: ${t.title} ${Math.round((lab.job.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "jobs" }; }
 const ready = (lab.offers || []).filter((o) => !o.why);
-if (ready.length && !lab.cur) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
 const nx = LM.find((m) => !(lab.got || []).includes(m.id));
+// the next model is the goal; contracts are how you pay for it. A trainable model or the warehouse
+// step outranks the always-full contract board, which otherwise hid the late game for good.
+const jobsTxt = ready.length ? ` ${ready.length} contract${ready.length > 1 ? "s" : ""} ready to fund it.` : "";
+if (nx && !nx.finale && !lab.cur) {
+const need = labNeedGb(nx), nd = nx.dataset && !(lab.data || []).includes(nx.id);
+if (lab.vram >= need && !nd) return { x: null, text: `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" };
+if (lab.vram >= need && nd && hero.gold >= (nx.dataset.cash || 0)) return { x: null, text: `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)`, side: false, phone: "ai", sub: "lab" };
+if (lab.vram < need && need <= 200 && ready.length) return { x: null, text: `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}).${jobsTxt}`, side: false, phone: "ai", sub: "jobs" };
+}
+if (ready.length && !lab.cur && !(nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length))) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
 if (nx && side[0] && lab.vram < labNeedGb(nx)) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 if (nx && nx.finale && !lab.cur) return { x: null, text: `Final boss: lease ${((ECON.finale || {}).gpus || 0).toLocaleString()} H100s (${money((ECON.finale || {}).lease || 0)}) and train a frontier model`, side: false, phone: "ai", sub: "lab" };
 if (nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length)) { const mg = npcs.get("mags"); return { x: mg ? Math.floor(mg.obj.position.x) : null, y: mg ? Math.floor(mg.obj.position.z) : null, text: `${nx.name} needs ${labNeedGb(nx)} GB VRAM. Your garage can't. Lease the warehouse from Mags (Rust Flats)`, side: false, npc: mg ? "mags" : "" }; }
