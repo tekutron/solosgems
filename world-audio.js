@@ -360,16 +360,30 @@ return bars;
 }
 for (const k in TRACKS) { const T = TRACKS[k]; T.id = k; T.melP = {}; for (const s in T.mel) T.melP[s] = parseMel(T.mel[s]); T.chords = {}; for (const s in T.prog) T.chords[s] = T.prog[s].map(chord); }
 
+// Street music runs through a chill pass: slower, softer kit, warm keys and flute
+// instead of saws. Chase, finale and the joke radio tracks keep their energy.
+const HYPE = { chase: 1, beer: 1, sorrow: 1, adbed: 1 };
+const SWAP = { four: "soft", fourB: "soft", bounce: "soft", saw: "sub", supersaw: "pad", organ: "rhodes", pluck: "tri" };
+const LEADSWAP = { saw: "flute", square: "bell" };
+function chill(T) {
+if (HYPE[T.id]) return T;
+return Object.assign({}, T, {
+bpm: T.bpm >= 95 ? Math.round(T.bpm * 0.76) : T.bpm, swing: Math.max(T.swing || 0, 0.15), pump: 0,
+drums: SWAP[T.drums] || T.drums, bass: SWAP[T.bass] || T.bass, keys: SWAP[T.keys] || T.keys,
+arp: SWAP[T.arp] || T.arp, lead: LEADSWAP[T.lead] || T.lead, cut: Math.min(T.cut || 1300, 1000), chill: 1
+});
+}
+
 // A Player schedules one track bar by bar into its own fader.
 class Player {
 constructor(G, id, dest, startBar) {
 const ctx = G.ctx;
-this.G = G; this.T = TRACKS[id]; this.id = id;
+this.G = G; this.T = chill(TRACKS[id]); this.id = id;
 this.fader = G.g(0, dest || G.music);
 this.bus = G.g(this.T.quiet ? 0.6 : 1, this.fader);
 this.pump = G.g(1, this.bus); // pads/bass/arps duck under the kick
-this.drum = G.g(0.85, this.bus);
-this.lead = G.g(1, this.bus);
+this.drum = G.g(this.T.chill ? 0.5 : 0.85, this.bus);
+this.lead = G.g(this.T.chill ? 0.7 : 1, this.bus);
 const T = this.T, beat = 60 / T.bpm;
 this.step = beat / 4; this.barDur = beat * 4;
 if (T.delay) {
