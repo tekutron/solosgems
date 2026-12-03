@@ -712,7 +712,7 @@ button, input { font: inherit; }
 #w-egg-pop small { display: block; opacity: .7; font-size: 11px; }
 #w-egg-pop .new { display: block; margin-top: 5px; color: #ffd23f; font-size: 11px; }
 @keyframes eggIn { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
-#w-egg-tip { position: absolute; left: 14px; bottom: calc(var(--bar, 66px) + 150px); z-index: 11; width: min(270px, calc(100vw - 28px)); background: #fbf8ee; color: #1b1b1b; font: 500 12px/1.4 "Courier New", monospace; padding: 10px 12px 14px; box-shadow: 3px 3px 0 #000; border: 1px solid #000; cursor: pointer; transform-origin: top; animation: eggPrint .6s steps(8) both; -webkit-mask: linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 6px repeat-x; mask: linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 6px repeat-x; }
+#w-egg-tip { position: absolute; left: 14px; top: 14px; z-index: 11; width: min(270px, calc(100vw - 28px)); background: #fbf8ee; color: #1b1b1b; font: 500 12px/1.4 "Courier New", monospace; padding: 10px 12px 14px; box-shadow: 3px 3px 0 #000; border: 1px solid #000; cursor: pointer; transform-origin: top; animation: eggPrint .6s steps(8) both; -webkit-mask: linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 6px repeat-x; mask: linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 6px repeat-x; }
 #w-egg-tip .h { display: block; text-align: center; font-weight: 800; letter-spacing: 2px; border-bottom: 1px dashed #555; padding-bottom: 4px; margin-bottom: 6px; font-size: 11px; }
 #w-egg-tip .f { display: block; text-align: center; margin-top: 6px; font-size: 10px; opacity: .65; }
 @keyframes eggPrint { 0% { transform: scaleY(0); } 100% { transform: scaleY(1); } }
@@ -751,7 +751,8 @@ button, input { font: inherit; }
 #w-egg-end .b span { display: inline-block; border: 1px solid #5ef2c4; padding: 6px 12px; font: 700 12px monospace; letter-spacing: 3px; color: #5ef2c4; box-shadow: 0 0 18px rgba(94, 242, 196, .35); }
 #w-egg-end button { margin-top: 18px; }
 @media (max-width: 760px) {
-  #w-egg-tip { left: 8px; bottom: calc(var(--bar, 66px) + 190px); }
+  #w-egg-tip { left: 8px; top: 132px; }
+  #w-egg-pop { top: 8px; }
   #w-egg-pop .w { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { #w-egg-pop, #w-egg-tip { animation-duration: .01s; } #w-egg-end .m span, #w-egg-end .h, #w-egg-end .b { transition-duration: .01s; } }
