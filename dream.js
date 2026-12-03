@@ -36,10 +36,11 @@
 
   // Same safe formatting as herald.js: **bold**, `code`, lists, paragraphs.
   function inline(parent, text) {
-    var parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/);
+    var parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*)/);
     parts.forEach(function (part) {
       if (/^`[^`]+`$/.test(part)) parent.appendChild(el("code", null, part.slice(1, -1)));
       else if (/^\*\*[^*]+\*\*$/.test(part)) parent.appendChild(el("strong", null, part.slice(2, -2)));
+      else if (/^\*[^*]+\*$/.test(part)) parent.appendChild(el("em", null, part.slice(1, -1)));
       else if (part) parent.appendChild(document.createTextNode(part));
     });
   }
@@ -110,27 +111,57 @@
     return box;
   }
 
+  // Lines are grouped into runs: a bold title on its own line, bullet or
+  // numbered lists, "> " callouts, "|" tables, and plain paragraphs, so a
+  // heading followed straight by a list still renders as both.
   function prose(body, text) {
-    text.split(/\n{2,}/).forEach(function (para) {
-      if (!para.trim()) return;
-      var lines = para.split("\n");
-      var isList = lines.every(function (l) { return /^\s*([-*]|\d+[.)])\s+/.test(l) || !l.trim(); });
-      if (isList) {
-        var list = el(/^\s*\d/.test(lines[0]) ? "ol" : "ul");
-        lines.forEach(function (l) {
-          if (!l.trim()) return;
+    var kind = function (l) {
+      if (!l.trim()) return "gap";
+      if (/^\s*([-*\u2022]|\d+[.)])\s+/.test(l)) return "li";
+      if (/^\s*>/.test(l)) return "quote";
+      if (/^\s*\|.*\|\s*$/.test(l)) return "table";
+      if (/^\s*\*\*[^*]+\*\*:?\s*$/.test(l)) return "head";
+      return "p";
+    };
+    var runs = [];
+    text.split("\n").forEach(function (l) {
+      var k = kind(l), last = runs[runs.length - 1];
+      if (k === "head" || k === "gap" || !last || last.k !== k) runs.push({ k: k, lines: [l] });
+      else last.lines.push(l);
+    });
+    runs.forEach(function (r) {
+      if (r.k === "gap") return;
+      if (r.k === "head") { var h = el("h3", "dr-h"); inline(h, r.lines[0].trim().replace(/^\*\*|\*\*:?$/g, "")); body.appendChild(h); return; }
+      if (r.k === "li") {
+        var list = el(/^\s*\d/.test(r.lines[0]) ? "ol" : "ul");
+        r.lines.forEach(function (l) {
           var li = el("li");
-          inline(li, l.replace(/^\s*([-*]|\d+[.)])\s+/, ""));
+          if (/^\s{2,}/.test(l)) li.className = "dr-sub";
+          inline(li, l.replace(/^\s*([-*\u2022]|\d+[.)])\s+/, ""));
           list.appendChild(li);
         });
         body.appendChild(list);
         return;
       }
+      if (r.k === "quote") {
+        var q = el("blockquote", "dr-callout");
+        r.lines.forEach(function (l, j) { if (j) q.appendChild(el("br")); inline(q, l.replace(/^\s*>\s?/, "")); });
+        body.appendChild(q);
+        return;
+      }
+      if (r.k === "table") {
+        var wrap = el("div", "dr-tablewrap"), t = el("table", "dr-table");
+        r.lines.filter(function (l) { return !/^\s*\|[\s:|-]+\|\s*$/.test(l); }).forEach(function (l, j) {
+          var tr = el("tr");
+          l.trim().replace(/^\||\|$/g, "").split("|").forEach(function (c) { var td = el(j ? "td" : "th"); inline(td, c.trim()); tr.appendChild(td); });
+          t.appendChild(tr);
+        });
+        wrap.appendChild(t);
+        body.appendChild(wrap);
+        return;
+      }
       var p = el("p");
-      lines.forEach(function (l, j) {
-        if (j) p.appendChild(el("br"));
-        inline(p, l);
-      });
+      r.lines.forEach(function (l, j) { if (j) p.appendChild(el("br")); inline(p, l); });
       body.appendChild(p);
     });
   }

@@ -56,3 +56,14 @@
 .dr.thinking .dr-orb { animation: dr-pulse 1.2s ease-in-out infinite; }
 @keyframes dr-spin { to { transform: rotate(360deg); } }
 @keyframes dr-pulse { 50% { transform: scale(1.12); box-shadow: 0 0 26px rgba(169, 155, 255, 0.95); } }
+.dr-out .dr-h { margin: 16px 0 6px; font-size: 1.08rem; color: #5ce8f0; }
+.dr-out .dr-h:first-child { margin-top: 0; }
+.dr-out ul, .dr-out ol { margin: 6px 0 10px; padding-left: 1.3em; }
+.dr-out li { margin: 3px 0; }
+.dr-out li.dr-sub { margin-left: 1.2em; list-style: circle; }
+.dr-out p { margin: 0 0 10px; }
+.dr-callout { margin: 10px 0; padding: 8px 12px; border-left: 3px solid #ffb057; background: rgba(255,176,87,0.08); border-radius: 4px; }
+.dr-tablewrap { overflow-x: auto; margin: 8px 0 12px; }
+.dr-table { border-collapse: collapse; font-size: 0.92rem; }
+.dr-table th, .dr-table td { border: 1px solid #333; padding: 5px 9px; text-align: left; vertical-align: top; }
+.dr-table th { background: rgba(169,155,255,0.12); }
