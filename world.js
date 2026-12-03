@@ -3421,7 +3421,8 @@ e.tx = x;
 e.ty = y;
 const dx = tx - e.from.x, dz = tz - e.from.z;
 if (Math.abs(dx) + Math.abs(dz) > 0.01) e.obj.rotation.y = Math.atan2(dx, dz);
-if (e.from.distanceTo(e.to) > (e.snap || 4)) { e.from = e.to.clone(); e.pos.copy(e.to); }
+// only a real jump (teleport, area change) snaps; a fast diagonal run or a car glides
+if (e.from.distanceTo(e.to) > (e.snap || 12)) { e.from = e.to.clone(); e.pos.copy(e.to); }
 }
 function newEnt(obj, x, y) {
 const e = { obj, pos: new THREE.Vector3(x + 0.5, groundY(x, y), y + 0.5), tx: x, ty: y };
@@ -7140,14 +7141,16 @@ const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), 
 let dx = fx * f + rx * s, dz = fz * f + rz * s;
 const L = Math.hypot(dx, dz);
 dx /= L; dz /= L;
-const ahead = me.info.veh ? 7 : 3;
+const ahead = me.info.veh ? 14 : 9; // far enough ahead that you never arrive and stop between updates
 let tx = me.tx, ty = me.ty;
-for (let r = ahead; r >= 1; r--) {
+// walk the ray out from you and stop at the first wall, so WASD never paths around a building
+for (let r = 1; r <= ahead; r++) {
 const x = Math.round(me.tx + 0.5 + dx * r - 0.5), y = Math.round(me.ty + 0.5 + dz * r - 0.5);
-if (legend(x, y).walk) { tx = x; ty = y; break; }
+if (!legend(x, y).walk) break;
+tx = x; ty = y;
 }
 const key = tx + "," + ty;
-if (key !== lastWalkKey || real - lastWalk > 400) {
+if (key !== lastWalkKey || real - lastWalk > 250) {
 if (key === me.tx + "," + me.ty) return;
 lastWalk = real;
 lastWalkKey = key;
