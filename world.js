@@ -5979,7 +5979,8 @@ function casOutcome(m) {
 const won = m.ret > m.bet, push = m.ret === m.bet;
 const trim = m.trim ? ` <small>(pit boss trimmed ${money(m.trim)}: daily cap)</small>` : "";
 const heat = m.heat ? ` <small>+${m.heat} Heat (dirty money)</small>` : "";
-casResult(won ? `WIN ${money(m.ret - m.bet)}${trim}${heat}` : push ? "Push: money back." : `Lost ${money(m.bet)}.`, won ? "win" : push ? "push" : "lose");
+const CAS_L = ["The house thanks you for your donation.", "Statistically, that was the plan.", "Gradient descent, but for your wallet.", "Dealer Unit 7 does a tiny victory beep.", "Your AI saw that. It's adjusting its opinion of you.", "Overfit to losing. Impressive, honestly."];
+casResult(won ? `WIN ${money(m.ret - m.bet)}${trim}${heat}` : push ? "Push: money back." : `Lost ${money(m.bet)}. <small>${CAS_L[Math.floor(Math.random() * CAS_L.length)]}</small>`, won ? "win" : push ? "push" : "lose");
 if (m.jackpot) { snd.fx("jackpot"); burst2("JACKPOT!"); chatter("casBig", 1, true); }
 else if (m.big) { snd.fx("jackpot"); burst2("BIG WIN!"); chatter("casBig", 1, true); }
 else if (won) { snd.fx("win"); chatter("casWin", 0.4); }
@@ -6892,6 +6893,7 @@ function objective() {
 if (!hero) return null;
 // in a pursuit the only objective is getting away: the best hide spot (one you're closer to than
 // any ground pursuer), or the garage door. Tapping runs you there and climbs in.
+if (chase && chase.hide === 1) return { x: null, text: `🫥 Hidden. Don't move: they give up in ${chase.lose || "a few "}s`, side: false };
 if (chase && (!chase.hide || chase.hide === 2)) { const hs = chaseHideBest(); if (hs && chase.hide === 2) return { x: hs.x, y: hs.y, text: `🚨 They saw you climb in! Get out and run${hs.wp ? " (tap)" : `: ${hs.name}`}`, side: false, obj: hs.id || "", wpKey: hs.wp ? `${hs.x},${hs.y}` : "", chase: true }; if (hs && hs.wp) return { x: hs.x, y: hs.y, text: `🚨 ${"★".repeat(chase.tier)} Every hiding spot is watched. RUN: get behind a wall (tap)`, side: false, obj: "", wpKey: `${hs.x},${hs.y}`, chase: true }; if (hs) return { x: hs.x, y: hs.y, text: `🚨 ${"★".repeat(chase.tier)} ${chase.seen ? "Break line of sight" : "Stay out of sight"}: hide in ${hs.name}`, side: false, obj: hs.id, chase: true }; }
 const side = (hero.side || []).filter((q) => q.mark);
 const pick = side.find((q) => q.id === trackId);
