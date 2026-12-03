@@ -1400,7 +1400,7 @@ for (const id of [...players.keys()]) if (!seenP.has(id) && id !== myId) removeP
 }
 for (const [id, x, y, hp, max, anim] of m.p) {
 const e = players.get(id);
-if (!e) { addPlayer({ id, name: "...", x, y, hp, max, anim }); continue; }
+if (!e) { addPlayer({ id, name: "...", x, y, hp, max, anim }); send({ t: "who", id }); continue; }
 lerpEnt(e, x, y);
 if (e.hp !== hp && id !== myId && hp < max) { e.hp = hp; e.max = max; hpbar(e); }
 e.hp = hp;
@@ -1416,6 +1416,7 @@ e.max = max;
 setMonDead(e, dead);
 if (!dead) lerpEnt(e, x, y);
 }
+if (m.on) totalOnline = m.on;
 updateOnline();
 return;
 }
@@ -1506,9 +1507,10 @@ case "kicked": wantClose = true; game(m.why); return;
 case "pong": return;
 }
 }
+let totalOnline = 0;
 function updateOnline() {
 online = players.size;
-$("#w-online").textContent = `${online} here`;
+$("#w-online").textContent = `${online} nearby${totalOnline > online ? ` · ${totalOnline} online` : ""}`;
 }
 
 // ---------- boot ----------

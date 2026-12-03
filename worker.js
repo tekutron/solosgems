@@ -4218,6 +4218,14 @@ case "stop":
 this.stopAct(p);
 p.path = [];
 return;
+case "who": {
+// The page saw someone walk into view it has no name card for.
+for (const k of a.keys) {
+const q = this.players.get(k);
+if (q && q.id === (m.id | 0)) return this.send(p, { t: "pinfo", p: this.pub(q) });
+}
+return;
+}
 case "act": {
 const k = m.k, id = m.id;
 if (k === "mon") {
@@ -4310,13 +4318,14 @@ if ((full || q.d) && worldCheb(q.hero.x, q.hero.y, h.x, h.y) <= WORLD_VIEW) pl.p
 for (const m of a.mons) {
 if ((full || m.d) && worldCheb(m.x, m.y, h.x, h.y) <= WORLD_VIEW) ml.push([m.id, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]);
 }
-if (pl.length || ml.length) this.send(p, { t: "tick", n: this.tickN, full, p: pl, m: ml });
+if (pl.length || ml.length || full) this.send(p, { t: "tick", n: this.tickN, full, p: pl, m: ml, on: full ? this.players.size : undefined });
 if (p.privDirty) { p.privDirty = false; this.send(p, { t: "me", hero: this.priv(p) }); }
 }
 for (const p of ps) p.d = false;
 for (const m of a.mons) m.d = false;
 }
-if (this.tickN % 25 === 0) for (const p of this.players.values()) if (p.saveDirty) this.save(p);
+// Save changed heroes every 3 seconds, so a restart (a deploy) loses little.
+if (this.tickN % 5 === 0) for (const p of this.players.values()) if (p.saveDirty) this.save(p);
 }
 
 playerTick(p) {
