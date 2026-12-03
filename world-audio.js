@@ -217,6 +217,11 @@ mg.gain.setValueAtTime(f * 3, t); mg.gain.exponentialRampToValueAtTime(f * 0.1, 
 mo.connect(mg); mg.connect(c.frequency);
 const e = E(G, t, 0.002, 0.1 * v, 0, Math.max(0.5, d * 1.5)); c.connect(e); e.connect(out); play(c, t, d * 1.5 + 0.5); play(mo, t, d * 1.5 + 0.5);
 },
+// mellow electric-piano lead: soft hit that fades, no vibrato
+ep(G, out, t, m, d, v) {
+const f = mtof(m), o = O(G, "sine", f, t), o2 = O(G, "triangle", f * 2, t), e = E(G, t, 0.008, 0.11 * v, 0, Math.min(1.6, d + 0.4)), e2 = E(G, t, 0.004, 0.02 * v, 0, 0.25);
+o.connect(e); e.connect(out); o2.connect(e2); e2.connect(out); play(o, t, d + 0.5); play(o2, t, 0.3);
+},
 flute(G, out, t, m, d, v) {
 const f = mtof(m), o = O(G, "triangle", f, t), o2 = O(G, "sine", f * 2, t), e = E(G, t, 0.06, 0.09 * v, d - 0.1, 0.18), e2 = E(G, t, 0.06, 0.015 * v, d - 0.1, 0.18);
 vib(G, o, t, 4.8, f * 0.01, 0.3).start(t); o.connect(e); e.connect(out); o2.connect(e2); e2.connect(out); play(o, t, d + 0.25); play(o2, t, d + 0.25);
@@ -364,13 +369,13 @@ for (const k in TRACKS) { const T = TRACKS[k]; T.id = k; T.melP = {}; for (const
 // instead of saws. Chase, finale and the joke radio tracks keep their energy.
 const HYPE = { chase: 1, beer: 1, sorrow: 1, adbed: 1 };
 const SWAP = { four: "soft", fourB: "soft", bounce: "soft", saw: "sub", supersaw: "pad", organ: "rhodes", pluck: "tri" };
-const LEADSWAP = { saw: "flute", square: "bell" };
+const LEADSWAP = { saw: "ep", square: "ep", flute: "ep", melodica: "ep", bell: "bell" };
 function chill(T) {
 if (HYPE[T.id]) return T;
 return Object.assign({}, T, {
 bpm: T.bpm >= 95 ? Math.round(T.bpm * 0.76) : T.bpm, swing: Math.max(T.swing || 0, 0.15), pump: 0,
 drums: SWAP[T.drums] || T.drums, bass: SWAP[T.bass] || T.bass, keys: SWAP[T.keys] || T.keys,
-arp: SWAP[T.arp] || T.arp, lead: LEADSWAP[T.lead] || T.lead, cut: Math.min(T.cut || 1300, 1000), chill: 1
+arp: SWAP[T.arp] || T.arp, lead: LEADSWAP[T.lead] || T.lead, glide: 0, drop: T.lead === "bell" ? 0 : 12, cut: Math.min(T.cut || 1300, 1000), chill: 1
 });
 }
 
@@ -486,7 +491,7 @@ if (i % 4 === 2) this.send(node);
 // lead
 if (S.l && T.lead && T.melP[S.l]) {
 const ph = T.melP[S.l][inPhrase] || [];
-const up = (S.up || (pass % 2 === 1 && s === "A" && R() < 0.5)) ? 12 : 0;
+const up = T.chill ? -(T.drop || 0) : (S.up || (pass % 2 === 1 && s === "A" && R() < 0.5)) ? 12 : 0;
 const soft = S.soft ? 0.55 : 1;
 for (const nt of ph) {
 const node = this.G.g(1, this.lead);
