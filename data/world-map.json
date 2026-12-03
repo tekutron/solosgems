@@ -5,12 +5,12 @@
  "w": 96,
  "h": 96,
  "spawn": [
-  30,
-  52
+  11,
+  50
  ],
  "respawn": [
-  30,
-  52
+  11,
+  50
  ],
  "more": [],
  "exits": [],
@@ -508,15 +508,6 @@
    ]
   },
   {
-   "id": "stall2",
-   "type": "stall",
-   "x": 74,
-   "y": 21,
-   "name": "Grubbins' Liberation Stall",
-   "minStep": 4,
-   "examine": "Grubbins moved in the second the Lich fell. Same junk, better view."
-  },
-  {
    "id": "shrine",
    "type": "poi",
    "x": 24,
@@ -667,6 +658,180 @@
    "art": "vent",
    "examine": "Warm steam that smells like noodles and despair.",
    "text": "You stand in the steam vent. Your pores open. Your soul does not."
+  },
+  {
+   "id": "garage",
+   "type": "garage",
+   "x": 9,
+   "y": 48,
+   "art": "garage",
+   "name": "Your Garage",
+   "examine": "Mom's garage. Smells like motor oil and broken dreams. Your future data center."
+  },
+  {
+   "id": "sc-ew1",
+   "type": "scav",
+   "src": "ewaste",
+   "x": 15,
+   "y": 52,
+   "art": "scav-ewaste",
+   "name": "E-Waste Pile"
+  },
+  {
+   "id": "sc-ew2",
+   "type": "scav",
+   "src": "ewaste",
+   "x": 29,
+   "y": 59,
+   "art": "scav-ewaste",
+   "name": "Dumpster of Dead Laptops"
+  },
+  {
+   "id": "sc-ew3",
+   "type": "scav",
+   "src": "ewaste",
+   "x": 10,
+   "y": 66,
+   "art": "scav-ewaste",
+   "name": "Soggy E-Waste Heap"
+  },
+  {
+   "id": "sc-gr1",
+   "type": "scav",
+   "src": "grave",
+   "x": 20,
+   "y": 15,
+   "art": "scav-grave",
+   "name": "Dead-Tool Grave"
+  },
+  {
+   "id": "sc-gr2",
+   "type": "scav",
+   "src": "grave",
+   "x": 14,
+   "y": 19,
+   "art": "scav-grave",
+   "name": "Dead-Tool Grave"
+  },
+  {
+   "id": "sc-gr3",
+   "type": "scav",
+   "src": "grave",
+   "x": 25,
+   "y": 11,
+   "art": "scav-grave",
+   "name": "Dead-Tool Grave"
+  },
+  {
+   "id": "sc-dr1",
+   "type": "scav",
+   "src": "drone",
+   "x": 64,
+   "y": 41,
+   "art": "scav-drone",
+   "name": "Crashed Drone"
+  },
+  {
+   "id": "sc-dr2",
+   "type": "scav",
+   "src": "drone",
+   "x": 82,
+   "y": 50,
+   "art": "scav-drone",
+   "name": "Crashed Drone"
+  },
+  {
+   "id": "sc-dr3",
+   "type": "scav",
+   "src": "drone",
+   "x": 86,
+   "y": 20,
+   "art": "scav-drone",
+   "name": "Crashed Compliance Drone"
+  },
+  {
+   "id": "sc-sv1",
+   "type": "scav",
+   "src": "scrap",
+   "x": 70,
+   "y": 66,
+   "art": "scav-scrap",
+   "name": "Scrapped Server Rack"
+  },
+  {
+   "id": "sc-sv2",
+   "type": "scav",
+   "src": "scrap",
+   "x": 62,
+   "y": 84,
+   "art": "scav-scrap",
+   "name": "Scrapped Server Rack"
+  },
+  {
+   "id": "sc-sv3",
+   "type": "scav",
+   "src": "scrap",
+   "x": 87,
+   "y": 65,
+   "art": "scav-scrap",
+   "name": "Server Graveyard Heap"
+  },
+  {
+   "id": "sc-ew4",
+   "type": "scav",
+   "src": "ewaste",
+   "x": 40,
+   "y": 86,
+   "art": "scav-ewaste",
+   "name": "Cable Spaghetti Mountain"
+  },
+  {
+   "id": "drop-m",
+   "type": "drop",
+   "x": 31,
+   "y": 54,
+   "art": "drop",
+   "name": "Dead Drop: Busted Newsbox"
+  },
+  {
+   "id": "drop-s",
+   "type": "drop",
+   "x": 16,
+   "y": 80,
+   "art": "drop",
+   "name": "Dead Drop: Bait Cooler"
+  },
+  {
+   "id": "drop-y",
+   "type": "drop",
+   "x": 66,
+   "y": 73,
+   "art": "drop",
+   "name": "Dead Drop: Hollow Tire"
+  },
+  {
+   "id": "drop-w",
+   "type": "drop",
+   "x": 75,
+   "y": 45,
+   "art": "drop",
+   "name": "Dead Drop: Rusty Mailbox"
+  },
+  {
+   "id": "drop-c",
+   "type": "drop",
+   "x": 28,
+   "y": 21,
+   "art": "drop",
+   "name": "Dead Drop: Hollow Headstone"
+  },
+  {
+   "id": "drop-p",
+   "type": "drop",
+   "x": 86,
+   "y": 14,
+   "art": "drop",
+   "name": "Dead Drop: Corporate Shredder Bin"
   }
  ],
  "npcs": [
@@ -683,8 +848,7 @@
     "Ah, a customer. Or an adventurer. Hard to tell before they've died once.",
     "I narrate. You do the walking. In the rain. It's a good system.",
     "Need a side quest? Bring me something cooked that isn't charcoal."
-   ],
-   "mission": "first-meal"
+   ]
   },
   {
    "id": "grubbins",
@@ -700,7 +864,8 @@
     "Psst. Wanna buy a hat? It's a question hat. Very fashionable.",
     "All sales final. All refunds imaginary.",
     "Mystery boxes! What's inside? A mystery! That's the product."
-   ]
+   ],
+   "supplier": "grubbins"
   },
   {
    "id": "ghost-pin",
@@ -754,94 +919,34 @@
    "mission": "pay-what-you-want"
   },
   {
-   "id": "golem",
-   "name": "Firewall Golem",
-   "x": 21,
-   "y": 9,
-   "look": "golem",
-   "color": "#ff7a1a",
-   "img": "images/game/game-golemglitch.svg",
-   "battle": "firewall-golem",
-   "persona": "You are a Firewall Golem: a huge stone-and-steel guardian with orange firewall flames. You speak in short error messages and port numbers, and you are grumpy but honorable.",
-   "lines": [
-    "ACCESS DENIED.",
-    "PORT 443: CLOSED TO YOU SPECIFICALLY."
-   ]
-  },
-  {
-   "id": "duckboss",
-   "name": "Duck of Infinite Context",
-   "x": 81,
-   "y": 72,
-   "look": "bigduck",
-   "color": "#ffd84a",
-   "img": "images/game/game-swamp.svg",
-   "battle": "duck-boss",
-   "persona": "You are the Duck of Infinite Context, a gigantic robo-duck that remembers everything and gets all of it slightly wrong. You confidently cite sources that don't exist.",
-   "lines": [
-    "QUACK (citation needed).",
-    "As I said in a conversation we never had..."
-   ]
-  },
-  {
-   "id": "lich",
-   "name": "Quarterly Lich",
-   "x": 80,
-   "y": 17,
-   "look": "lich",
-   "color": "#b44dff",
-   "img": "images/game/game-gate.svg",
-   "battle": "lich",
-   "persona": "You are the Quarterly Lich, the undead CEO of the OmniGuild corporate wizard guild. You speak only in corporate jargon (synergy, circle back, right-size) and are pompous but harmless in conversation.",
-   "lines": [
-    "Let's take this offline.",
-    "Your existence is not aligned with our quarterly goals."
-   ]
-  },
-  {
    "id": "sparky",
-   "name": "Sparky the Bridge Goblin",
+   "name": "Sparky's Parts",
    "x": 45,
    "y": 45,
    "look": "merchant",
    "color": "#ffb020",
-   "minStep": 2,
    "img": "images/game/game-market.svg",
    "persona": "You are Sparky, a hyper, foul-mouthed goblin electrician who just welded the canal bridge back together after the Firewall Golem went down. You are proud, twitchy and covered in soot.",
    "lines": [
     "Bridge is fixed! Mostly. Don't jump on it.",
     "I welded that thing with a toaster and spite. You're welcome."
-   ]
-  },
-  {
-   "id": "bouncer",
-   "name": "Gate Drone",
-   "x": 71,
-   "y": 33,
-   "look": "ghost",
-   "color": "#b44dff",
-   "maxStep": 2,
-   "img": "images/game/game-gate.svg",
-   "persona": "You are an OmniGuild security drone at the plaza gate. You speak in clipped corporate security phrases and refuse entry to everyone without an appointment.",
-   "lines": [
-    "NO APPOINTMENT. NO ENTRY.",
-    "Please step back from the synergy perimeter."
-   ]
+   ],
+   "supplier": "sparky"
   },
   {
    "id": "intern",
-   "name": "Freed Intern",
+   "name": "The Freed Intern",
    "x": 77,
    "y": 23,
    "look": "merchant",
    "color": "#22e8ff",
-   "minStep": 4,
    "img": "images/game/game-gate.svg",
    "persona": "You are a former OmniGuild intern, freed when the Quarterly Lich fell. You are giddy, sleep-deprived and swear with joy about never attending another standup.",
    "lines": [
     "No more standups. NO MORE STANDUPS!",
     "The tower lights are out. Best day of my damn life."
-   ]
+   ],
+   "supplier": "intern"
   },
   {
    "id": "moxie",
@@ -856,7 +961,8 @@
    "lines": [
     "Got work if you've got legs.",
     "Deliveries, pickups, crimes. I mean chores."
-   ]
+   ],
+   "buyer": "courier"
   },
   {
    "id": "pete",
@@ -871,7 +977,8 @@
    "lines": [
     "The canal talks to me. Mostly insults.",
     "Need a hand? I need a hand. I lost one to an eel."
-   ]
+   ],
+   "buyer": "ghoul"
   },
   {
    "id": "rivet",
@@ -886,7 +993,8 @@
    "lines": [
     "Wanna make some scrap? Or become scrap?",
     "I fix cars. I don't fix people. Bring me parts."
-   ]
+   ],
+   "buyer": "ghoul"
   },
   {
    "id": "deb",
@@ -901,32 +1009,113 @@
    "lines": [
     "I quit OmniGuild. Well, I ran away screaming. Same thing.",
     "Do this for me and I won't audit you."
-   ]
+   ],
+   "buyer": "suit"
+  },
+  {
+   "id": "vex",
+   "name": "Vex the Burnt-Out Coder",
+   "x": 20,
+   "y": 52,
+   "look": "citizen",
+   "color": "#22e8ff",
+   "wander": 6,
+   "buyer": "coder",
+   "lines": []
+  },
+  {
+   "id": "glo",
+   "name": "Glo-Stick Gary",
+   "x": 21,
+   "y": 77,
+   "look": "citizen",
+   "color": "#ff2ec4",
+   "wander": 6,
+   "buyer": "raver",
+   "lines": []
+  },
+  {
+   "id": "brad",
+   "name": "Brad from OmniGuild",
+   "x": 80,
+   "y": 26,
+   "look": "citizen",
+   "color": "#ffd23f",
+   "wander": 6,
+   "buyer": "suit",
+   "lines": []
+  },
+  {
+   "id": "rusty",
+   "name": "Rustbucket",
+   "x": 69,
+   "y": 66,
+   "look": "citizen",
+   "color": "#ff7a1a",
+   "wander": 6,
+   "buyer": "ghoul",
+   "lines": []
+  },
+  {
+   "id": "lilbyte",
+   "name": "Lil Byte",
+   "x": 69,
+   "y": 45,
+   "look": "citizen",
+   "color": "#a6ff2e",
+   "wander": 6,
+   "buyer": "coder",
+   "lines": []
+  },
+  {
+   "id": "nana",
+   "name": "Nana Neon",
+   "x": 42,
+   "y": 55,
+   "look": "citizen",
+   "color": "#b44dff",
+   "wander": 6,
+   "buyer": "raver",
+   "lines": []
+  },
+  {
+   "id": "clippy",
+   "name": "Ghost of Clippy",
+   "x": 19,
+   "y": 22,
+   "look": "ghost",
+   "color": "#ffd84a",
+   "wander": 6,
+   "buyer": "ghost",
+   "lines": []
+  },
+  {
+   "id": "kai",
+   "name": "Kai the Day Trader",
+   "x": 36,
+   "y": 47,
+   "look": "citizen",
+   "color": "#3dff8a",
+   "wander": 6,
+   "buyer": "suit",
+   "lines": []
+  },
+  {
+   "id": "doc",
+   "name": "Doc Glitch",
+   "x": 18,
+   "y": 75,
+   "look": "citizen",
+   "color": "#3dffb4",
+   "supplier": "doc",
+   "lines": [
+    "Doc Glitch. Not a real doctor. Not a real glitch either. Cash only.",
+    "Fresh batch. Lab-grown in a bathtub that's mostly clean."
+   ],
+   "persona": "You are Doc Glitch, a twitchy back-alley chemist in the Flooded Slums who brews fictional cyberpunk stims (Overclock, Lag, Patch, Dopamine Drip). You are paranoid, funny and proud of your bathtub lab. Never describe real drugs or real recipes."
   }
  ],
  "missions": {
-  "first-meal": {
-   "name": "The Herald's First Edible Thing",
-   "npc": "herald",
-   "goal": {
-    "type": "bring",
-    "cooked": true,
-    "n": 1
-   },
-   "offer": "Bring me one cooked fish. Not charcoal. Fish. Catch it in the canal, cook it at the fire by the square.",
-   "progress": "Still waiting on that cooked fish. Charcoal does not count, no matter how you plate it.",
-   "done": "An actual cooked fish! I'm moved. Mildly. Here, wear this badge and tell people you work for me.",
-   "reward": {
-    "gold": 30,
-    "items": [
-     "intern-badge"
-    ],
-    "xp": {
-     "cooking": 60
-    },
-    "renown": 80
-   }
-  },
   "lost-pin": {
    "name": "The Lost Lapel Pin",
    "npc": "ghost-pin",
@@ -1037,54 +1226,6 @@
    "count": 3
   }
  ],
- "main": {
-  "name": "The Glitch Below the Tower",
-  "offer": "Psst. The DeathStack servers keep rebooting, the ducks are hallucinating harder than usual and OmniGuild Tower is humming. I smell a glitch. Want the main quest?",
-  "start": "Start at the Server Cemetery, up the north road. The Firewall Golem guards the spire; the Ghost of Tay saw it. Main fights are turn-based: read its next move and Guard when it winds up. Each win changes the map.",
-  "after": "You beat the Quarterly Lich. The Undercity is safe until next quarter. Spend your tree points; I'll find you more trouble.",
-  "steps": [
-   null,
-   {
-    "goal": "Defeat the Firewall Golem in the Server Cemetery.",
-    "herald": "North road, to the Server Cemetery. The Firewall Golem is by the glowing spire. Beat it and the canal bridge gets fixed.",
-    "hints": {
-     "ghost-tay": "The Firewall Golem woke up and won't let anyone near the root rack! It's by the back fence. Go get it!",
-     "ghost-pin": "Something by the back racks is running HOT. Even hotter than me."
-    },
-    "marker": [
-     21,
-     9
-    ]
-   },
-   {
-    "goal": "Defeat the Duck of Infinite Context in the far Scrapyard.",
-    "herald": "The bridge east is fixed. Cross the canal, follow the dirt road to the crashed airship in the Scrapyard. A Duck of Infinite Context lives in the wreck.",
-    "hints": {
-     "ghost-tay": "The Golem's logs point to the Scrapyard. A duck. A huge one.",
-     "grubbins": "Big duck down in the Scrapyard. Bad for business. Good for selling bread."
-    },
-    "marker": [
-     81,
-     72
-    ]
-   },
-   {
-    "goal": "Defeat the Quarterly Lich at the OmniGuild Tower gate, east across the bridge.",
-    "herald": "The plaza gate is open. Take the road north through the Rust Flats to OmniGuild Plaza and punch the Quarterly Lich in its quarterly face.",
-    "hints": {
-     "ghost-neeva": "The Lich is the one who made everything 'free with ads'. Please hit it once for me."
-    },
-    "marker": [
-     80,
-     17
-    ]
-   }
-  ],
-  "marker0": [
-   24,
-   47
-  ]
- },
  "neon": [
   {
    "text": "HERALD'S BAR",
@@ -1141,7 +1282,7 @@
    "w": 5
   }
  ],
- "version": 2,
+ "version": 3,
  "hmap": [
   "000000000000111111111111110000000000000000000000000000000000000000000000000000000000000000000000",
   "000000000001111111111111111000000000000000000000000000000000000000000000000000000000000000000000",
@@ -1710,122 +1851,7 @@
    "h": 4
   }
  ],
- "gates": [
-  {
-   "id": "bridge",
-   "step": 2,
-   "tiles": [
-    [
-     50,
-     45
-    ],
-    [
-     51,
-     45
-    ],
-    [
-     52,
-     45
-    ],
-    [
-     53,
-     45
-    ],
-    [
-     54,
-     45
-    ],
-    [
-     50,
-     46
-    ],
-    [
-     51,
-     46
-    ],
-    [
-     52,
-     46
-    ],
-    [
-     53,
-     46
-    ],
-    [
-     54,
-     46
-    ],
-    [
-     50,
-     47
-    ],
-    [
-     51,
-     47
-    ],
-    [
-     52,
-     47
-    ],
-    [
-     53,
-     47
-    ],
-    [
-     54,
-     47
-    ],
-    [
-     51,
-     48
-    ],
-    [
-     52,
-     48
-    ],
-    [
-     53,
-     48
-    ],
-    [
-     54,
-     48
-    ],
-    [
-     55,
-     48
-    ]
-   ],
-   "closed": "The bridge is busted. Sparks, missing plates and a sign: CLOSED BY ORDER OF THE FIREWALL. Beat the Golem first."
-  },
-  {
-   "id": "plaza-gate",
-   "step": 3,
-   "tiles": [
-    [
-     71,
-     28
-    ],
-    [
-     71,
-     29
-    ],
-    [
-     72,
-     29
-    ],
-    [
-     73,
-     30
-    ],
-    [
-     74,
-     30
-    ]
-   ],
-   "closed": "A laser gate hums across the road: OMNIGUILD STAFF ONLY. Something big in the Scrapyard holds the key."
-  }
- ],
+ "gates": [],
  "vehicles": [
   {
    "id": "car-market",

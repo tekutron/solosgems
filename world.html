@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>The Herald's World | Solos Gems</title>
-<meta name="description" content="A small live multiplayer D&amp;D cyberpunk world narrated by the Herald. Fish in coolant, fight goblin hackers, collect silly loot, beat the Quarterly Lich and help the ghosts of the DeathStack server cemetery.">
+<title>Octane | Solos Gems</title>
+<meta name="description" content="Octane: a live multiplayer cyberpunk AI-builder. Hustle black-market tech and fictional stims, scavenge parts, build a garage data center and raise a bootleg AI while the Herald roasts you.">
 <link rel="canonical" href="https://solosgems.com/world">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 <meta name="theme-color" content="#0a0816">
-<meta property="og:title" content="The Herald's World">
-<meta property="og:description" content="A tiny live multiplayer D&amp;D cyberpunk world narrated by the Herald. Neon, rain, goblin hackers and Mythically Stupid loot.">
+<meta property="og:title" content="Octane">
+<meta property="og:description" content="Hustle, scavenge, build a garage data center and raise a bootleg AI. A live rated-R cyberpunk game narrated by the Herald.">
 <meta property="og:image" content="https://solosgems.com/images/og-default.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=b307b2e9">
+<link rel="stylesheet" href="world.css?v=6272b507">
 </head>
 <body>
 <div id="w-root">
-  <canvas id="w-canvas" aria-label="The Herald's world"></canvas>
+  <canvas id="w-canvas" aria-label="Octane game world"></canvas>
   <div id="w-labels" aria-hidden="true"></div>
   <div id="w-sfx" aria-hidden="true"></div>
   <div id="w-flash" aria-hidden="true"></div>
@@ -48,10 +48,19 @@
       <button type="button" id="w-rain" title="Rain on/off">RAIN</button>
       <button type="button" id="w-joybtn" title="On-screen joystick">STICK</button>
     </div>
+    <label class="w-set-vol">Herald <select id="w-ear"><option value="chatty">Chatty</option><option value="normal">Normal</option><option value="off">Shut up</option></select></label>
     <label class="w-set-vol">Volume <input type="range" id="w-vol" min="0" max="100" value="35"></label>
     <button type="button" id="w-tips-again">Show the tips again</button>
     <p>WASD move &middot; Q/E turn &middot; M map &middot; 1-4 skills &middot; Enter chat</p>
   </div>
+  <button type="button" id="w-biz" hidden title="Your hustle: cash, stash, parts, compute and Heat. Tap for your phone.">
+    <span class="b-cash" id="w-b-cash">$0</span>
+    <span class="b-it" title="Product in your stash">&#128230;<b id="w-b-stash">0</b></span>
+    <span class="b-it" title="Computer parts">&#9881;&#65039;<b id="w-b-parts">0</b></span>
+    <span class="b-it b-tf" title="Compute online (TFLOPS)">&#129504;<b id="w-b-tf">0</b></span>
+    <span class="b-heat" title="Heat: how hard OmniGuild Compliance is looking for you"><i id="w-b-heatfill"></i><em id="w-b-heat">Heat 0</em></span>
+    <span class="b-clock" id="w-b-clock"></span>
+  </button>
   <div id="w-track" hidden><i id="w-track-arrow">&#10148;</i><span id="w-track-text"></span><b id="w-track-dist"></b></div>
   <div id="w-edge" hidden>&#10148;</div>
   <div id="w-nogo" aria-hidden="true">&#10006; Can't go there</div>
@@ -87,8 +96,18 @@
       <div class="w-pane-head"><b>Ledger</b><span id="w-ledger-count"></span></div>
       <div id="w-ledger" class="w-grid"></div>
     </div>
+    <div class="w-pane-body" data-pane="phone">
+      <div class="w-pane-head"><b>Burner Phone</b><span id="w-ph-clock"></span></div>
+      <div class="w-ph-tabs" id="w-ph-tabs">
+        <button type="button" data-ph="orders" class="on">Orders</button>
+        <button type="button" data-ph="stash">Stash</button>
+        <button type="button" data-ph="ai">AI</button>
+        <button type="button" data-ph="news">News</button>
+      </div>
+      <div id="w-phone"></div>
+    </div>
     <div class="w-pane-body" data-pane="quests">
-      <div class="w-pane-head"><b>Quests</b></div>
+      <div class="w-pane-head"><b>Odd Jobs</b></div>
       <div id="w-quests"></div>
     </div>
   </section>
@@ -121,10 +140,12 @@
     </div>
     <nav class="w-tabs" aria-label="Panels">
       <button type="button" data-tab="inv" title="Bag"><span>&#127890;</span><small>Bag</small></button>
-      <button type="button" data-tab="quests" title="Quests"><span>&#128220;</span><small>Quests</small></button>
+      <button type="button" data-tab="phone" title="Burner phone: orders, stash, your AI"><span>&#128241;</span><small>Phone</small></button>
+      <button type="button" id="w-garage-btn" title="Your garage data center"><span>&#127968;</span><small>Garage</small></button>
     </nav>
     <button type="button" id="w-more-btn" class="w-morebtn" title="More: gear, skills, tree, ledger"><span>&#9776;</span><small>More</small></button>
     <div id="w-more" class="w-tabs w-more-pop" hidden>
+      <button type="button" data-tab="quests" title="Odd jobs from the ghosts"><span>&#128220;</span><small>Jobs</small></button>
       <button type="button" data-tab="equip" title="Gear"><span>&#129686;</span><small>Gear</small></button>
       <button type="button" data-tab="skills" title="Skills"><span>&#128202;</span><small>Skills</small></button>
       <button type="button" data-tab="tree" title="Skill tree"><span>&#127795;</span><small>Tree</small></button>
@@ -163,6 +184,15 @@
     </div>
   </section>
 
+  <section id="w-garage" hidden>
+    <div class="w-g-head"><b id="w-g-title">Mom's Garage</b><span id="w-g-sub"></span><button type="button" id="w-g-heat" class="w-g-tog" title="Heat-map overlay">&#127777;&#65039; Heat map</button><button type="button" class="w-g-x" id="w-g-x" aria-label="Leave the garage">Leave &#10005;</button></div>
+    <div class="w-g-stats" id="w-g-stats"></div>
+    <div class="w-g-bott" id="w-g-bott"></div>
+    <div class="w-g-stage" id="w-g-stage"><canvas id="w-g-c" width="232" height="176"></canvas><div id="w-g-labels"></div></div>
+    <div class="w-g-info" id="w-g-info"></div>
+    <div class="w-g-pal" id="w-g-pal"></div>
+  </section>
+
   <section id="w-win" hidden>
     <div class="w-win-head"><b id="w-win-title"></b><button type="button" class="w-x" id="w-win-x" aria-label="Close">&times;</button></div>
     <div id="w-win-body"></div>
@@ -174,17 +204,18 @@
 
   <section id="w-start">
     <div class="w-start-card">
-      <h1>The Herald's World</h1>
-      <p class="w-start-sub">A grimy live D&amp;D-cyberpunk world with a foul-mouthed wizard in your ear. Fish in glowing coolant, beat the oil out of goblin hackers, loot Mythically Stupid junk, help the holo-ghosts of the DeathStack server cemetery and take down the Quarterly Lich.</p>
+      <h1 id="w-title">Octane</h1>
+      <p class="w-start-sub">Build your own AI empire from your mom's garage. Hustle stolen GPUs, bootleg models and fictional stims, dig computer parts out of e-waste and dead-AI graves, wire up server racks, dodge OmniGuild Compliance drones and raise a bootleg AI. A foul-mouthed wizard narrates every bad decision.</p>
       <div id="w-start-who"></div>
       <label id="w-start-name-row">Hero name <input id="w-start-name" maxlength="16" autocomplete="nickname" placeholder="Wanderer"></label>
       <button type="button" id="w-enter" disabled>Loading the world...</button>
       <ul class="w-help">
-        <li><b>Walk:</b> click or tap the ground. <b>Do things:</b> click ripples, fires, people, ghosts and monsters.</li>
-        <li><b>Fight:</b> click a monster, then hit <b>1</b> Strike and <b>2</b> Dodge. Boss fights are turn-based.</li>
+        <li><b>Walk:</b> click or tap the ground. <b>Hustle:</b> buy from suppliers, sell to people with a <b>$</b> tag.</li>
+        <li><b>Build:</b> scavenge parts, then open your <b>Garage</b> and give each rack power, cooling and network.</li>
+        <li><b>Heat:</b> deals and noise raise it. Too much and Compliance drones come. Hide in your garage.</li>
         <li><b>Camera:</b> drag or arrow keys to rotate; wheel or pinch to zoom.</li>
       </ul>
-      <p class="w-start-rated"><b>18+</b> Rated R for mature humor: swearing, crude jokes and cartoon violence (sparks, oil and ketchup-red splats).</p>
+      <p class="w-start-rated"><b>18+</b> Rated R: swearing, crude jokes, cartoon violence and a black market of entirely made-up cyberpunk stims.</p>
       <p class="w-start-note">No real money, nothing to buy. Be decent in chat; the ghosts are watching.</p>
     </div>
   </section>
@@ -196,6 +227,6 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=c84db47d" defer></script>
+<script src="world.js?v=4bf48224" defer></script>
 </body>
 </html>

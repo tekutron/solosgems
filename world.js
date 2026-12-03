@@ -1,4 +1,4 @@
-// The Herald's world (world.html): a small live 3D world. The server (the
+// Octane (world.html, formerly the Herald's world): a small live 3D world. The server (the
 // WorldRoom Durable Object at /api/world/ws) decides everything; this page
 // draws the map from data/world-map.json, the items from data/world-loot.json,
 // and animates whatever the server says happened.
@@ -7,7 +7,10 @@
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const SKILLS = [["fishing", "Fishing", "🎣"], ["cooking", "Cooking", "🍳"], ["fighting", "Fighting", "⚔️"], ["badideas", "Bad Ideas", "💡"]];
+// The game's name lives here (and as WORLD_GAME in worker.js); the static
+// <title> and meta tags in world.html carry it for crawlers.
+const GAME_NAME = "Octane";
+const SKILLS = [["hustle", "Hustle", "💸"], ["salvage", "Salvage", "🔧"], ["fishing", "Fishing", "🎣"], ["cooking", "Cooking", "🍳"], ["fighting", "Fighting", "⚔️"], ["badideas", "Bad Ideas", "💡"]];
 const SLOTS = [["head", "Head"], ["hand", "Hand"], ["trinket", "Trinket"], ["lint", "Pocket Lint"]];
 const MODS = [["atk", "Attack"], ["dmg", "Damage"], ["def", "Defense"], ["fish", "Fishing"], ["cook", "Cooking"], ["luck", "Luck"]];
 
@@ -1844,6 +1847,32 @@ inkPoly(ctx, [[38, 57], [46, 55], [48, 61], [40, 63]], "#ffe36e", 1.5);
 ctx.restore();
 inkPoly(ctx, [[42, 58], [45, 58], [45, 61], [42, 61]], INK, 0);
 }
+// An OmniGuild Compliance drone: quad rotors, siren, a little feedback screen.
+function drawDrone(ctx, f, o) {
+const fi = FI[f] || 0;
+const bob = f === "idle1" || f === "run1" || f === "run3" ? -2 : 0;
+const tilt = f === "hit" ? 0.25 : f.startsWith("atk") ? -0.12 : 0;
+ctx.save();
+ctx.translate(40, 40 + bob);
+ctx.rotate(tilt);
+ctx.translate(-40, -40);
+for (const sx of [-1, 1]) {
+inkLine(ctx, [[40, 38], [40 + sx * 24, 30]], 3, "#2a2a34");
+const w = fi % 2 ? 16 : 10;
+inkPoly(ctx, [[40 + sx * 24 - w / 2, 28], [40 + sx * 24 + w / 2, 28], [40 + sx * 24 + w / 2, 31], [40 + sx * 24 - w / 2, 31]], "#9a9aa6", 1.5);
+}
+inkPoly(ctx, [[24, 50], [28, 34], [52, 34], [56, 50], [48, 56], [32, 56]], o.coat);
+inkPoly(ctx, [[24, 50], [28, 34], [32, 34], [30, 54]], shade(o.coat, 0.6), 0);
+const red = fi % 2 === 0;
+ctx.save(); ctx.shadowColor = red ? "#ff3b3b" : "#22e8ff"; ctx.shadowBlur = 8;
+inkPoly(ctx, [[34, 34], [36, 28], [44, 28], [46, 34]], red ? "#ff3b3b" : "#22e8ff", 1.5);
+ctx.restore();
+ctx.fillStyle = "#07050c"; ctx.fillRect(32, 40, 16, 8);
+ctx.fillStyle = o.trim; ctx.fillRect(34, 42, 3, 3); ctx.fillRect(43, 42, 3, 3);
+if (f.startsWith("atk")) glowLine(ctx, [[40, 56], [36, 64], [44, 68], [38, 76]], 2, "#ffe36e");
+else inkLine(ctx, [[40, 56], [40, 62]], 2, "#2a2a34");
+ctx.restore();
+}
 // A flickering hologram ghost.
 function drawGhost(ctx, f, o) {
 const g = f === "idle1" ? 2 : 0;
@@ -1982,7 +2011,9 @@ function makeMonster(type) {
 const def = LOOT.monsters[type] || {};
 const col = def.color || "#8fd14f";
 let g;
-if (def.shape === "duck") g = charGroup(sheetFor("mon:" + type, drawDuck, { coat: col, visor: "#ff2ec4", antenna: "#ff2ec4" }), 1.55, 0.38);
+if (def.shape === "drone") { g = charGroup(sheetFor("mon:" + type, drawDrone, { coat: "#3a3a4e", trim: col }), 1.6, 0.3); }
+else if (def.shape === "enforcer") g = charGroup(sheetFor("mon:" + type, drawHuman, { coat: "#1e1e2a", pants: "#14141c", skin: "#2a2a38", trim: col, visor: "#ff3b3b", bulk: 1.45, headScale: 0.95, glove: "#2a2a34", weapon: "#ffd23f", weaponLen: 0.9, slash: "#ffe36e" }, 1.15), 2.3, 0.5);
+else if (def.shape === "duck") g = charGroup(sheetFor("mon:" + type, drawDuck, { coat: col, visor: "#ff2ec4", antenna: "#ff2ec4" }), 1.55, 0.38);
 else if (def.shape === "creep") g = charGroup(sheetFor("mon:" + type, drawCreep, { coat: col, trim: "#a6ff2e" }), 1.7, 0.45);
 else g = charGroup(sheetFor("mon:" + type, drawHuman, { coat: "#3e3456", pants: "#2a2238", skin: col, trim: "#ff3b3b", visor: "#ff3b3b", hood: "#3e3456", ears: true, laptop: true, headScale: 1.15, run: true }), 1.5, 0.32);
 return g;
@@ -2114,6 +2145,17 @@ if (!dead && e.dead) { e.tx = x; e.ty = y; }
 setMonDead(e, dead);
 if (!dead) lerpEnt(e, x, y);
 return e;
+}
+function removeMon(id) {
+const e = mons.get(id);
+if (!e) return;
+scene.remove(e.obj);
+if (e.tag) e.tag.remove();
+if (e.hpbar) e.hpbar.remove();
+if (e.bubble) e.bubble.remove();
+const i = pickables.indexOf(e.pick);
+if (i >= 0) pickables.splice(i, 1);
+mons.delete(id);
 }
 function setMonDead(e, dead) {
 dead = !!dead;
@@ -2297,15 +2339,18 @@ return null;
 }
 function describe(u) {
 if (u.kind === "mon") { const m = mons.get(u.id); return m ? `<b>Attack:</b> ${esc(m.def.name)} <small>(lvl ${m.def.level})</small>` : ""; }
-if (u.kind === "npc") return u.o.battle ? `<b>Fight:</b> ${esc(u.o.name)} <small>(boss)</small>` : `<b>Talk:</b> ${esc(u.o.name)}`;
+if (u.kind === "npc") { const w = WANTS[u.id]; const pr = w && ECON && ECON.products[w[0]]; return u.o.supplier ? `<b>Buy from:</b> ${esc(u.o.name)}` : pr ? `<b>Sell:</b> ${esc(u.o.name)} <small>(wants ${w[1]} ${esc(pr.name)})</small>` : `<b>Talk:</b> ${esc(u.o.name)}`; }
 if (u.kind === "player") { const p = players.get(u.id); return p ? `<b>${esc(p.info.name)}</b> <small>(Renown ${p.info.lvl || 1})</small>` : ""; }
 if (u.kind === "thing") {
 const t = u.o;
-const verb = t.kind === "car" || t.kind === "hoverbike" ? "Drive" : t.kind === "pile" ? "Loot" : t.kind === "chest" ? "Open" : t.kind === "stranger" ? "Talk" : t.kind === "cake" ? "Eat" : "Look";
+const verb = t.kind === "dronewreck" ? "Strip" : t.kind === "car" || t.kind === "hoverbike" ? "Drive" : t.kind === "pile" ? "Loot" : t.kind === "chest" ? "Open" : t.kind === "stranger" ? "Talk" : t.kind === "cake" ? "Eat" : "Look";
 return `<b>${verb}:</b> ${esc(t.name)}${t.kind === "pile" && t.n ? ` <small>(${t.n} items)</small>` : ""}`;
 }
 const o = u.o;
 if (!o) return "";
+if (o.type === "scav") { const S = ECON && ECON.scav[o.src]; return `<b>${S ? S.verb : "Scavenge"}:</b> ${esc(o.name)} <small>(parts)</small>`; }
+if (o.type === "garage") return `<b>Enter:</b> your garage <small>(build racks)</small>`;
+if (o.type === "drop") return `<b>Dead drop:</b> ${esc(o.name.replace(/^Dead Drop: /, ""))}`;
 const V = { fish: "Fish", fire: "Cook", bank: "Bank", stall: "Trade", lever: "Pull", billboard: "Look", sign: "Read", oracle: "Ask (1 gold)", lookout: "Climb", stash: "Search", board: "Get a job", graffiti: "Read", poi: "Look" };
 const name = o.type === "billboard" ? o.title : o.name;
 return `<b>${V[o.type] || "Look"}:</b> ${esc(name || "")}`;
@@ -2705,7 +2750,7 @@ const px = cam.x * MS, pz = cam.z * MS;
 mctx.imageSmoothingEnabled = false;
 mctx.drawImage(miniBase, -px, -pz);
 const dot = (x, z, c, r) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(x * MS - px, z * MS - pz, r, 0, Math.PI * 2); mctx.fill(); mctx.strokeStyle = "#000"; mctx.lineWidth = 0.8; mctx.stroke(); };
-for (const e of npcs.values()) if (!e.hidden) dot(e.obj.position.x, e.obj.position.z, e.n.battle ? "#ff3ec8" : "#ffe36e", e.n.battle ? 3 : 2.2);
+for (const e of npcs.values()) if (!e.hidden) dot(e.obj.position.x, e.obj.position.z, WANTS[e.n.id] ? "#3dff8a" : e.n.supplier ? "#ff2ec4" : "#ffe36e", WANTS[e.n.id] || e.n.supplier ? 2.8 : 2.2);
 for (const e of mons.values()) if (!e.dead) dot(e.pos.x, e.pos.z, "#ff3030", 1.8);
 for (const e of players.values()) if (e.info.id !== myId) dot(e.pos.x, e.pos.z, "#ffffff", 2.2);
 mctx.restore();
@@ -2868,13 +2913,15 @@ function lvlFor(xp) { let l = 1; while (l < 99 && xp >= xpTable[l + 1]) l++; ret
 function renderHud() {
 if (!hero) return;
 renderVitals();
-$("#w-gold").textContent = `${hero.gold} gold`;
+$("#w-gold").textContent = money(hero.gold);
 renderInv();
 renderEquip();
 renderSkills();
 renderLedger();
 renderQuests();
 renderTree();
+renderBiz();
+if (activeTab === "phone") renderPhone();
 }
 function slotEl(id, extra) {
 const it = ITEMS[id];
@@ -3072,6 +3119,7 @@ document.querySelectorAll(".w-tabs button").forEach((b) => { b.classList.toggle(
 document.querySelectorAll(".w-pane-body").forEach((p) => { p.hidden = p.dataset.pane !== activeTab; });
 $("#w-pop").hidden = !activeTab;
 if (activeTab === "tree") renderTree();
+if (activeTab === "phone") renderPhone();
 }
 document.querySelectorAll(".w-tabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
 function pingTab(name) { if (activeTab !== name) { const b = document.querySelector(`.w-tabs button[data-tab="${name}"]`); if (b) b.classList.add("ping"); if (b && b.closest("#w-more")) $("#w-more-btn").classList.add("ping"); } }
@@ -3216,11 +3264,13 @@ openWin(o.title, "bill", box);
 // ---------- the Herald in your ear: frequent free template lines ----------
 let lastEar = 0, lastActivity = performance.now(), lastLines = [];
 function earLine(text, fromAi) {
+if (earMode === "off") return;
 lastEar = performance.now();
 addLog("ear", `<b>Herald:</b> ${esc(text)}`);
 if (battle) return;
 const n = $("#w-narr");
 if (!n.hidden && !n.classList.contains("ear")) return; // a big Herald moment is showing
+n.classList.remove("ai");
 n.classList.add("ear");
 n.innerHTML = `<b>&#127911; Herald</b>${esc(text)}`;
 n.hidden = false;
@@ -3235,7 +3285,9 @@ function chatter(kind, chance, force) {
 if (CHATTER_SND[kind] && typeof snd !== "undefined") snd[CHATTER_SND[kind]]();
 if (!LOOT || !LOOT.chatter || !LOOT.chatter[kind] || !connected) return;
 const now = performance.now();
-if (!force && now - lastEar < 7000) return;
+if (earMode === "off") return;
+if (!force && now - lastEar < (earMode === "chatty" ? 5000 : 9000)) return;
+if (force && now - lastEar < 2500) return;
 if (Math.random() > (chance == null ? 0.3 : chance)) return;
 const list = LOOT.chatter[kind].filter((l) => !lastLines.includes(l));
 const line = (list.length ? list : LOOT.chatter[kind])[Math.floor(Math.random() * (list.length || LOOT.chatter[kind].length))];
@@ -3247,7 +3299,6 @@ function activity() { lastActivity = performance.now(); }
 setInterval(() => {
 if (!connected || battle || document.hidden) return;
 const now = performance.now();
-if (now - lastActivity > 30000 && now - lastEar > 40000) chatter("idle", 1);
 if (hero && hero.hp > 0 && hero.hp <= hero.max * 0.3 && now - lastEar > 12000) chatter("lowhp", 0.8, true);
 }, 3000);
 
@@ -3569,6 +3620,28 @@ n.style.top = Math.max(60, s.y) + "px";
 $("#w-sfx").appendChild(n);
 setTimeout(() => n.remove(), 1400);
 }
+function burst2(text) {
+const c = $("#w-combo");
+c.textContent = text;
+c.classList.remove("go");
+void c.offsetWidth;
+c.classList.add("go");
+}
+// Your AI talks in the bottom strip (and briefly in the narration box).
+function aiSay(name, text) {
+addLog("ai", `<b>🤖 ${esc(name)}:</b> ${esc(text)}`);
+if (battle) return;
+const n = $("#w-narr");
+n.classList.remove("ear");
+n.classList.add("ai");
+n.innerHTML = `<b>&#129302; ${esc(name)}</b>${esc(text)}`;
+n.hidden = false;
+n.style.animation = "none";
+void n.offsetWidth;
+n.style.animation = "";
+clearTimeout(narrTimer);
+narrTimer = setTimeout(() => { n.hidden = true; n.classList.remove("ai"); }, Math.min(9000, 3000 + text.length * 45));
+}
 function comboText(n) {
 const c = $("#w-combo");
 c.textContent = `${n} HIT COMBO!`;
@@ -3617,6 +3690,11 @@ for (const [id, x, y] of m.npcpos || []) { const e = npcs.get(id); if (e) { e.ob
 for (const p of m.players) addPlayer(p);
 for (const [id, type, x, y, hp, max, dead] of m.mons) addMon(id, type, x, y, hp, max, dead);
 hero = m.hero;
+WANTS = m.wants || {};
+NEWS = m.news || [];
+if (m.now) clockOff = m.now - Date.now();
+allTags();
+send({ t: "pref", ear: earMode });
 const me = players.get(myId);
 if (me) { cam.x = me.pos.x; cam.z = me.pos.z; }
 world.step = -1;
@@ -3667,6 +3745,9 @@ case "me": {
 const prev = hero;
 hero = m.hero;
 renderHud();
+allTags();
+if (winMode === "supply" && lastSupply) openSupply(lastSupply);
+if (garageOpen) renderGarageUi();
 if (((hero.main && hero.main.step) || 0) !== world.step) applyWorldState();
 if (prev && (hero.tp || 0) > (prev.tp || 0)) { pingTab("tree"); showToast(`+${hero.tp - (prev.tp || 0)} skill tree point! Open the Tree tab.`); }
 if (prev && JSON.stringify(prev.equip) !== JSON.stringify(hero.equip)) chatter("equip", 0.5);
@@ -3694,7 +3775,47 @@ return;
 case "bstart": startBattleUi(m); return;
 case "bturn": onBTurn(m); return;
 case "bend": onBEnd(m); return;
+case "bz":
+if (hero && hero.biz) { hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
+return;
+case "want":
+if (m.p) WANTS[m.id] = [m.p, m.n]; else delete WANTS[m.id];
+wantTag(m.id);
+return;
+case "supply": openSupply(m); chatter("shop", 0.4); return;
+case "bought": snd.chime(); chatter("buy", 0.35); return;
+case "deal": snd.chime(); chatter(m.first ? "firstDeal" : "deal", m.first ? 1 : 0.6, !!m.first); { const me = players.get(myId); if (me) floaty(me, "+" + money(m.cash), "ok"); } return;
+case "heat": { const me = players.get(myId); if (me && m.n >= 1) floaty(me, `+${m.n} Heat (${m.why})`, "no"); if (m.n >= 3) chatter("heatUp", 0.3); return; }
+case "parts": {
+const names = m.got.map((id) => ECON.parts[id] ? ECON.parts[id].icon + " " + ECON.parts[id].name : id);
+showToast("Parts: " + names.join(", "));
+pingTab("phone");
+const rare = m.got.some((id) => ECON.parts[id] && RAR.indexOf(ECON.parts[id].rarity) >= 2);
+if (m.why === "starter") chatter("firstScav", 1, true); else chatter(rare ? "scavRare" : m.why === "drone" ? "droneKill" : "scavGot", rare ? 1 : 0.5, rare);
+snd.chime();
+return;
+}
+case "grid": onGrid(m); return;
+case "gclose": closeGarage(false); return;
+case "gerr": GS.err = m.text; GS.errT = performance.now(); snd.bonk(); if (garageOpen) renderGarageUi(); else game(m.text); return;
+case "gfx": {
+if (!garageOpen) return;
+const px = PADX + m.x * CW + CW / 2, py = TOPY + (m.y + 1) * CD - 10;
+gPuff(px, py, m.op === "del" ? "#888" : "#ffd23f", 14, 0.6);
+if (m.op === "place") { snd.poof(); GS.sel = m.k === "rack" ? null : GS.sel; chatter(GRID && !GRID.items.some((i) => i.k === "rack") && m.k === "rack" ? "firstRack" : "build", m.k === "rack" ? 0.8 : 0.25); }
+return;
+}
+case "online": chatter(bizOf() && bizOf().ms && bizOf().ms.online ? "rackOnline" : "firstOnline", 1, true); burst2("COMPUTE ONLINE!"); return;
+case "patrol": chatter("patrol", 1, true); shakeCam(0.25); snd.hit(true); return;
+case "busted": chatter("busted", 1, true); showToast(`BUSTED: -${money(m.cash)}, -${m.units} units`); return;
+case "buzz": showToast("📱 Bzzt! New order: " + m.title); pingTab("phone"); snd.chime(); chatter("order", 0.6); return;
+case "news": NEWS = m.list || []; if (activeTab === "phone") renderPhone(); return;
+case "aityping": return;
+case "aierr": showToast(m.text); return;
+case "monadd": { const [id, type, x, y, hp, max, dead] = m.m; addMon(id, type, x, y, hp, max, dead); return; }
+case "mondel": removeMon(m.id); return;
 case "msg":
+if (m.k === "ai") { aiLog.push({ text: m.text }); if (aiLog.length > 30) aiLog.shift(); aiSay(m.name, m.text); if (activeTab === "phone") renderPhone(); return; }
 if (m.k === "ear") earLine(m.text, true);
 else if (m.k === "herald") narrate(m.text);
 else addLog(m.k === "quest" ? "quest" : "game", esc(m.text));
@@ -3809,6 +3930,603 @@ let totalOnline = 0;
 function updateOnline() {
 online = players.size;
 $("#w-online").textContent = `${online} nearby${totalOnline > online ? ` · ${totalOnline} online` : ""}`;
+}
+
+// ---------- Octane: the hustle layer (HUD, phone, suppliers, garage) ----------
+let ECON = null, WANTS = {}, NEWS = [], clockOff = 0, aiLog = [], lastSupply = null;
+const bizOf = () => (hero && hero.biz) || null;
+const stashN = (b) => Object.values(b.stash || {}).reduce((s, x) => s + (x.n || 0), 0);
+const partsN = (b) => Object.values(b.parts || {}).reduce((s, n) => s + n, 0);
+const money = (n) => "$" + Math.round(n).toLocaleString();
+const RAR = ["common", "uncommon", "rare", "mythic"];
+function gameClock() {
+const c = (ECON && ECON.clock) || { dayMinutes: 24, nightFrom: 20, nightTo: 5 };
+const ms = c.dayMinutes * 60000;
+const hr = (((Date.now() + clockOff) % ms) / ms) * 24;
+const night = hr >= c.nightFrom || hr < c.nightTo;
+const hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60);
+return { hr, night, text: `${night ? "🌙" : "☀️"} ${String(hh).padStart(2, "0")}:${String(mm - (mm % 10)).padStart(2, "0")}` };
+}
+let wasNight = null;
+setInterval(() => {
+if (!ECON || !hero) return;
+const c = gameClock();
+$("#w-b-clock").textContent = c.text;
+$("#w-b-clock").classList.toggle("night", c.night);
+$("#w-ph-clock").textContent = c.text + (c.night ? " · night: +35% pay, more patrols" : " · day");
+if (wasNight !== null && wasNight !== c.night) chatter(c.night ? "night" : "day", 1, true);
+wasNight = c.night;
+}, 2000);
+let lastHeat = 0;
+function renderBiz() {
+const b = bizOf();
+if (!b || !ECON) return;
+$("#w-biz").hidden = false;
+$("#w-b-cash").textContent = money(hero.gold);
+$("#w-b-stash").textContent = stashN(b);
+$("#w-b-parts").textContent = partsN(b);
+$("#w-b-tf").textContent = (b.flops || 0) >= 100 ? Math.round(b.flops) : (+b.flops || 0).toFixed(1);
+const heat = b.heat || 0;
+$("#w-b-heatfill").style.width = Math.min(100, heat) + "%";
+$("#w-b-heat").textContent = `Heat ${Math.round(heat)}`;
+const H = ECON.heat;
+const box = $("#w-biz");
+box.classList.toggle("warm", heat >= H.drone * 0.6 && heat < H.drone);
+box.classList.toggle("hot", heat >= H.drone);
+box.classList.toggle("online", (b.flops || 0) > 0);
+if (heat >= H.drone && lastHeat < H.drone) chatter("heatHigh", 1, true);
+else if (heat < 20 && lastHeat >= 35) chatter("heatLow", 0.7);
+lastHeat = heat;
+}
+$("#w-biz").addEventListener("click", () => { setTab(activeTab === "phone" ? null : "phone"); });
+
+// ---------- the burner phone ----------
+let phTab = "orders";
+document.querySelectorAll("#w-ph-tabs button").forEach((b) => b.addEventListener("click", () => { phTab = b.dataset.ph; renderPhone(); }));
+function tutRow(b) {
+const T = ECON.tutorial;
+if (b.tut >= T.length) return null;
+const d = el("div", "w-ph-tut");
+d.innerHTML = `<small>Getting started · step ${b.tut + 1} of ${T.length}</small><b>${esc(T[b.tut].goal)}</b><div class="w-ph-steps">${T.map((t, i) => `<i class="${i < b.tut ? "done" : i === b.tut ? "now" : ""}" title="${esc(t.goal)}"></i>`).join("")}</div>`;
+return d;
+}
+function renderPhone() {
+document.querySelectorAll("#w-ph-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.ph === phTab));
+const box = $("#w-phone");
+const b = bizOf();
+if (!box || !b || !ECON) return;
+box.textContent = "";
+if (phTab === "orders") {
+const t = tutRow(b);
+if (t) box.appendChild(t);
+const side = hero.side || [];
+box.appendChild(el("div", "w-q-head", side.length ? "Tap an order to track it. Walk to the drop with the goods." : "No orders. Ask anyone with a $ tag \"Got any work?\", or wait for the phone to buzz."));
+for (const q of side) {
+const d = el("div", "w-q side" + (q.id === trackId ? " tracked" : ""));
+const left = q.until ? Math.max(0, Math.round((q.until - Date.now() - clockOff) / 60000)) : null;
+let have = "";
+if (q.prod) { const st = b.stash[q.prod]; have = ` <em>(you have ${st ? st.n : 0}/${q.n})</em>`; }
+d.innerHTML = `<b>${q.id === trackId ? "◎ " : ""}${esc(q.title)}</b>${esc(q.text)}${have}${q.kind === "kill" ? ` <em>(${q.have || 0}/${q.n})</em>` : ""}<small>${q.kind === "order" ? "Pays" : "Reward"} ${money(q.reward ? q.reward.gold || 0 : 0)}${left != null ? ` · ${left} min left` : ""}</small>`;
+const drop = el("button", "w-q-drop", "Drop");
+drop.type = "button";
+drop.onclick = (ev) => { ev.stopPropagation(); send({ t: "side", op: "drop", id: q.id }); };
+d.appendChild(drop);
+d.onclick = () => { trackId = trackId === q.id ? "" : q.id; store.set("herald-world-track", trackId); renderPhone(); };
+box.appendChild(d);
+}
+} else if (phTab === "stash") {
+const prods = Object.entries(b.stash || {});
+box.appendChild(el("div", "w-q-head", prods.length ? "Product. Q is quality: cut it to stretch it, but picky buyers say no." : "No product. Buy some from Grubbins, Doc Glitch or the Intern."));
+for (const [id, st] of prods) {
+const pr = ECON.products[id] || { name: id, icon: "?" };
+const r = el("div", "w-ph-row");
+r.innerHTML = `<span class="ic">${pr.icon}</span><div><b>${esc(pr.name)} ×${st.n}</b><small>Quality ${Math.round(st.q)} · street ~${money(pr.base)}</small></div>`;
+for (const [f, n] of Object.entries(b.fill || {})) {
+if (!(n > 0)) continue;
+const fl = ECON.fillers[f];
+const bt = el("button", "w-btn sm", `Cut ${fl.icon}`);
+bt.type = "button";
+bt.title = `Cut with ${fl.name} (you have ${n}): more units, lower quality`;
+bt.onclick = () => send({ t: "biz", op: "cut", id, f });
+r.appendChild(bt);
+}
+box.appendChild(r);
+}
+const fills = Object.entries(b.fill || {}).filter(([, n]) => n > 0);
+if (fills.length) box.appendChild(el("div", "w-ph-fill", "Fillers: " + fills.map(([f, n]) => `${ECON.fillers[f].icon} ${ECON.fillers[f].name} ×${n}`).join(" · ")));
+const parts = Object.entries(b.parts || {}).filter(([, n]) => n > 0);
+box.appendChild(el("div", "w-q-head", parts.length ? "Parts (build racks in your Garage)" : "No parts. Scavenge e-waste piles, dead-AI graves, crashed drones and scrapped servers."));
+const slots = ["cpu", "gpu", "ram", "drive", "psu", "cooling", "net"];
+const wrap = el("div", "w-ph-parts");
+for (const [id, n] of parts.sort((u, v) => slots.indexOf((ECON.parts[u[0]] || {}).slot) - slots.indexOf((ECON.parts[v[0]] || {}).slot))) {
+const pt = ECON.parts[id];
+if (!pt) continue;
+const c = el("span", "w-chip r-" + pt.rarity);
+c.innerHTML = `${pt.icon} ${esc(pt.name)}${n > 1 ? ` ×${n}` : ""}<small>${pt.slot.toUpperCase()}${pt.flops ? ` · ${pt.flops} TF` : ""}</small>`;
+wrap.appendChild(c);
+}
+box.appendChild(wrap);
+} else if (phTab === "ai") {
+if (!b.ai) {
+const f = el("form", "w-ph-ai");
+f.innerHTML = `<p class="w-note">${b.flops > 0 ? "Your rig is thinking. Name the thing before it names itself." : "Your AI lives on your rig. Name it now; it starts talking once a rack is online."}</p><input maxlength="16" placeholder="Name your AI" aria-label="AI name"><button class="w-btn" type="submit">Boot it</button>`;
+f.onsubmit = (e) => { e.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
+box.appendChild(f);
+} else {
+const head = el("div", "w-ph-aihead");
+head.innerHTML = `<span class="bot">🤖</span><div><b>${esc(b.ai)}</b><small>${b.flops > 0 ? `${b.flops} TF online · ${b.racks} rack${b.racks === 1 ? "" : "s"}` : "offline (no compute)"} · skills arrive in stage 2</small></div>`;
+box.appendChild(head);
+const lg = el("div", "w-ph-ailog");
+for (const l of aiLog.slice(-8)) lg.appendChild(el("p", l.me ? "me" : "", (l.me ? "You: " : "") + l.text));
+if (!aiLog.length) lg.appendChild(el("p", "", "Say hi. It's needy."));
+box.appendChild(lg);
+const f = el("form", "w-ph-ai");
+f.innerHTML = `<input maxlength="200" placeholder="Talk to ${esc(b.ai)}..." aria-label="Message your AI" enterkeyhint="send"><button class="w-btn" type="submit">Send</button>`;
+f.onsubmit = (e) => { e.preventDefault(); const i = f.querySelector("input"); const v = i.value.trim(); if (!v) return; aiLog.push({ me: 1, text: v }); send({ t: "ai", op: "say", text: v }); i.value = ""; renderPhone(); };
+box.appendChild(f);
+const rn = el("details", "w-ph-rename");
+rn.innerHTML = `<summary>Rename</summary>`;
+const rf = el("form", "w-ph-ai");
+rf.innerHTML = `<input maxlength="16" placeholder="New name"><button class="w-btn" type="submit">Rename</button>`;
+rf.onsubmit = (e) => { e.preventDefault(); const v = rf.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
+rn.appendChild(rf);
+box.appendChild(rn);
+}
+} else {
+box.appendChild(el("div", "w-q-head", "Street news"));
+if (!NEWS.length) box.appendChild(el("p", "w-note", "Quiet out there. The Herald stirs up trouble every few minutes."));
+for (const n of NEWS) {
+const t = n.kind === "surge" ? `📈 ${n.pn} prices +60% in ${n.dn}` : n.kind === "sweep" ? `🚨 Compliance sweep in ${n.dn}: double Heat` : n.kind === "brownout" ? "🔌 Brownout: grid taps at half power" : "🛸 A drone crashed somewhere";
+box.appendChild(el("div", "w-ph-news", t));
+}
+box.appendChild(el("div", "w-q-head", "Your empire"));
+const st = el("div", "w-ph-emp");
+st.innerHTML = `<span>Deals <b>${b.deals || 0}</b></span><span>Earned by rig <b>${money(b.earned || 0)}</b></span><span>Compute total <b>${Math.round((b.compute || 0) / 3600)} TF·h</b></span><span>Busts <b>${b.busts || 0}</b></span>`;
+box.appendChild(st);
+const road = el("div", "w-ph-road");
+for (const L of ECON.locations) road.appendChild(el("span", L.id === b.loc ? "here" : L.playable ? "" : "lock", `${L.id === b.loc ? "📍 " : L.playable ? "" : "🔒 "}${L.name}${L.cost ? ` · ${money(L.cost)}` : ""}`));
+box.appendChild(road);
+}
+}
+
+// ---------- suppliers ----------
+function openSupply(m) {
+lastSupply = m;
+const box = el("div");
+box.appendChild(el("p", "w-note", `“${m.pitch}” · You have ${money(hero.gold)}. Product goes in your stash; parts go to your garage.`));
+const sec = (title) => box.appendChild(el("div", "w-q-head", title));
+let cur = "";
+for (const r of m.rows) {
+const cat = r.kind === "part" ? "Parts" : r.kind === "fill" ? "Fillers (for cutting)" : "Product";
+if (cat !== cur) { cur = cat; sec(cat); }
+const row = el("div", "w-shop-row");
+const ic = el("span", "w-slot" + (r.rarity ? " r-" + r.rarity : ""), r.icon);
+row.appendChild(ic);
+const info = el("div");
+info.innerHTML = `<b>${esc(r.name)}</b> <span class="w-price">${money(r.price)}</span><small>${esc(r.desc || "")}${r.q ? ` · quality ${r.q}` : ""}${r.lock ? ` · needs Hustle ${r.lock}` : ""}</small>`;
+row.appendChild(info);
+for (const n of r.kind === "part" ? [1] : [1, 5]) {
+const bt = el("button", "w-btn sm", n === 1 ? "Buy" : "×5");
+bt.type = "button";
+bt.disabled = !!r.lock || hero.gold < r.price * n;
+bt.onclick = () => send({ t: "biz", op: "buy", id: r.id, n });
+row.appendChild(bt);
+}
+box.appendChild(row);
+}
+openWin(m.name, "supply", box);
+}
+
+// ---------- buyers: $ tags over customers ----------
+function wantTag(id) {
+const e = npcs.get(id);
+if (!e || !ECON) return;
+const w = WANTS[id];
+const n = e.n;
+if (!n.buyer && !n.supplier) return;
+if (n.supplier) { e.tag.innerHTML = `${esc(n.name)} <span class="sup">SUPPLIER</span>`; return; }
+const b = bizOf();
+const have = w && b && b.stash[w[0]] && b.stash[w[0]].n > 0;
+const pr = w && ECON.products[w[0]];
+e.tag.innerHTML = w && pr ? `${esc(n.name)} <span class="want${have ? " have" : ""}">$ ${pr.icon}${w[1] > 1 ? "×" + w[1] : ""}</span>` : `${esc(n.name)}`;
+e.tag.classList.toggle("buyer", !!w);
+}
+function allTags() { for (const id of npcs.keys()) wantTag(id); }
+
+// ---------- the Herald in your ear: context yap with a mute ----------
+const EARKEY = "herald-world-ear";
+let earMode = store.get(EARKEY) || "normal";
+$("#w-ear").value = earMode;
+$("#w-ear").addEventListener("change", () => { earMode = $("#w-ear").value; store.set(EARKEY, earMode); send({ t: "pref", ear: earMode }); if (earMode === "off") $("#w-narr").hidden = true; });
+let nextYap = 20000;
+function yapKind() {
+const b = bizOf();
+if (!b) return "idle";
+const now = performance.now();
+if (garageOpen && GRID) { const bt = GRID.calc.bott || ""; if (/HOT|overheat|cooling/i.test(bt)) return "overheat"; if (/power/i.test(bt)) return "noPower"; return Math.random() < 0.5 ? "garage" : "tip"; }
+if ((b.heat || 0) >= ECON.heat.drone) return "heatHigh";
+if ((b.heat || 0) >= ECON.heat.drone * 0.6 && Math.random() < 0.5) return "heatUp";
+if (now - lastActivity > 30000) return "idle";
+if (stashN(b) > 0 && Math.random() < 0.35) return "carrying";
+if (hero.gold < 12 && !stashN(b)) return "broke";
+return Math.random() < 0.7 ? "tip" : "walk";
+}
+setInterval(() => {
+if (!connected || battle || document.hidden || earMode === "off" || !hero) return;
+const now = performance.now();
+if (now - lastEar < nextYap) return;
+chatter(yapKind(), 1, true);
+nextYap = (earMode === "chatty" ? 10000 + Math.random() * 12000 : 18000 + Math.random() * 22000);
+}, 3000);
+
+// ---------- garage: the grid builder ----------
+let GRID = null, garageOpen = false;
+const GS = { sel: null, item: null, heat: false, hover: null, flash: [], err: "", errT: 0 };
+const gcan = $("#w-g-c"), gctx = gcan.getContext("2d");
+const CW = 24, CD = 16, PADX = 12, TOPY = 44;
+function gDims() { const w = GRID ? GRID.w : 8, h = GRID ? GRID.h : 6; return { cw: w * CW + PADX * 2, ch: TOPY + h * CD + 10, w, h }; }
+function openGarage() {
+if (!GRID) return;
+garageOpen = true;
+$("#w-garage").hidden = false;
+setTab(null);
+closeDlg();
+const d = gDims();
+gcan.width = d.cw;
+gcan.height = d.ch;
+gFit();
+renderGarageUi();
+if (!(store.get("octane-garage-seen"))) { store.set("octane-garage-seen", "1"); chatter("garage", 1, true); }
+requestAnimationFrame(gLoop);
+}
+function closeGarage(tell) {
+if (!garageOpen) return;
+garageOpen = false;
+$("#w-garage").hidden = true;
+GS.sel = null; GS.item = null;
+if (tell) send({ t: "g", op: "leave" });
+}
+$("#w-g-x").addEventListener("click", () => closeGarage(true));
+$("#w-g-heat").addEventListener("click", () => { GS.heat = !GS.heat; $("#w-g-heat").classList.toggle("on", GS.heat); });
+window.addEventListener("resize", () => { if (garageOpen) gFit(); });
+function gFit() {
+const st = $("#w-g-stage").getBoundingClientRect();
+const d = gDims();
+const k = Math.max(1, Math.min((st.width - 8) / d.cw, (st.height - 8) / d.ch));
+gcan.style.width = Math.floor(d.cw * k) + "px";
+gcan.style.height = Math.floor(d.ch * k) + "px";
+}
+$("#w-garage-btn").addEventListener("click", () => {
+if (!connected) return;
+if (garageOpen) return closeGarage(true);
+const o = MAP.objects.find((x) => x.id === "garage");
+const me = players.get(myId);
+if (o && me && Math.max(Math.abs(me.tx - o.x), Math.abs(me.ty - o.y)) <= 2) send({ t: "g", op: "enter" });
+else if (o) { send({ t: "act", k: "obj", id: "garage" }); showMarker(o.x, o.y, true); showToast("Heading home to your garage..."); }
+});
+const ISS = { "NO POWER": "⚡✕", "LOW POWER": "⚡?", "NO NETWORK": "📶✕", "NO COOLING": "❄✕", "HOT": "🔥", "FRIED": "💀" };
+function gItemAt(x, y) { return GRID && GRID.items.find((i) => i.x === x && i.y === y); }
+function partsHave(slot) { const b = bizOf(); return Object.entries((b && b.parts) || {}).filter(([id, n]) => n > 0 && ECON.parts[id] && ECON.parts[id].slot === slot).reduce((s, r) => s + r[1], 0); }
+function gCost(k) { return k === "rack" ? ECON.rack.cash : ECON.grid[k].cash || 0; }
+function gCanBuild(k) {
+const d = ECON.grid[k];
+if (d.loc && d.loc !== GRID.loc) return false;
+if (hero.gold < gCost(k)) return false;
+if (k === "rack") return ECON.rack.slots.every((s) => partsHave(s) > 0);
+for (const [s, n] of Object.entries(d.parts || {})) if (partsHave(s) < n) return false;
+return true;
+}
+function renderGarageUi() {
+if (!GRID || !ECON) return;
+const c = GRID.calc;
+$("#w-g-title").textContent = GRID.name;
+$("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`;
+const S = ECON.sim;
+const chips = [];
+chips.push(`<span class="${c.draw > c.supply ? "bad" : ""}" title="Power draw / supply">⚡ ${c.draw}/${c.supply} kW</span>`);
+if (c.cap) chips.push(`<span title="Battery">🔋 ${c.bat}/${c.cap}</span>`);
+chips.push(`<span class="${c.noise > S.noiseFree ? "warn" : ""}" title="Noise above ${S.noiseFree} raises your Heat">🔊 ${c.noise}</span>`);
+chips.push(`<span class="${c.flops > 0 ? "good" : ""}" title="Compute online">🧠 ${c.flops} TF</span>`);
+chips.push(`<span title="Your rig rents its compute to shady clients">💵 +${money(c.cashMin)}/min</span>`);
+if (c.steal) chips.push(`<span class="warn" title="Grid taps steal power and slowly raise Heat">🪝 stealing</span>`);
+if (c.night) chips.push(`<span title="Solar makes nothing at night">🌙 night</span>`);
+$("#w-g-stats").innerHTML = chips.join("");
+const bt = $("#w-g-bott");
+const racks = GRID.items.filter((i) => i.k === "rack");
+bt.className = "w-g-bott " + (c.bott ? "bad" : "good");
+bt.textContent = c.bott ? "⚠ Bottleneck: " + c.bott : `✓ ${c.online}/${racks.length} racks online. More racks = more compute = more cash.`;
+// info panel: selected placed item, or the palette item, or a hint
+const info = $("#w-g-info");
+info.textContent = "";
+const it = GS.item != null ? GRID.items.find((i) => i.id === GS.item) : null;
+if (it) {
+const d = ECON.grid[it.k];
+const st = c.st[it.id];
+const p = el("div", "w-g-desc");
+if (it.k === "rack") {
+p.innerHTML = `<b>${d.icon} Rack #${it.id}</b> ${it.flops} TF max · ${it.power} kW · heat ${it.heat}${st ? ` · <span class="${st.temp > S.throttle ? "bad" : ""}">${st.temp}°C</span> · ${st.on ? `<span class="good">ONLINE ${st.f} TF</span>` : `<span class="bad">OFFLINE</span>`}` : ""}<small>${(it.parts || []).map((id) => ECON.parts[id] ? ECON.parts[id].icon + " " + ECON.parts[id].name : id).join(" · ")}</small>${st && st.iss.length ? `<small class="bad">${st.iss.join(" · ")}</small>` : ""}`;
+} else {
+p.innerHTML = `<b>${d.icon} ${esc(d.name)}</b><small>${esc(d.desc)}</small>`;
+}
+info.appendChild(p);
+const row = el("div", "w-g-acts");
+if (it.dead) { const r = el("button", "w-btn sm", `Repair ${money(ECON.rack.repair)}`); r.type = "button"; r.onclick = () => send({ t: "g", op: "repair", x: it.x, y: it.y }); row.appendChild(r); }
+const del = el("button", "w-btn sm warn", `Remove (+${money(Math.floor(gCost(it.k) / 2))}${it.parts && it.parts.length ? ", parts back" : ""})`);
+del.type = "button";
+del.onclick = () => { send({ t: "g", op: "del", x: it.x, y: it.y }); GS.item = null; };
+row.appendChild(del);
+const cx = el("button", "w-btn sm ghost", "Done");
+cx.type = "button";
+cx.onclick = () => { GS.item = null; renderGarageUi(); };
+row.appendChild(cx);
+info.appendChild(row);
+} else if (GS.sel) {
+const k = GS.sel, d = ECON.grid[k];
+const p = el("div", "w-g-desc");
+let need = "";
+if (k === "rack") need = "Uses: " + ECON.rack.slots.map((s) => `<span class="${partsHave(s) ? "good" : "bad"}">${s.toUpperCase()} ${partsHave(s) ? "✓" : "✕"}</span>`).join(" ");
+else if (d.parts) need = "Uses: " + Object.entries(d.parts).map(([s, n]) => `<span class="${partsHave(s) >= n ? "good" : "bad"}">${n} ${s} part${n > 1 ? "s" : ""} ${partsHave(s) >= n ? "✓" : "✕"}</span>`).join(" ");
+p.innerHTML = `<b>${d.icon} ${esc(d.name)} · ${money(gCost(k))}</b><small>${esc(d.desc)}</small>${need ? `<small>${need}</small>` : ""}<small class="hint">Tap an empty floor tile to place it.${d.range ? ` Dashed box = its ${d.range}-tile reach.` : ""}</small>`;
+info.appendChild(p);
+} else {
+info.appendChild(el("div", "w-g-desc", GS.err && performance.now() - GS.errT < 4000 ? "" : "Pick something below, then tap a floor tile. Tap a placed thing to inspect or remove it."));
+}
+if (GS.err && performance.now() - GS.errT < 4000) info.prepend(el("div", "w-g-err", GS.err));
+// palette
+const pal = $("#w-g-pal");
+pal.textContent = "";
+for (const [k, d] of Object.entries(ECON.grid)) {
+if (d.loc && d.loc !== GRID.loc) continue;
+const b = el("button", "w-g-pi" + (GS.sel === k ? " on" : "") + (gCanBuild(k) ? "" : " no"));
+b.type = "button";
+b.innerHTML = `<span>${d.icon}</span><small>${esc(d.name.replace(/^(Stolen|Network|Diesel|Egg-Crate|Window|Battery|Server) /, ""))}</small><em>${money(gCost(k))}</em>`;
+b.title = d.desc;
+b.onclick = () => { GS.sel = GS.sel === k ? null : k; GS.item = null; renderGarageUi(); };
+pal.appendChild(b);
+}
+}
+function gCell(ev) {
+const r = gcan.getBoundingClientRect();
+const d = gDims();
+const px = ((ev.clientX - r.left) / r.width) * d.cw, py = ((ev.clientY - r.top) / r.height) * d.ch;
+// items stand up out of their tile: test the tall ones first, front row first
+if (!GS.sel && GRID) {
+for (const it of [...G.items].sort((u, v) => v.y - u.y)) {
+const x0 = PADX + it.x * CW, y1 = TOPY + (it.y + 1) * CD;
+const hgt = gH(it.k);
+if (px >= x0 && px < x0 + CW && py >= y1 - hgt - 4 && py < y1) return [it.x, it.y];
+}
+}
+const x = Math.floor((px - PADX) / CW), y = Math.floor((py - TOPY) / CD);
+if (x < 0 || y < 0 || x >= d.w || y >= d.h) return null;
+return [x, y];
+}
+gcan.addEventListener("pointermove", (ev) => { GS.hover = gCell(ev); });
+gcan.addEventListener("pointerleave", () => { GS.hover = null; });
+gcan.addEventListener("click", (ev) => {
+const c = gCell(ev);
+if (!c) return;
+const at = gItemAt(c[0], c[1]);
+if (GS.sel && !at) { send({ t: "g", op: "place", k: GS.sel, x: c[0], y: c[1] }); return; }
+if (at) { GS.item = GS.item === at.id ? null : at.id; GS.sel = null; renderGarageUi(); snd.click(); return; }
+GS.item = null;
+renderGarageUi();
+});
+function gH(k) { return { rack: 30, fan: 16, ac: 15, loop: 16, tap: 18, gen: 16, solar: 14, battery: 18, switch: 7, foam: 18, reactor: 26 }[k] || 14; }
+function gRect(x, y, w, h, c) { gctx.fillStyle = c; gctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function gBox(x0, y1, w, h, front, top, ink) {
+// a chunky low-res box: top face, front face, ink outline
+const x = x0 + (CW - w) / 2;
+gRect(x - 1, y1 - h - 6, w + 2, h + 7, ink || "#07050c");
+gRect(x, y1 - h - 5, w, 5, top);
+gRect(x, y1 - h, w, h - 1, front);
+return x;
+}
+function gLoop(ts) {
+if (!garageOpen) return;
+drawGarage(ts / 1000);
+requestAnimationFrame(gLoop);
+}
+const GPUFF = [];
+function drawGarage(t) {
+if (!GRID) return;
+const d = gDims(), c = GRID.calc, S = ECON.sim;
+const X = gctx;
+X.imageSmoothingEnabled = false;
+// back wall: brick, a flickering neon sign, a poster
+gRect(0, 0, d.cw, d.ch, "#120d1c");
+for (let y = 0; y < TOPY - 2; y += 6) for (let x = (y / 6) % 2 ? -6 : 0; x < d.cw; x += 12) { gRect(x + 1, y + 1, 10, 4, (x * 7 + y * 3) % 5 ? "#2a1e2e" : "#33232f"); }
+const flick = Math.sin(t * 13) > -0.85 && Math.sin(t * 2.1) > -0.97;
+X.font = "8px monospace";
+X.textBaseline = "top";
+X.fillStyle = flick ? "#ff2ec4" : "#5a1648";
+X.shadowColor = "#ff2ec4";
+X.shadowBlur = flick ? 6 : 0;
+X.fillText(GRID.loc === "garage" ? "MOM'S GARAGE" : GRID.name.toUpperCase(), PADX + 4, 6);
+X.shadowBlur = 0;
+gRect(d.cw - PADX - 26, 6, 18, 24, "#ffd23f"); gRect(d.cw - PADX - 24, 8, 14, 12, "#ff3b3b"); X.fillStyle = "#07050c"; X.fillText("AI", d.cw - PADX - 22, 21);
+// roll-up door outline on the right, a lone hanging bulb
+gRect(d.cw / 2 + 10, 4, 1, 14, "#555");
+gRect(d.cw / 2 + 8, 18, 5, 4, c.flops > 0 ? "#fff6c9" : "#ffe36e");
+// floor
+gRect(0, TOPY - 2, d.cw, d.ch - TOPY + 2, "#1c1a24");
+for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
+const fx = PADX + x * CW, fy = TOPY + y * CD;
+gRect(fx, fy, CW - 1, CD - 1, (x + y) % 2 ? "#2a2833" : "#26242f");
+if ((x * 5 + y * 3) % 7 === 0) gRect(fx + 6, fy + 5, 7, 3, "#1a1820");
+}
+gRect(PADX - 2, TOPY - 2, d.w * CW + 3, 1, "#3a3650");
+// heat map overlay on the floor
+if (GS.heat) {
+const racks = GRID.items.filter((i) => i.k === "rack");
+for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
+let tmp = S.ambient;
+for (const r of racks) { const st = c.st[r.id]; if (!st) continue; const dd = Math.max(Math.abs(r.x - x), Math.abs(r.y - y)); tmp = Math.max(tmp, st.temp - dd * 14); }
+for (const it of GRID.items) { const dd = ECON.grid[it.k]; if (dd && dd.cool && Math.max(Math.abs(it.x - x), Math.abs(it.y - y)) <= dd.range) tmp -= 6; }
+const k = Math.max(0, Math.min(1, (tmp - 25) / 75));
+X.fillStyle = `rgba(${Math.round(40 + 215 * k)},${Math.round(120 * (1 - Math.abs(k - 0.5) * 2) + 40)},${Math.round(255 * (1 - k))},0.42)`;
+X.fillRect(PADX + x * CW, TOPY + y * CD, CW - 1, CD - 1);
+}
+}
+// cables along the floor: data (cyan) to the nearest switch, power (yellow) to the nearest source
+const center = (i) => [PADX + i.x * CW + CW / 2, TOPY + i.y * CD + CD - 4];
+const nearest = (r, ks, range) => { let best = null, bd = 1e9; for (const i of GRID.items) if (ks.includes(i.k)) { const dd = Math.max(Math.abs(i.x - r.x), Math.abs(i.y - r.y)); if (dd < bd && (!range || dd <= range)) { bd = dd; best = i; } } return best; };
+const cable = (a, b, col, live, off) => {
+const [ax, ay] = center(a), [bx, by] = center(b);
+const pts = [[ax + off, ay], [bx + off, ay], [bx + off, by]];
+X.strokeStyle = "#07050c"; X.lineWidth = 3; X.beginPath(); X.moveTo(pts[0][0], pts[0][1]); X.lineTo(pts[1][0], pts[1][1]); X.lineTo(pts[2][0], pts[2][1]); X.stroke();
+X.strokeStyle = col; X.lineWidth = 1; X.setLineDash(live ? [3, 3] : []); X.lineDashOffset = live ? -t * 14 : 0; X.stroke(); X.setLineDash([]);
+};
+for (const r of GRID.items.filter((i) => i.k === "rack")) {
+const st = c.st[r.id] || {};
+const sw = nearest(r, ["switch"], ECON.grid.switch.range);
+if (sw) cable(r, sw, "#22e8ff", st.on, -3);
+const pw = nearest(r, ["tap", "gen", "solar", "battery", "reactor"]);
+if (pw) cable(r, pw, "#ffd23f", c.pf > 0 && !r.dead, 3);
+}
+// range preview for the palette item under the cursor
+const hv = GS.hover;
+if (hv && GS.sel) {
+const dd = ECON.grid[GS.sel];
+const free = !gItemAt(hv[0], hv[1]);
+X.fillStyle = free ? "rgba(46,230,255,.25)" : "rgba(255,59,92,.35)";
+X.fillRect(PADX + hv[0] * CW, TOPY + hv[1] * CD, CW - 1, CD - 1);
+if (dd.range) { X.strokeStyle = "#22e8ff"; X.setLineDash([2, 2]); X.strokeRect(PADX + (hv[0] - dd.range) * CW + 0.5, TOPY + (hv[1] - dd.range) * CD + 0.5, (dd.range * 2 + 1) * CW - 1, (dd.range * 2 + 1) * CD - 1); X.setLineDash([]); }
+}
+// items, back row first
+const items = [...G.items].sort((u, v) => u.y - v.y || u.x - v.x);
+for (const it of items) gDrawItem(it, t, c);
+if (hv && GS.sel && !gItemAt(hv[0], hv[1])) { X.globalAlpha = 0.5 + Math.sin(t * 8) * 0.15; gDrawItem({ k: GS.sel, x: hv[0], y: hv[1], id: -1 }, t, c); X.globalAlpha = 1; }
+if (GS.item != null) { const it = GRID.items.find((i) => i.id === GS.item); if (it) { X.strokeStyle = "#ff2ec4"; X.lineWidth = 1; X.strokeRect(PADX + it.x * CW + 0.5, TOPY + it.y * CD + 0.5, CW - 2, CD - 2); } }
+// puffs and sparks
+for (let i = GPUFF.length - 1; i >= 0; i--) { const p = GPUFF[i]; p.life -= 1 / 60; p.x += p.vx; p.y += p.vy; if (p.life <= 0) { GPUFF.splice(i, 1); continue; } X.fillStyle = p.col; X.globalAlpha = Math.min(1, p.life * 2); X.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); X.globalAlpha = 1; }
+// HTML callouts above racks
+gLabels(c);
+}
+function gPuff(x, y, col, n, up) { for (let i = 0; i < (n || 1); i++) GPUFF.push({ x, y, vx: (Math.random() - 0.5) * 0.5, vy: -(up || 0.3) - Math.random() * 0.3, life: 0.6 + Math.random() * 0.6, col, s: Math.random() < 0.5 ? 1 : 2 }); if (GPUFF.length > 200) GPUFF.splice(0, GPUFF.length - 200); }
+function gDrawItem(it, t, c) {
+const X = gctx;
+const x0 = PADX + it.x * CW, y1 = TOPY + (it.y + 1) * CD - 2;
+const st = c.st[it.id] || {};
+const pf = c.pf;
+const night = c.night;
+switch (it.k) {
+case "rack": {
+const x = gBox(x0, y1, 18, 30, it.dead ? "#14121a" : "#1c1828", "#34304a");
+gRect(x + 1, y1 - 29, 16, 1, "#4a4466");
+for (let r = 0; r < 6; r++) {
+const yy = y1 - 27 + r * 4;
+gRect(x + 2, yy, 14, 3, "#0d0b14");
+for (let l = 0; l < 3; l++) {
+const ph = Math.sin(t * (6 + ((it.id * 7 + r * 3 + l) % 9)) + r + l * 2);
+let col = "#202020";
+if (it.dead) col = "#200";
+else if (st.on) col = st.iss && st.iss.includes("HOT") ? (ph > 0 ? "#ffb020" : "#5a3a00") : ph > -0.2 ? "#3dff8a" : "#0a3a1a";
+else if (st.iss && st.iss.length) col = Math.sin(t * 5) > 0 && l === 0 ? "#ff3b3b" : "#2a0a0a";
+gRect(x + 3 + l * 3, yy + 1, 2, 1, col);
+}
+gRect(x + 13, yy + 1, 2, 1, it.id < 0 ? "#333" : "#22e8ff");
+}
+if (st.on) { const k = Math.min(1, st.f / Math.max(1, it.flops)); gRect(x + 2, y1 - 3, 14 * k, 1, "#22e8ff"); }
+if (it.dead && Math.random() < 0.15) gPuff(x + 9, y1 - 32, "#555", 1, 0.4);
+if (st.iss && st.iss.includes("HOT") && Math.random() < 0.25) gPuff(x + 4 + Math.random() * 10, y1 - 32, "#ff7a1a", 1, 0.5);
+break;
+}
+case "fan": case "ac": {
+const ac = it.k === "ac";
+const x = gBox(x0, y1, ac ? 20 : 16, ac ? 15 : 16, ac ? "#c8c4d0" : "#3a3a5a", ac ? "#e8e4f0" : "#4a4a6a");
+const cx = x + (ac ? 14 : 8), cy = y1 - (ac ? 8 : 8), R = ac ? 4 : 6;
+X.fillStyle = "#07050c"; X.beginPath(); X.arc(cx, cy, R, 0, 7); X.fill();
+const sp = t * (pf > 0 ? 14 : 0.5);
+X.strokeStyle = ac ? "#8a8a96" : "#9ff3ff"; X.lineWidth = 1;
+for (let i = 0; i < 3; i++) { const a = sp + (i * Math.PI * 2) / 3; X.beginPath(); X.moveTo(cx, cy); X.lineTo(cx + Math.cos(a) * (R - 1), cy + Math.sin(a) * (R - 1)); X.stroke(); }
+if (ac) { for (let i = 0; i < 4; i++) gRect(x + 2, y1 - 13 + i * 3, 7, 1, "#8a8a96"); gRect(x + 2, y1 - 2, 3, 1, pf > 0 ? "#3dff8a" : "#600"); }
+if (pf > 0 && Math.random() < 0.08) gPuff(cx, cy - R, "#9ff3ff", 1, 0.2);
+break;
+}
+case "loop": {
+const x = gBox(x0, y1, 18, 16, "#1a2a3a", "#2a3a4e");
+for (let i = 0; i < 5; i++) gRect(x + 2 + i * 3, y1 - 14, 2, 12, "#2ee6ff");
+const by = ((t * 20 + it.x * 5) % 12);
+gRect(x + 5, y1 - 3 - by, 1, 1, "#fff"); gRect(x + 11, y1 - 3 - ((by + 6) % 12), 1, 1, "#fff");
+break;
+}
+case "tap": {
+const x = gBox(x0, y1, 12, 18, "#4a4a52", "#5e5e68");
+X.fillStyle = "#ffd23f"; X.beginPath(); X.moveTo(x + 7, y1 - 15); X.lineTo(x + 3, y1 - 8); X.lineTo(x + 6, y1 - 8); X.lineTo(x + 4, y1 - 3); X.lineTo(x + 9, y1 - 10); X.lineTo(x + 6, y1 - 10); X.closePath(); X.fill();
+gRect(x + 5, 0, 1, y1 - 24, "#2a2a30");
+if (Math.random() < 0.06) gPuff(x + 6, y1 - 24, "#ffe36e", 3, 0.6);
+break;
+}
+case "gen": {
+const sh = pf > 0 || c.supply ? (Math.random() < 0.5 ? 1 : 0) : 0;
+const x = gBox(x0 + sh, y1, 20, 16, "#d8a020", "#f0c040");
+gRect(x + 2, y1 - 13, 7, 8, "#3a2a10"); gRect(x + 12, y1 - 12, 6, 2, "#07050c"); gRect(x + 12, y1 - 8, 6, 2, "#07050c");
+gRect(x + 15, y1 - 24, 2, 3, "#333");
+if (Math.random() < 0.3) gPuff(x + 16, y1 - 25, "#777", 1, 0.5);
+break;
+}
+case "solar": {
+gRect(x0 + 2, y1 - 3, 20, 3, "#07050c");
+X.fillStyle = "#07050c"; X.beginPath(); X.moveTo(x0 + 1, y1 - 2); X.lineTo(x0 + 5, y1 - 15); X.lineTo(x0 + 23, y1 - 15); X.lineTo(x0 + 22, y1 - 2); X.fill();
+X.fillStyle = night ? "#142040" : "#2a5ad8"; X.beginPath(); X.moveTo(x0 + 3, y1 - 3); X.lineTo(x0 + 6, y1 - 14); X.lineTo(x0 + 22, y1 - 14); X.lineTo(x0 + 21, y1 - 3); X.fill();
+for (let i = 1; i < 4; i++) gRect(x0 + 4 + i * 4, y1 - 13, 1, 10, night ? "#0a1020" : "#9ff3ff");
+if (!night && Math.sin(t * 3 + it.x) > 0.95) gRect(x0 + 10, y1 - 12, 2, 2, "#fff");
+break;
+}
+case "battery": {
+const x = gBox(x0, y1, 16, 18, "#1e2a1e", "#2e3e2e");
+const k = c.cap ? (c.bat / c.cap) : 0;
+gRect(x + 3, y1 - 15, 10, 12, "#07050c");
+gRect(x + 4, y1 - 4 - Math.round(10 * k), 8, Math.round(10 * k), k > 0.25 ? "#3dff8a" : "#ff3b3b");
+gRect(x + 6, y1 - 18, 4, 2, "#888");
+break;
+}
+case "switch": {
+const x = gBox(x0, y1, 20, 7, "#1a1a2a", "#2a2a40");
+for (let i = 0; i < 6; i++) gRect(x + 2 + i * 3, y1 - 4, 2, 1, Math.sin(t * 9 + i * 1.7 + it.x) > 0 && pf > 0 ? "#22e8ff" : "#0a2a3a");
+gRect(x + 1, y1 - 7, 1, 1, pf > 0 ? "#3dff8a" : "#600");
+break;
+}
+case "foam": {
+const x = gBox(x0, y1, 18, 18, "#c0508a", "#e070a8");
+for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) gRect(x + 2 + xx * 4 + (yy % 2) * 2, y1 - 16 + yy * 4, 2, 2, "#8a2a5e");
+break;
+}
+default: gBox(x0, y1, 18, 20, "#3a3a3a", "#555");
+}
+}
+const gLab = new Map();
+function gLabels(c) {
+const box = $("#w-g-labels");
+const r = gcan.getBoundingClientRect(), sr = $("#w-g-stage").getBoundingClientRect();
+const d = gDims();
+const k = r.width / d.cw;
+const seen = new Set();
+for (const it of GRID.items) {
+if (it.k !== "rack") continue;
+seen.add(it.id);
+let l = gLab.get(it.id);
+if (!l) { l = el("div", "w-g-call"); box.appendChild(l); gLab.set(it.id, l); }
+const st = c.st[it.id] || { iss: [] };
+const html = it.dead ? "💀 FRIED" : st.iss.length ? st.iss.map((i) => ISS[i] || i).join(" ") : `${st.f} TF`;
+if (l.innerHTML !== html) l.innerHTML = html;
+l.className = "w-g-call " + (it.dead || (st.iss.length && !st.on) ? "bad" : st.iss.length ? "warn" : "good");
+l.style.left = (r.left - sr.left + (PADX + it.x * CW + CW / 2) * k) + "px";
+l.style.top = (r.top - sr.top + (TOPY + (it.y + 1) * CD - 2 - 38) * k) + "px";
+}
+for (const [id, l] of gLab) if (!seen.has(id)) { l.remove(); gLab.delete(id); }
+}
+function onGrid(m) {
+const prevOnline = GRID ? GRID.calc.online : 0;
+GRID = m;
+if (m.open) openGarage();
+if (garageOpen) {
+const d = gDims();
+if (gcan.width !== d.cw || gcan.height !== d.ch) { gcan.width = d.cw; gcan.height = d.ch; gFit(); }
+renderGarageUi();
+if (m.calc.online > prevOnline && prevOnline >= 0) { snd.chime(); }
+}
 }
 
 // ---------- boot ----------
@@ -3939,8 +4657,54 @@ vent: (x) => {
 inkPoly(x, [[30, 126], [34, 106], [94, 106], [98, 126]], "#4a4a58", 4);
 for (let i = 40; i < 92; i += 10) inkLine(x, [[i, 108], [i, 124]], 2, "#222");
 },
+// Octane: your garage door, scavenge piles, dead drops, crashed drones
+garage: (x) => {
+inkPoly(x, [[6, 127], [6, 34], [122, 34], [122, 127]], "#3a3446", 4);
+for (let y = 42; y < 124; y += 9) { inkLine(x, [[12, y], [116, y]], 2, "#24202e"); x.fillStyle = "#4a4458"; x.fillRect(12, y + 2, 104, 4); }
+x.fillStyle = "#07050c"; x.fillRect(12, 112, 104, 15);
+x.fillStyle = "rgba(61,255,138,.45)"; x.fillRect(14, 116, 100, 6);
+inkPoly(x, [[18, 30], [110, 30], [110, 8], [18, 8]], "#120c24", 3);
+x.save(); x.shadowColor = "#ff2ec4"; x.shadowBlur = 8; x.fillStyle = "#ff2ec4"; x.font = "bold 17px monospace"; x.fillText("GARAGE", 33, 26); x.restore();
+glowLine(x, [[60, 112], [68, 112]], 3, "#3dff8a");
+},
+"scav-ewaste": (x) => {
+inkPoly(x, [[6, 127], [18, 96], [44, 84], [80, 88], [110, 100], [124, 127]], "#3a3a44", 4);
+inkPoly(x, [[24, 104], [24, 70], [64, 70], [64, 104]], "#202028", 3); x.fillStyle = "#1a4a5a"; x.fillRect(28, 74, 32, 22); x.fillStyle = "#22e8ff"; x.fillRect(30, 82, 10, 2);
+inkPoly(x, [[66, 110], [72, 90], [112, 96], [106, 116]], "#8a8a96", 3);
+for (let i = 0; i < 5; i++) { x.fillStyle = "#2a2a30"; x.fillRect(76 + i * 6, 98 + i, 4, 3); }
+inkLine(x, [[14, 120], [40, 108], [52, 122], [90, 112]], 3, "#ff2ec4"); inkLine(x, [[30, 126], [70, 118]], 3, "#ffd23f");
+glowLine(x, [[48, 90], [52, 90]], 3, "#3dff8a");
+},
+"scav-grave": (x) => {
+inkPoly(x, [[10, 127], [30, 108], [98, 108], [118, 127]], "#4a3a2a", 4);
+inkPoly(x, [[38, 110], [38, 40], [48, 30], [80, 30], [90, 40], [90, 110]], "#3a4a5a", 4);
+x.fillStyle = "#a6ff2e"; x.font = "bold 12px monospace"; x.fillText("RIP", 52, 56); x.fillText("v1.0", 50, 74);
+glowLine(x, [[44, 86], [84, 86]], 2, "#a6ff2e");
+inkLine(x, [[100, 126], [112, 70]], 4, "#8a6a4a"); inkPoly(x, [[106, 70], [118, 66], [120, 76], [110, 80]], "#9a9aa6", 2);
+},
+"scav-drone": (x) => {
+inkPoly(x, [[8, 127], [24, 112], [104, 110], [122, 127]], "#2a2a30", 4);
+inkPoly(x, [[28, 116], [36, 86], [92, 82], [100, 112]], "#4a4a5e", 4);
+inkLine(x, [[30, 92], [8, 74]], 4, "#3a3a44"); inkLine(x, [[96, 88], [122, 70]], 4, "#3a3a44");
+inkPoly(x, [[0, 72], [18, 70], [18, 76], [0, 78]], "#22222a", 2); inkPoly(x, [[112, 66], [128, 64], [128, 72], [112, 74]], "#22222a", 2);
+x.fillStyle = "#ff3b3b"; x.fillRect(56, 80, 8, 6); x.fillStyle = "#22e8ff"; x.fillRect(66, 80, 8, 6);
+x.fillStyle = "#101018"; x.fillRect(46, 94, 36, 12); x.fillStyle = "#3dff8a"; x.font = "bold 8px monospace"; x.fillText("FEEDBACK?", 47, 103);
+glowLine(x, [[40, 70], [44, 62], [38, 58]], 2, "#ffe36e");
+},
+"scav-scrap": (x) => {
+inkPoly(x, [[16, 127], [28, 20], [94, 14], [104, 124]], "#22202c", 4);
+for (let i = 0; i < 9; i++) { const y = 30 + i * 10; inkLine(x, [[34, y], [94, y - 3]], 2, "#0d0b14"); x.fillStyle = i % 3 ? "#3dff8a" : "#ff3b3b"; x.fillRect(40, y - 6, 4, 2); x.fillStyle = "#22e8ff"; x.fillRect(84, y - 8, 4, 2); }
+inkLine(x, [[20, 110], [4, 126]], 3, "#ff2ec4"); inkLine(x, [[100, 60], [124, 120]], 3, "#ffd23f");
+},
+drop: (x) => {
+inkPoly(x, [[34, 127], [34, 66], [94, 66], [94, 127]], "#2a4a6a", 4);
+inkPoly(x, [[30, 66], [38, 52], [90, 52], [98, 66]], "#3a5a7a", 3);
+x.fillStyle = "#07050c"; x.fillRect(44, 74, 40, 6);
+inkLine(x, [[44, 92], [84, 118]], 5, "#ff2ec4"); inkLine(x, [[84, 92], [44, 118]], 5, "#ff2ec4");
+},
+dronewreck: (x) => { ART_DRAW["scav-drone"](x); glowLine(x, [[60, 60], [66, 50], [60, 44]], 3, "#ff7a1a"); },
 };
-const THING_H = { car: 2.6, hoverbike: 2.2, couch: 1.6, statue: 2.4, piano: 1.8, cake: 1.2, rubberduck: 3.2, dumpsterfire: 1.8, neon: 2.4, vending: 2.2, chest: 1.1, pile: 1.2, wreck: 2.6, shrine: 2.4, ladder: 3.4, stash: 1.0, board: 2.0, vent: 1.0 };
+const THING_H = { garage: 3.2, "scav-ewaste": 1.7, "scav-grave": 1.9, "scav-drone": 1.7, "scav-scrap": 2.3, drop: 1.3, dronewreck: 1.8, car: 2.6, hoverbike: 2.2, couch: 1.6, statue: 2.4, piano: 1.8, cake: 1.2, rubberduck: 3.2, dumpsterfire: 1.8, neon: 2.4, vending: 2.2, chest: 1.1, pile: 1.2, wreck: 2.6, shrine: 2.4, ladder: 3.4, stash: 1.0, board: 2.0, vent: 1.0 };
 function artSprite(kind, h) {
 const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: artTex(kind), alphaTest: 0.5 }));
 s.center.set(0.5, 0.03);
@@ -4015,14 +4779,24 @@ if (!hero) return null;
 const side = (hero.side || []).filter((q) => q.mark);
 const pick = side.find((q) => q.id === trackId);
 if (pick) return { x: pick.mark[0], y: pick.mark[1], text: pick.title, side: true };
-const step = (hero.main && hero.main.step) || 0;
-const mk = questMarker(step);
-const s = MAP.main && MAP.main.steps[step];
-if (mk) return { x: mk[0], y: mk[1], text: step ? s.goal : "Talk to the Herald at his bar", side: false };
+const b = bizOf();
+if (b && ECON && b.tut < ECON.tutorial.length) {
+const T = ECON.tutorial[b.tut];
+const tg = T.target || "";
+const me = players.get(myId);
+let x = null, y = null;
+if (tg.startsWith("npc:")) { const e = npcs.get(tg.slice(4)); if (e) { x = Math.floor(e.obj.position.x); y = Math.floor(e.obj.position.z); } }
+else if (tg.startsWith("obj:")) { const o = MAP.objects.find((q) => q.id === tg.slice(4)); if (o) { x = o.x; y = o.y; } }
+else if (tg === "buyer" && me) {
+let bd = 1e9;
+for (const [id, w] of Object.entries(WANTS)) { const e = npcs.get(id); if (!e) continue; const have = b.stash[w[0]] && b.stash[w[0]].n > 0; const d = Math.hypot(e.obj.position.x - me.pos.x, e.obj.position.z - me.pos.z) + (have ? 0 : 1000); if (d < bd) { bd = d; x = Math.floor(e.obj.position.x); y = Math.floor(e.obj.position.z); } }
+}
+return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false };
+}
 if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 const kill = (hero.side || [])[0];
 if (kill) return { x: null, text: `${kill.title} (${kill.have || 0}/${kill.n})`, side: true };
-return { x: null, text: "Explore. Ask the Herald for something stupid.", side: false };
+return { x: null, text: "Hustle, fill phone orders, grow your rig. Or ask the Herald for something stupid.", side: false };
 }
 const vt2 = new THREE.Vector3();
 function stepTracker() {
@@ -4101,10 +4875,11 @@ snd.bonk();
 
 // ---------- first-time tips ----------
 const TIPS = [
-["Move", "Click or tap the ground to run there. On a keyboard, WASD works too, and Q/E turn the camera."],
-["Your objective", "The bar at the top says what to do next. The arrow and the gold beam point the way. Press M for the full map."],
-["Do stuff", "Hover or tap things. Gold ring: talk or use. Red ring: fight. Ripples in the water: fish."],
-["The Herald hears you", "Talk to the Herald at his bar and ask for anything. A car. A cake. Chaos. He grants wishes, with a twist."],
+["Welcome to Octane", "You're a broke hustler with a garage. Goal: build an AI empire. The bar at the top always says what to do next, and the gold beam points the way."],
+["Hustle", "Buy product from suppliers (pink on the minimap). Sell to anyone with a green $ tag. Push for more with a d20 if you feel lucky."],
+["Heat", "Deals and a noisy garage raise your Heat (top-left meter). Too hot and OmniGuild Compliance drones hunt you. Hide in your garage to cool off."],
+["Build", "Scavenge parts from junk piles, graves and crashed drones. In your Garage, a rack only runs with power, cooling and network."],
+["Move", "Click or tap the ground to run. WASD works too, Q/E turn, M opens the map. Ask the Herald at his bar for anything. He grants wishes, with a twist."],
 ];
 function showTips(force) {
 if (!force && store.get("herald-world-tips") === "done") return;
@@ -4418,12 +5193,15 @@ lookoutUntil = performance.now() + 6000;
 }
 
 async function boot() {
+document.title = GAME_NAME + " | Solos Gems";
+$("#w-title").textContent = GAME_NAME;
 const nameIn = $("#w-start-name");
 nameIn.value = store.get(NAME_KEY) || "";
 try {
-const [map, loot] = await Promise.all([fetch("/data/world-map.json").then((r) => r.json()), fetch("/data/world-loot.json").then((r) => r.json())]);
+const [map, loot, econ] = await Promise.all([fetch("/data/world-map.json").then((r) => r.json()), fetch("/data/world-loot.json").then((r) => r.json()), fetch("/data/world-econ.json").then((r) => r.json())]);
 MAP = map;
 LOOT = loot;
+ECON = econ;
 for (const [id, it] of Object.entries(LOOT.items)) ITEMS[id] = Object.assign({ id }, it);
 } catch (e) {
 $("#w-enter").textContent = "The world failed to load. Refresh?";
@@ -4455,7 +5233,7 @@ buildMiniBase();
 requestAnimationFrame(frame);
 const btn = $("#w-enter");
 btn.disabled = false;
-btn.textContent = "Enter the World";
+btn.textContent = "Play " + GAME_NAME;
 const go = () => {
 if (btn.disabled) return;
 btn.disabled = true;

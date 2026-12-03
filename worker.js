@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v5)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v6)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -3677,13 +3677,15 @@ return lines.map((l) => l.length <= 74 ? l : l.match(/.{1,73}/g).join("\r\n ")).
 // it lists under "more"), so a new area is a new map file and spawn entries.
 // Heroes persist in this object's storage, keyed by account name for signed-in
 // players and by a random browser id for guests.
+// The game's name (the page has GAME_NAME in world.js).
+const WORLD_GAME = "Octane";
 const WORLD_TICK = 600;
 const WORLD_VIEW = 24;
 const WORLD_MAX_PLAYERS = 120;
 const WORLD_AI_PER_DAY = 25;
 const WORLD_AI_GLOBAL_DAY = 2500;
-const WORLD_SKILLS = ["fishing", "cooking", "fighting", "badideas"];
-const WORLD_SKILL_NAMES = { fishing: "Fishing", cooking: "Cooking", fighting: "Fighting", badideas: "Bad Ideas" };
+const WORLD_SKILLS = ["hustle", "salvage", "fishing", "cooking", "fighting", "badideas"];
+const WORLD_SKILL_NAMES = { hustle: "Hustle", salvage: "Salvage", fishing: "Fishing", cooking: "Cooking", fighting: "Fighting", badideas: "Bad Ideas" };
 const WORLD_SLOTS = ["head", "hand", "trinket", "lint"];
 const WORLD_BRANCHES = { netrunner: "Netrunner", samurai: "Street Samurai", mage: "Techno-Mage" };
 // Turn-based fight moves. The three base moves are always known; each skill
@@ -3724,9 +3726,9 @@ let l = 1;
 while (l < 99 && xp >= WORLD_XP[l + 1]) l++;
 return l;
 }
-const WORLD_SYSTEM = `You are a character in the Herald's world, a small comic "D&D cyberpunk" world on the Solos Gems website: neon signs, endless rain, rusted megastructures and scrap-built shacks, mixed with fantasy (wizards with cyberdecks, goblin hackers, a corporate guild tower). Dead AI tools from the site's DeathStack comics live on as holographic ghosts in a server-farm cemetery. Reply in character in one to three short sentences, under 60 words. The world is rated R: be funny, crude and snarky, with swearing (damn, hell, shit, ass, bastard) and dark humor, but kind underneath. No slurs, no sexual content, no hate, and never mock real people. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
+const WORLD_SYSTEM = `You are a character in ${WORLD_GAME}, a small comic rated-R cyberpunk game on the Solos Gems website, set in the Gemhollow Undercity: neon signs, endless rain, rusted megastructures and scrap-built shacks. Players are small-time hustlers building AI empires: they deal fictional black-market stims (Overclock, Lag, Patch, Dopamine Drip) and stolen tech (Stolen GPUs, Bootleg Models, Leaked Data), scavenge computer parts from e-waste, graves of dead AI tools and crashed drones, build server racks in their mom's garage and raise a bootleg AI. OmniGuild Compliance drones hunt anyone whose Heat gets too high. The Herald, a foul-mouthed wizard with a cyberdeck, narrates everything. Reply in character in one to three short sentences, under 60 words. Be funny, crude and snarky, with swearing (damn, hell, shit, ass, bastard) and dark humor, but kind underneath. No slurs, no sexual content, no hate, and never mock real people. Never describe real drugs, real recipes or real crimes. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, cash or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
 
-The whole world (never invent other places, people or quests): the Gemhollow Undercity, six districts linked by roads and a canal. The Neon Market in the middle (the Herald's Bar, Grubbins the goblin fence's stall, a barrel fire, a bank chest, a vending-machine oracle, a lever marked DO NOT PULL); the DeathStack Server Cemetery to the north around a glowing Spire, where the Ghosts of the AI Pin, Tay and Neeva haunt and the Firewall Golem guards; the Flooded Slums to the southwest, shacks on stilts over a canal full of Sardonic Sardines, Smug Trout and Existential Eels; across the canal bridge, the Scrapyard to the southeast around a crashed airship, home to Feature Creeps, Prompt Gremlins and the Duck of Infinite Context; the Rust Flats in the east; and OmniGuild Plaza in the northeast under the OmniGuild Tower, where the Quarterly Lich, the guild's undead CEO, waits behind a laser gate. The main quest is "The Glitch Below the Tower". Skills are Fishing, Cooking, Fighting and Bad Ideas; the skill tree has Netrunner, Street Samurai and Techno-Mage branches.`;
+The world (never invent other places or people): six districts. The Neon Market in the middle (the Herald's Bar, Grubbins the goblin fence who sells product and cheap parts, a bank chest, a vending-machine oracle, a lever marked DO NOT PULL, the player's garage on the west side); the DeathStack Server Cemetery to the north, where ghosts of dead AI tools haunt graves you can dig for parts; the Flooded Slums to the southwest (Doc Glitch's bathtub lab, fishing in the canal); the Scrapyard to the southeast around a crashed airship, full of scrapped servers; the Rust Flats in the east (crashed drones, Sparky's Parts); and OmniGuild Plaza in the northeast under the OmniGuild Tower (rich suits, the Freed Intern who sells leaked data, double Heat). Skills: Hustle, Salvage, Fishing, Cooking, Fighting, Bad Ideas.`;
 function worldClean(s, n) {
 return String(s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 }
@@ -3741,6 +3743,13 @@ return 1 + Math.floor(Math.random() * 20);
 }
 function worldCheb(ax, ay, bx, by) {
 return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+}
+// The Undercity clock: one in-game day every few real minutes (econ.clock).
+function worldClock(E) {
+const ms = ((E && E.clock && E.clock.dayMinutes) || 24) * 60000;
+const hr = ((Date.now() % ms) / ms) * 24;
+const c = (E && E.clock) || { nightFrom: 20, nightTo: 5 };
+return { hr, night: hr >= c.nightFrom || hr < c.nightTo };
 }
 function worldToday() {
 return new Date().toISOString().slice(0, 10);
@@ -3774,6 +3783,7 @@ chest: { name: "Treasure Chest", ttl: 900, text: "A chest with your name scratch
 pile: { name: "Loot Pile", ttl: 900, text: "A heap of somebody's worldly goods." },
 stranger: { name: "Shady Stranger", ttl: 600, text: "They've got a job for you. They always have a job for you." },
 wreck: { name: "Smoking Wreck", ttl: 90, text: "It was a good car. It was a bad car. It's a fire now." },
+dronewreck: { name: "Crashed Compliance Drone", ttl: 300, text: "Still sparking. Still has parts." },
 };
 const WORLD_SPAWNABLE = ["car", "hoverbike", "couch", "statue", "piano", "cake", "rubberduck", "dumpsterfire", "neon", "vending"];
 // Junk the Herald may hand out. Never rare loot.
@@ -3805,7 +3815,7 @@ find: { title: "Find the {what}", text: ["Somebody lost a {what} near the marker
 };
 const WORLD_FIND_WHAT = ["glowing sock", "haunted USB stick", "jar of pickled RAM", "cursed parking ticket", "golden spork", "box of expired NFTs"];
 const WORLD_FETCH = [["raw-sardine", 2], ["gremlin-static", 2], ["bread", 1], ["creep-sap", 1], ["soggy-boot", 1]];
-const WORLD_WISH_SYSTEM = `You are the Herald, the foul-mouthed, sarcastic, kind-underneath narrator of a comic rated-R cyberpunk fantasy world. The player is talking to you and may ask you to change the world. You grant wishes WITH A TWIST: small fun asks happen, big greedy asks come with a cost or a joke, and you never give piles of gold, rare loot, levels or quest skips.
+const WORLD_WISH_SYSTEM = `You are the Herald, the foul-mouthed, sarcastic, kind-underneath game master of ${WORLD_GAME}, a comic rated-R cyberpunk game where players hustle fictional black-market stims (Overclock, Lag, Patch, Dopamine Drip) and stolen tech, scavenge computer parts, build garage data centers and raise a bootleg AI. The player is talking to you and may ask you to change the world. You grant wishes WITH A TWIST: small fun asks happen, big greedy asks come with a cost or a joke (often Heat or a Compliance drone), and you never give piles of cash, rare parts, levels or skips. Never describe real drugs or real-world crimes.
 
 Reply with ONLY a JSON object, no other text:
 {"say": "1-3 short in-character sentences, under 60 words, swearing allowed, no slurs, no sexual content, no hate, never mock real people", "actions": [ ... at most 3 actions ... ]}
@@ -3820,6 +3830,11 @@ Allowed actions (anything else is ignored):
 {"do":"treasure"}  a treasure chest appears somewhere nearby with a marker
 {"do":"weather","kind":"rain|fog|lightning|disco"}  a short gag around the player
 {"do":"buff","kind":"speed|slow|lucky|clumsy|giant|tiny"}  a short buff or curse
+{"do":"heat","n":<-15 to 15>}  change their OmniGuild Heat (wanted level); positive is the classic twist
+{"do":"patrol"}  sic an OmniGuild Compliance drone on them (great twist for greedy wishes)
+{"do":"wreck"}  a crashed drone full of computer parts falls out of the sky nearby
+{"do":"sample","item":"overclock|lag|bootleg-model"}  one free unit of starter product
+{"do":"order"}  their burner phone buzzes with a dead-drop order
 Use "actions": [] if they are just chatting. If they ask for something impossible, do something funny and smaller instead and say so.`;
 
 export class WorldRoom {
@@ -3851,6 +3866,7 @@ async ensureLoaded(origin) {
 if (!this.loaded) {
 this.loaded = (async () => {
 this.loot = await this.loadJSON(origin, "/data/world-loot.json");
+this.econ = await this.loadJSON(origin, "/data/world-econ.json");
 const first = await this.loadJSON(origin, "/data/world-map.json");
 const maps = [first];
 for (const more of first.more || []) {
@@ -3863,6 +3879,7 @@ this.areas.set(m.id, this.buildArea(m));
 }
 this.startArea = first.id;
 this.loadedAt = Date.now();
+for (const a of this.areas.values()) for (const n of a.npcs.values()) if (n.buyer) this.wantRoll(n);
 const ai = await this.ctx.storage.get("aiday");
 if (ai) this.aiDay = ai;
 })().catch((err) => {
@@ -4026,7 +4043,7 @@ const inv = Array(28).fill(null);
 inv[0] = "bread";
 inv[1] = "bread";
 inv[2] = "pocket-fluff";
-return { v: 1, key, name, guest, area: a.id, x, y, hp: 10, renown: 0, skills: { fishing: 0, cooking: 0, fighting: 0, badideas: 0 }, inv, equip: { head: null, hand: null, trinket: null, lint: null }, gold: 15, bank: {}, ledger: { bread: 1, "pocket-fluff": 1 }, missions: {}, kills: {}, petFails: 0, pet: null, deaths: 0, ai: { d: "", n: 0 }, ear: { d: "", n: 0 }, en: 100, tree: { netrunner: 0, samurai: 0, mage: 0 }, tp: 0, main: { step: 0 }, created: Date.now() };
+return { v: 1, key, name, guest, area: a.id, x, y, hp: 10, renown: 0, skills: { fishing: 0, cooking: 0, fighting: 0, badideas: 0 }, inv, equip: { head: null, hand: null, trinket: null, lint: null }, gold: this.econ.start.cash, bank: {}, ledger: { bread: 1, "pocket-fluff": 1 }, missions: {}, kills: {}, petFails: 0, pet: null, deaths: 0, ai: { d: "", n: 0 }, ear: { d: "", n: 0 }, en: 100, tree: { netrunner: 0, samurai: 0, mage: 0 }, tp: 0, main: { step: 0 }, created: Date.now() };
 }
 lvl(h, s) {
 return worldLevel(h.skills[s] || 0);
@@ -4053,7 +4070,7 @@ priv(p) {
 const h = p.hero;
 const skills = {};
 for (const s of WORLD_SKILLS) skills[s] = { xp: h.skills[s] || 0, lvl: this.lvl(h, s) };
-return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, en: Math.round(h.en), tree: h.tree, tp: h.tp, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0) };
+return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, en: Math.round(h.en), tree: h.tree, tp: h.tp, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0), biz: this.bizPriv(h) };
 }
 pub(p) {
 const h = p.hero;
@@ -4299,17 +4316,25 @@ if (!(hero.tp >= 0)) hero.tp = 0;
 if (!hero.main) hero.main = { step: 0 };
 if (!hero.ear) hero.ear = { d: "", n: 0 };
 if (!(hero.en >= 0)) hero.en = 100;
+this.bizInit(hero);
 const pair = new WebSocketPair();
 this.ctx.acceptWebSocket(pair[1]);
 pair[1].serializeAttachment({ key });
 const p = { key, ws: pair[1], id: ++this.seq, hero, path: [], act: null, atkCd: 0, skillT: 0, anim: "", d: true, privDirty: true, saveDirty: true, lastChat: 0, lastAi: 0, lastTalk: 0, msgT: 0, msgN: 0, eatT: 0, leverT: 0, zone: "", shopOpen: false, bankOpen: false };
+p.joinT = Date.now();
 this.players.set(key, p);
 a.keys.add(key);
+// While you were away the rig kept humming (at a discount, capped).
+const away = Math.min(this.econ.sim.offlineCapHours * 3600, (Date.now() - (hero.biz.last || Date.now())) / 1000);
+let made = 0;
+if (away > 60) made = this.bizSim(p, away, true);
+hero.biz.last = Date.now();
 const players = [];
 for (const k of a.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, things: this.thingList(a), npcpos: this.npcPos(a), mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, things: this.thingList(a), npcpos: this.npcPos(a), mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(a), news: this.newsList(), now: Date.now() });
 this.toArea(a.id, { t: "pinfo", p: this.pub(p) }, p);
 this.game(p, this.bark("welcome", { name: hero.name }), "herald");
+if (made > 0) this.send(p, { t: "msg", k: "ear", text: `Welcome back. While you were gone your rig made $${made}. It also made a weird noise. Probably fine.` });
 this.startTick();
 return new Response(null, { status: 101, webSocket: pair[0] });
 }
@@ -4361,6 +4386,7 @@ if (!m || typeof m.t !== "string") return;
 const h = p.hero;
 const a = this.areas.get(h.area);
 if (m.t !== "ping") p.lastActive = now;
+if (p.garage && ["act", "skill"].includes(m.t)) { p.garage = false; this.send(p, { t: "gclose" }); }
 if (p.battle && ["move", "act", "item", "shop", "bank", "skill"].includes(m.t)) {
 if (m.t === "item" && String(m.op) === "use") return this.game(p, "No snacking mid-duel. Use Patch Up.");
 return;
@@ -4388,6 +4414,7 @@ return this.send(p, { t: "pong", n: m.n });
 case "move": {
 const x = m.x | 0, y = m.y | 0;
 if (x < 0 || y < 0 || x >= a.w || y >= a.h) return;
+if (p.garage) { p.garage = false; this.send(p, { t: "gclose" }); }
 this.stopAct(p);
 let path;
 if (this.canWalk(a, x, y, p)) path = this.findPath(a, h.x, h.y, (cx, cy) => cx === x && cy === y, x, y, 0, p);
@@ -4442,6 +4469,15 @@ return;
 }
 case "opt":
 return this.option(p, String(m.npc || ""), String(m.opt || ""));
+case "biz":
+return this.bizOp(p, m);
+case "g":
+return this.gridOp(p, m);
+case "ai":
+return this.aiOp(p, m);
+case "pref":
+p.earPref = ["chatty", "normal", "off"].includes(m.ear) ? m.ear : "normal";
+return;
 case "say":
 return this.talkAi(p, String(m.npc || ""), worldClean(m.text, 240));
 case "chat": {
@@ -4524,6 +4560,14 @@ else if (p.stDirty || p.d) { p.stDirty = false; this.send(p, { t: "st", hp: p.he
 for (const p of ps) p.d = false;
 for (const m of a.mons) m.d = false;
 }
+if (this.tickN % 5 === 0) {
+for (const p of this.players.values()) { try { this.bizTick(p); } catch (err) { console.log("biz tick", err && err.stack); } }
+}
+if (this.tickN % 33 === 0) {
+this.gmTick();
+const now = Date.now();
+for (const a of this.areas.values()) for (const n of a.npcs.values()) if (n.buyer && !n.want && !(n.coolUntil > now)) this.wantRoll(n);
+}
 // Save changed heroes every 3 seconds, so a restart (a deploy) loses little.
 if (this.tickN % 5 === 0) for (const p of this.players.values()) if (p.saveDirty) this.save(p);
 }
@@ -4593,6 +4637,14 @@ return this.openShop(p);
 case "lever":
 p.act = null;
 return this.pullLever(p);
+case "scav": return this.scavTick(p, t);
+case "garage":
+p.act = null;
+return this.enterGarage(p);
+case "drop":
+p.act = null;
+this.sideHit(p, "reach");
+return this.game(p, (p.hero.side || []).some((q) => q.drop === t.id) ? "Drop it here once you have the goods." : "A dead drop. Phone orders tell you when to use it. Right now it holds a used gum wrapper.");
 case "poi": case "graffiti": case "lookout": case "oracle": case "stash": case "board":
 p.act = null;
 return this.usePoi(p, t);
@@ -4633,7 +4685,7 @@ p.act = null;
 to.keys.add(p.key);
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(to), news: this.newsList(), now: Date.now() });
 this.toArea(to.id, { t: "pinfo", p: this.pub(p) }, p);
 this.touch(p);
 }
@@ -4700,6 +4752,15 @@ mon.d = true;
 this.stopAct(p);
 this.toArea(h.area, { t: "die", id: mon.id });
 this.xp(p, "fighting", def.xp || 10);
+if (mon.temp && h.biz) {
+const tab = this.econ.partTables.drone;
+const n = mon.type === "compliance-enforcer" ? 2 : 1;
+const got = [];
+for (let i = 0; i < n; i++) { const tier = this.rollTier(this.mods(h).luck + 1); const id = worldPick(tab[tier] && tab[tier].length ? tab[tier] : tab.common); h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1); got.push(id); }
+this.send(p, { t: "parts", got, why: "drone" });
+h.biz.heat = Math.max(0, h.biz.heat - 20);
+this.game(p, `You scrap the ${def.name} for parts: ${got.map((id) => this.econ.parts[id].name).join(", ")}. Heat -20 (you jammed its uplink).`, "quest");
+}
 h.kills[mon.type] = (h.kills[mon.type] || 0) + 1;
 this.sideHit(p, "kill", mon.type);
 this.recent(p, `beat a ${def.name}`);
@@ -4726,6 +4787,12 @@ this.touch(p);
 }
 
 monTick(a, m) {
+if (m.temp) {
+if (m.dead) return this.dropMon(a, m);
+const q = this.players.get(m.hunt);
+if (!q || q.hero.area !== a.id || q.garage) return this.dropMon(a, m);
+if (!q.battle && q.hero.hp > 0) m.target = q.key;
+}
 if (m.dead) {
 if (this.tickN >= m.respawnAt) {
 m.dead = 0;
@@ -4737,14 +4804,14 @@ return;
 }
 if (m.atkCd > 0) m.atkCd--;
 let t = m.target ? this.players.get(m.target) : null;
-if (t && (t.battle || t.hero.area !== a.id || t.hero.hp <= 0 || worldCheb(t.hero.x, t.hero.y, m.sx, m.sy) > m.r + 10)) {
+if (t && (t.battle || t.garage || t.hero.area !== a.id || t.hero.hp <= 0 || (!m.temp && worldCheb(t.hero.x, t.hero.y, m.sx, m.sy) > m.r + 10))) {
 m.target = null;
 t = null;
 }
 if (!t && m.def.aggressive && this.tickN % 2 === 0) {
 for (const k of a.keys) {
 const q = this.players.get(k);
-if (q && !q.battle && worldCheb(q.hero.x, q.hero.y, m.x, m.y) <= 3 && this.lvl(q.hero, "fighting") < m.def.level * 2) {
+if (q && !q.battle && !q.garage && worldCheb(q.hero.x, q.hero.y, m.x, m.y) <= 3 && this.lvl(q.hero, "fighting") < m.def.level * 2) {
 m.target = k;
 t = q;
 this.game(q, `The ${m.def.name} notices you. It looks like it wants to add you to its roadmap.`);
@@ -4817,6 +4884,7 @@ const lost = Math.floor(h.gold * 0.1);
 h.gold -= lost;
 h.deaths = (h.deaths || 0) + 1;
 if (p.veh) this.dismount(p, true);
+if (m.temp) { this.busted(p, m); this.dropMon(a, m); }
 this.recent(p, `got knocked out by a ${m.def.name}`);
 this.sfx(p, "K.O.!", "death");
 this.herald(this.bark("death", { name: h.name, killer: "a " + m.def.name }), p, "area");
@@ -4831,7 +4899,7 @@ this.toArea(a.id, { t: "leave", id: p.id });
 h.area = start.id;
 [h.x, h.y] = start.map.respawn || start.map.spawn;
 h.hp = this.maxHp(h);
-this.game(p, `You wake up in Gemhollow${lost ? `, ${lost} gold lighter` : ""}. The Herald pretends not to have watched.`);
+this.game(p, `You wake up by your garage${lost ? `, $${lost} lighter` : ""}. The Herald pretends not to have watched.`);
 if (start !== a) {
 start.keys.add(p.key);
 this.exitInit(p, start);
@@ -4843,7 +4911,7 @@ this.touch(p);
 exitInit(p, to) {
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(to), news: this.newsList(), now: Date.now() });
 }
 
 // ---- skilling ----
@@ -5083,9 +5151,11 @@ return false;
 }
 openTalk(p, npc) {
 const h = p.hero;
+if (npc.buyer && this.econ.archetypes[npc.buyer]) return this.buyerTalk(p, npc);
 const opts = [];
+if (npc.supplier && this.econ.suppliers[npc.supplier]) opts.push({ id: "supply", label: "Buy product & parts" });
 let text = worldPick(npc.lines || ["..."]);
-if (npc.shop) opts.push({ id: "trade", label: "Trade" });
+if (npc.shop) opts.push({ id: "trade", label: "Sell junk / buy gear" });
 if (npc.mission && this.missions[npc.mission]) {
 const ms = this.missions[npc.mission];
 const st = h.missions[npc.mission];
@@ -5116,6 +5186,10 @@ const a = this.areas.get(h.area);
 const npc = a.npcs.get(npcId);
 if (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2) return;
 if (opt === "trade" && npc.shop) return this.openShop(p);
+if (opt === "supply" && npc.supplier) return this.supplyWin(p, npc);
+if (opt === "sell" && npc.buyer) return this.sell(p, npc);
+if (opt === "haggle" && npc.buyer) return this.haggle(p, npc);
+if (opt === "job" && npc.buyer) { p.talking = null; this.sideNew(p, npc.name); return; }
 if (opt === "bye") { p.talking = null; return; }
 if (opt === "main" && npc.id === "herald" && !(h.main.step > 0)) {
 h.main.step = 1;
@@ -5227,19 +5301,22 @@ if (p.recentEv.length > 6) p.recentEv.shift();
 // The Herald in your ear: an occasional AI one-liner about what you're up
 // to (the page adds frequent free template lines between these).
 earTick(p) {
-if (this.tickN - (p.earTick || 0) < 260) return;
+if (p.earPref === "off") return;
+if (this.tickN - (p.earTick || 0) < (p.earPref === "chatty" ? 160 : 260)) return;
 if (Date.now() - (p.lastActive || 0) > 60000) return;
 p.earTick = this.tickN;
 const h = p.hero;
 const d = worldToday();
 if (h.ear.d !== d) h.ear = { d, n: 0 };
-if (h.ear.n >= 12 || !this.aiBudget(null)) return;
+if (h.ear.n >= 14 || !this.aiBudget(null)) return;
 h.ear.n++;
 this.aiSpend(null);
-const doing = p.anim === "fish" ? "fishing" : p.anim === "cook" ? "cooking" : p.act && p.act.k === "mon" ? "fighting" : p.path.length ? "walking somewhere" : "standing around";
-const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, at ${h.hp} of ${this.maxHp(h)} HP, with ${h.gold} gold and Renown ${worldLevel(h.renown)}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-3).join(", ")}.`;
-this.aiRun(CHAT_MODEL, "You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in a grimy, rated-R D&D-cyberpunk world of neon, acid rain and goblin hackers. Say ONE short, funny, crude remark to the player about what they are doing, under 18 words. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content. Second person. No em dashes, no hashtags, no quotes.", ctx, 50)
-.then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t }); })
+const b = h.biz || {};
+const doing = p.garage ? "tinkering in their garage data center" : p.anim === "fish" ? "fishing" : p.anim === "cook" ? "digging through junk for parts" : p.act && p.act.k === "mon" ? "fighting" : p.path.length ? "walking somewhere" : "standing around";
+const stash = Object.entries(b.stash || {}).map(([id, st]) => `${st.n} ${(this.econ.products[id] || {}).name || id}`).join(", ") || "nothing";
+const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, at ${h.hp} of ${this.maxHp(h)} HP, with $${h.gold} cash, Heat ${Math.round(b.heat || 0)}/100, carrying ${stash}, rig making ${Math.round((b.flops || 0) * 10) / 10} TFLOPS${b.ai && b.ai.name ? `, their AI is named ${b.ai.name}` : ""}. It is ${worldClock(this.econ).night ? "night" : "day"}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-4).join(", ")}.`;
+this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game about hustling fictional stims and stolen tech to fund a garage AI data center. Say ONE short, funny, crude remark or roast to the player about what they are doing, or a sneaky useful tip, under 20 words. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, never real drugs. Second person. No em dashes, no hashtags, no quotes.`, ctx, 50)
+.then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); })
 .catch(() => {});
 }
 
@@ -5499,6 +5576,19 @@ const q = this.sideNew(p, "Shady Stranger");
 if (q) this.delThing(a, t.id);
 return;
 }
+if (t.kind === "dronewreck") {
+t.got = t.got || {};
+if (t.got[p.key]) return this.game(p, "You already stripped this one. Leave some for the other vultures.");
+t.got[p.key] = 1;
+const tab = this.econ.partTables.drone;
+const id = worldPick(tab[this.rollTier(this.mods(h).luck + 2)] || tab.common);
+h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1);
+this.send(p, { t: "parts", got: [id], why: "drone" });
+this.sfx(p, "+" + this.econ.parts[id].name.toUpperCase(), "rare", t.x, t.y);
+this.xp(p, "salvage", 20);
+this.touch(p);
+return;
+}
 if (t.kind === "cake" && def.heal) { h.hp = Math.min(this.maxHp(h), h.hp + def.heal); p.stDirty = true; }
 this.game(p, def.text || "It's a thing.");
 }
@@ -5576,7 +5666,7 @@ if (ok) {
 this.aiSpend(p);
 this.send(p, { t: "typing", npc: npc.id });
 const bag = h.inv.filter(Boolean).slice(0, 20).join(", ") || "nothing";
-const ctx = `Player: ${h.name}, Renown ${worldLevel(h.renown)}, ${h.gold} gold, bag: ${bag}. ${left > 0 ? `They have ${left} world-changing wishes left today.` : "They are OUT of wishes today: use \"actions\": [] and tell them to come back tomorrow."}`;
+const ctx = `Player: ${h.name}, Renown ${worldLevel(h.renown)}, $${h.gold} cash, Heat ${h.biz ? Math.round(h.biz.heat) : 0}/100, rig ${h.biz ? Math.round(h.biz.flops * 10) / 10 : 0} TFLOPS, bag: ${bag}. ${left > 0 ? `They have ${left} world-changing wishes left today.` : "They are OUT of wishes today: use \"actions\": [] and tell them to come back tomorrow."}`;
 try {
 const raw = await this.env.AI.run(BIG_MODEL, { messages: [{ role: "system", content: WORLD_WISH_SYSTEM + "\n\n" + ctx }, { role: "user", content: text }], max_tokens: 260, temperature: 0.8 });
 const rr = raw && (raw.response != null ? raw.response : raw.choices && raw.choices[0] && raw.choices[0].message && raw.choices[0].message.content);
@@ -5618,7 +5708,9 @@ if (/\b(cake)\b/.test(t)) out.push({ do: "spawn", what: "cake" });
 if (/\b(rain|storm|lightning)\b/.test(t)) out.push({ do: "weather", kind: /lightning|storm/.test(t) ? "lightning" : "rain" });
 if (/\b(disco|party|dance)\b/.test(t)) out.push({ do: "weather", kind: "disco" });
 if (/\b(faster|speed|zoom|fast)\b/.test(t)) out.push({ do: "buff", kind: "speed" });
-if (/\b(job|quest|work|mission)\b/.test(t)) out.push({ do: "stranger" });
+if (/\b(job|quest|work|mission|order)\b/.test(t)) out.push({ do: "order" });
+if (/\b(gpu|parts?|computer|drone|server|chip)\b/.test(t)) out.push({ do: "wreck" });
+if (/\b(cops?|police|heat|wanted)\b/.test(t)) out.push({ do: "heat", n: /lose|lower|clear|less/.test(t) ? -10 : 10 });
 return out.slice(0, 3);
 }
 applyWish(p, a, acts) {
@@ -5669,6 +5761,28 @@ done.push("buried a treasure nearby (check your marker)");
 } else if (x.do === "weather" && WORLD_WEATHER.includes(what)) {
 this.toArea(a.id, { t: "fx", kind: what, x: h.x, y: h.y, dur: 30 });
 done.push("made it " + what);
+} else if (x.do === "heat" && h.biz) {
+const n = Math.max(-15, Math.min(15, Math.round(+x.n || 0)));
+if (!n) continue;
+this.addHeat(p, n);
+done.push(n > 0 ? `raised your Heat by ${n}` : `cooled your Heat by ${-n}`);
+} else if (x.do === "patrol" && h.biz) {
+if (a.mons.some((m) => m.temp && m.hunt === p.key)) continue;
+this.spawnHunter(p, "compliance-drone");
+done.push("called OmniGuild Compliance on you");
+} else if (x.do === "wreck") {
+const spot = this.freeNear(a, h.x, h.y, p, 3, 6);
+if (!spot) continue;
+this.addThing(a, "dronewreck", spot[0], spot[1], { got: {}, byName: h.name });
+done.push("dropped a crashed drone full of parts nearby");
+} else if (x.do === "sample" && h.biz && ["overclock", "lag", "bootleg-model"].includes(what)) {
+const st = h.biz.stash[what] || { n: 0, q: 50 };
+if (st.n >= 99) continue;
+st.n++; h.biz.stash[what] = st;
+this.touch(p);
+done.push("slipped you a free " + this.econ.products[what].name);
+} else if (x.do === "order" && h.biz) {
+if (this.sideNew(p, "The Herald")) done.push("made your burner phone buzz");
 } else if (x.do === "buff" && WORLD_BUFFS[what]) {
 h.buff = { kind: what, until: Date.now() + WORLD_BUFFS[what].secs * 1000 };
 this.toArea(a.id, { t: "pinfo", p: this.pub(p) });
@@ -5687,15 +5801,19 @@ if (h.side.length >= 4) h.side.shift();
 q.id = "s" + Date.now().toString(36) + Math.floor(Math.random() * 99);
 q.have = 0;
 h.side.push(q);
-this.game(p, `New side quest: ${q.title}.`, "quest");
-this.sfx(p, "SIDE QUEST!", "level");
+this.game(p, `${q.kind === "order" ? "New phone order" : "New side quest"}: ${q.title}.`, "quest");
+this.sfx(p, q.kind === "order" ? "NEW ORDER!" : "SIDE QUEST!", "level");
 this.touch(p);
 return q;
 }
-sideNew(p, giver) {
+sideNew(p, giver, quiet) {
 const h = p.hero;
 const a = this.areas.get(h.area);
-if ((h.side || []).length >= 4) { this.game(p, "Your quest log is full. Finish or drop something first (Quests tab)."); return null; }
+if ((h.side || []).length >= 4) { if (!quiet) this.game(p, "Your phone's full of orders. Finish or drop one first (Phone)."); return null; }
+if (this.econ && h.biz) {
+const q = this.orderNew(p, giver);
+if (q) return this.sideAdd(p, q);
+}
 const kinds = ["kill", "fetch", "deliver", "find"];
 const kind = worldPick(kinds);
 const T = WORLD_SIDE[kind];
@@ -5747,6 +5865,8 @@ q.have++;
 this.touch(p);
 if (q.have >= q.n) this.sideDone(p, q);
 else this.game(p, `${q.title}: ${q.have}/${q.n}`, "quest");
+} else if (ev === "reach" && q.kind === "order" && q.mark && worldCheb(h.x, h.y, q.mark[0], q.mark[1]) <= 1) {
+if (this.orderDeliver(p, q)) this.sideDone(p, q);
 } else if (ev === "reach" && q.mark && q.kind !== "find" && worldCheb(h.x, h.y, q.mark[0], q.mark[1]) <= 1) {
 if (q.kind === "fetch" || q.kind === "deliver") {
 const have = h.inv.filter((x) => x === q.item).length;
@@ -5765,8 +5885,8 @@ h.side = h.side.filter((x) => x !== q);
 const r = q.reward || {};
 if (r.gold) h.gold += r.gold;
 if (r.xp) this.renown(p, r.xp);
-this.sfx(p, `QUEST DONE! +${r.gold || 0}g`, "mythic");
-this.send(p, { t: "msg", k: "ear", text: worldPick(["Side quest done. Look at you, being useful. Gross.", "Done! Somebody somewhere is mildly less annoyed. That's on you.", "Nice. The pay is garbage, but so is everything here."]) });
+this.sfx(p, `${q.kind === "order" ? "DROP DONE!" : "QUEST DONE!"} +$${r.gold || 0}`, "mythic");
+this.send(p, { t: "msg", k: "ear", text: q.kind === "order" ? worldPick(["Drop complete. Cash under the lid. Nobody saw. Probably.", "Delivered. You're basically a logistics company now. A very illegal one.", "Order filled. Five stars from a guy who won't tell you his name."]) : worldPick(["Side quest done. Look at you, being useful. Gross.", "Done! Somebody somewhere is mildly less annoyed. That's on you."]) });
 this.touch(p);
 }
 // ---- wandering NPCs ----
@@ -5832,6 +5952,734 @@ return;
 this.game(p, t.text || t.examine || "Huh.");
 }
 
+// ---- Octane: hustle, scavenge, garage data center, your AI ----
+// All economy numbers live in data/world-econ.json (this.econ). A hero's
+// business state is hero.biz; the server validates every buy, sale, haggle,
+// placement and sim step, and the page only ever asks.
+bizInit(h) {
+const E = this.econ;
+if (!h.biz || typeof h.biz !== "object") {
+h.biz = { v: 1, last: Date.now() };
+if (!(h.gold >= E.start.cash)) h.gold = E.start.cash;
+}
+const b = h.biz;
+for (const k of ["stash", "fill", "parts", "loyal", "ms", "scav"]) if (!b[k] || typeof b[k] !== "object" || Array.isArray(b[k])) b[k] = {};
+if (!b.grid || !Array.isArray(b.grid.items)) b.grid = { loc: "garage", items: [], bat: 0, n: 0 };
+if (!b.ai || typeof b.ai !== "object") b.ai = { name: "" };
+for (const k of ["heat", "flops", "compute", "earned", "cashFrac", "deals", "busts", "scavs"]) if (!(b[k] >= 0)) b[k] = 0;
+if (!b.last) b.last = Date.now();
+return b;
+}
+bizPriv(h) {
+const b = h.biz || {};
+const E = this.econ;
+const calc = this.gridCalc(b);
+const racks = b.grid.items.filter((i) => i.k === "rack");
+return { stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.busts, heat: Math.round(b.heat), flops: Math.round(calc.flops * 10) / 10, racks: racks.length, online: calc.online, bott: calc.bott, ai: b.ai.name || "", ms: b.ms, tut: this.tutStep(b), compute: Math.round(b.compute), earned: Math.round(b.earned), cashMin: Math.round(calc.flops * (E.sim.cashPerTf / E.sim.secs) * 60 * 10) / 10, loc: b.grid.loc, loyal: b.loyal };
+}
+bzMsg(p) {
+const b = p.hero.biz;
+return { t: "bz", heat: Math.round(b.heat * 10) / 10, flops: Math.round((b.flops || 0) * 10) / 10, cash: p.hero.gold };
+}
+distAt(h) {
+const a = this.areas.get(h.area);
+return (a && a.map.dmap && (a.map.dmap[h.y] || "")[h.x]) || "m";
+}
+distName(c) {
+for (const a of this.areas.values()) { const d = (a.map.districts || []).find((x) => x.c === c); if (d) return d.name; }
+return "the Undercity";
+}
+tutStep(b) {
+const T = this.econ.tutorial;
+for (let i = 0; i < T.length; i++) if (!b.ms[T[i].id]) return i;
+return T.length;
+}
+milestone(p, id) {
+const b = p.hero.biz;
+if (b.ms[id]) return;
+const T = this.econ.tutorial;
+const before = this.tutStep(b);
+b.ms[id] = Date.now();
+const row = T.find((t) => t.id === id);
+if (row && row.reward) { p.hero.gold += row.reward; this.game(p, `Milestone: ${row.goal}. +$${row.reward}`, "quest"); }
+const after = this.tutStep(b);
+if (after !== before) {
+this.sfx(p, after >= T.length ? "EMPIRE ONLINE!" : "NEXT STEP!", "level");
+const next = T[after];
+if (next) this.send(p, { t: "msg", k: "herald", text: next.herald });
+else this.send(p, { t: "msg", k: "herald", text: "Tutorial's over. You're a garage data-center drug lord now. Your mother would be so confused. Take phone orders, grow the rig, keep the Heat low." });
+}
+this.touch(p);
+}
+priceOf(p, npc, pid) {
+const E = this.econ;
+const h = p.hero;
+const pr = E.products[pid], arch = E.archetypes[npc.buyer];
+if (!pr || !arch) return 0;
+const st = h.biz.stash[pid];
+const q = st ? st.q : 60;
+const d = this.distAt(h);
+let m = pr.base * arch.pay * ((E.demand[d] || {})[pid] || 1) * (0.45 + 0.55 * q / 100);
+if (worldClock(E).night) m *= E.clock.nightPay;
+m *= this.satMult(d) * this.eventMult(d, pid);
+m *= 1 + Math.min(5, h.biz.loyal[npc.id] || 0) * 0.04 + this.lvl(h, "hustle") * 0.01;
+return Math.max(1, Math.round(m));
+}
+satMult(d) {
+return Math.max(0.6, 1 - ((this.sat && this.sat[d]) || 0) * 0.04);
+}
+eventMult(d, pid) {
+let m = 1;
+for (const e of this.events || []) if (e.kind === "surge" && e.d === d && e.pid === pid && Date.now() < e.until) m *= 1.6;
+return m;
+}
+heatMult(d) {
+let m = d === "p" ? this.econ.heat.plazaMult : 1;
+for (const e of this.events || []) if (e.kind === "sweep" && e.d === d && Date.now() < e.until) m *= 2;
+return m;
+}
+addHeat(p, n, why) {
+const b = p.hero.biz;
+const before = b.heat;
+b.heat = Math.max(0, Math.min(100, b.heat + n));
+const H = this.econ.heat;
+if (before < H.drone && b.heat >= H.drone) this.send(p, { t: "msg", k: "ear", text: "Heat's spiking. OmniGuild Compliance just put you on a list. Lay low or hide in your garage, dumbass." });
+if (why && n >= 1) this.send(p, { t: "heat", n: Math.round(n * 10) / 10, why });
+this.send(p, this.bzMsg(p));
+}
+// ---- customers ----
+wantRoll(npc) {
+const E = this.econ;
+const arch = E.archetypes[npc.buyer];
+if (!arch) return;
+const pid = worldPick(arch.wants);
+const pr = E.products[pid];
+npc.want = { p: pid, n: pr.tier >= 3 ? 1 : 1 + Math.floor(Math.random() * 3) };
+this.toArea(this.areaOfNpc(npc), { t: "want", id: npc.id, p: pid, n: npc.want.n });
+}
+areaOfNpc(npc) {
+for (const a of this.areas.values()) if (a.npcs.get(npc.id) === npc) return a.id;
+return this.startArea;
+}
+wantList(a) {
+const out = {};
+for (const n of a.npcs.values()) if (n.buyer && n.want && !(n.coolUntil > Date.now())) out[n.id] = [n.want.p, n.want.n];
+return out;
+}
+buyerTalk(p, npc) {
+const E = this.econ;
+const h = p.hero;
+const arch = E.archetypes[npc.buyer];
+const opts = [];
+let text = worldPick(arch.lines);
+p.deal = null;
+if (npc.coolUntil > Date.now() || !npc.want) {
+text = worldPick(["Already scored, thanks. Come back later.", "I'm good for now. Ask me again when I'm not.", "I just bought from some other degenerate. Later."]);
+} else {
+const w = npc.want, pr = E.products[w.p];
+const st = h.biz.stash[w.p];
+const price = this.priceOf(p, npc, w.p);
+const night = worldClock(E).night;
+const sat = this.satMult(this.distAt(h));
+text += ` Looking for ${w.n} ${pr.icon} ${pr.name}. $${price} each${night ? " (night rate)" : ""}.${sat < 0.95 ? " Market's flooded around here, so prices are down." : ""}`;
+if (!st || st.n < 1) {
+text += ` You don't have any. ${npc.id === "moxie" ? "" : "Grubbins sells it."}`;
+} else if (st.q < arch.minQ) {
+text += ` Yours is cut to hell (quality ${Math.round(st.q)}). I want ${arch.minQ}+.`;
+} else {
+const n = Math.min(st.n, w.n);
+p.deal = { npc: npc.id, p: w.p, n, price, hag: 0 };
+opts.push({ id: "sell", label: `Sell ${n} for $${price * n}` });
+opts.push({ id: "haggle", label: "Push for more (d20)" });
+}
+}
+opts.push({ id: "job", label: "Got any work?" });
+opts.push({ id: "ask", label: "Say something..." });
+opts.push({ id: "bye", label: "Bye" });
+npc.talkUntil = Date.now() + 15000;
+p.talking = npc.id;
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text, opts, buyer: arch.name });
+}
+haggle(p, npc) {
+const E = this.econ;
+const h = p.hero;
+const dl = p.deal;
+if (!dl || dl.npc !== npc.id || dl.hag) return;
+const arch = E.archetypes[npc.buyer];
+const loyal = Math.min(5, h.biz.loyal[npc.id] || 0);
+const bonus = Math.floor(this.lvl(h, "hustle") / 3) + loyal + Math.floor(this.mods(h).luck / 2);
+const d = worldD20();
+const tot = d + bonus;
+const ok = d === 20 || (d !== 1 && tot >= arch.dc);
+dl.hag = 1;
+const roll = `d20 ${d} +${bonus} = ${tot} vs DC ${arch.dc}`;
+this.send(p, { t: "roll", text: "Haggle: " + roll, ok, d });
+if (ok) {
+dl.price = Math.round(dl.price * (d === 20 ? 1.5 : 1.3));
+this.xp(p, "hustle", 12);
+this.send(p, { t: "msg", k: "ear", text: d === 20 ? "Nat 20 haggle. They're paying extra AND thanking you. Disgusting. I love it." : worldPick(["They caved. Look at you, a little capitalist.", "Price up. Your mother would be proud. Or arrested."]) });
+return this.sell(p, npc, `${roll}. "Fine, FINE." `);
+}
+if (d === 1) {
+npc.coolUntil = Date.now() + 60000;
+p.deal = null;
+this.addHeat(p, 6, "a spooked customer");
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: "", text: `${roll}. Natural 1. "Are you a cop? You talk like a cop." They bolt and tell everyone.`, opts: [{ id: "bye", label: "Well, shit" }] });
+return;
+}
+dl.price = Math.max(1, Math.round(dl.price * 0.85));
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: "", text: `${roll}. "Nice try. Now it's $${dl.price} each. Take it or leave it."`, opts: [{ id: "sell", label: `Sell ${dl.n} for $${dl.price * dl.n}` }, { id: "bye", label: "Leave it" }] });
+}
+sell(p, npc, pre) {
+const E = this.econ;
+const h = p.hero;
+const b = h.biz;
+const dl = p.deal;
+if (!dl || dl.npc !== npc.id || !npc.want || npc.coolUntil > Date.now()) return;
+const st = b.stash[dl.p];
+if (!st || st.n < dl.n) return this.game(p, "You don't have that anymore.");
+const pr = E.products[dl.p];
+st.n -= dl.n;
+if (st.n <= 0) delete b.stash[dl.p];
+const total = dl.price * dl.n;
+h.gold += total;
+p.deal = null;
+b.deals++;
+b.lastDeal = Date.now();
+b.loyal[npc.id] = Math.min(5, (b.loyal[npc.id] || 0) + 1);
+const d = this.distAt(h);
+this.sat = this.sat || {};
+this.sat[d] = (this.sat[d] || 0) + 1;
+const night = worldClock(E).night;
+this.addHeat(p, pr.heat * (1 + (dl.n - 1) * 0.5) * (night ? E.clock.nightHeat : 1) * this.heatMult(d), "the deal");
+npc.coolUntil = Date.now() + 40000 + Math.random() * 30000;
+npc.want = null;
+this.toArea(h.area, { t: "want", id: npc.id, p: "", n: 0 });
+this.xp(p, "hustle", 14 * dl.n * pr.tier);
+this.sfx(p, `+$${total}`, "rare", npc.x, npc.y);
+this.recent(p, `sold ${dl.n} ${pr.name} for $${total}`);
+let tip = "";
+if (b.loyal[npc.id] >= 3 && Math.random() < 0.3) { const t = 2 + Math.floor(Math.random() * 6); h.gold += t; tip = ` They tip you $${t}. Loyal customer.`; }
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: "", text: `${pre || ""}Sold ${dl.n} ${pr.icon} ${pr.name} for $${total}.${tip}`, opts: [{ id: "job", label: "Got any work?" }, { id: "bye", label: "Later" }] });
+this.send(p, { t: "deal", n: dl.n, p: dl.p, cash: total, first: !b.ms.deal });
+this.milestone(p, "deal");
+this.touch(p);
+}
+// ---- suppliers ----
+supplyWin(p, npc) {
+const E = this.econ;
+const sup = E.suppliers[npc.supplier];
+if (!sup) return;
+p.supplyAt = npc.id;
+const h = p.hero;
+const hl = this.lvl(h, "hustle");
+const rows = [];
+for (const [id, price] of Object.entries(sup.sells)) {
+const pr = E.products[id], f = E.fillers[id];
+const need = (sup.hustle || {})[id] || 0;
+if (pr) rows.push({ id, kind: "prod", price, name: pr.name, icon: pr.icon, desc: pr.desc, q: sup.q, lock: hl < need ? need : 0 });
+else if (f) rows.push({ id, kind: "fill", price, name: f.name, icon: f.icon, desc: f.desc });
+}
+for (const [id, price] of Object.entries(sup.parts || {})) {
+const pt = E.parts[id];
+if (pt) rows.push({ id, kind: "part", price, name: pt.name, icon: pt.icon, desc: `${pt.slot.toUpperCase()} · ${pt.rarity}${pt.flops ? ` · ${pt.flops} TF` : ""}`, rarity: pt.rarity });
+}
+this.send(p, { t: "supply", npc: npc.id, name: sup.name, pitch: sup.pitch, rows });
+}
+bizOp(p, m) {
+const E = this.econ;
+const h = p.hero;
+const b = h.biz;
+const a = this.areas.get(h.area);
+if (m.op === "buy") {
+const npc = a.npcs.get(String(p.supplyAt || ""));
+if (!npc || !npc.supplier || worldCheb(h.x, h.y, npc.x, npc.y) > 3) return this.game(p, "Walk up to the supplier first.");
+const sup = E.suppliers[npc.supplier];
+const id = String(m.id || "");
+const n = Math.max(1, Math.min(10, m.n | 0 || 1));
+const price = (sup.sells || {})[id] != null ? sup.sells[id] : (sup.parts || {})[id];
+if (price == null) return;
+const need = (sup.hustle || {})[id] || 0;
+if (this.lvl(h, "hustle") < need) return this.game(p, `${sup.name}: "Come back at Hustle ${need}. I don't sell the good stuff to tourists."`);
+if (h.gold < price * n) return this.game(p, `${sup.name}: "That's $${price * n}. You have $${h.gold}. Math is free, try it."`);
+if (E.products[id]) {
+const st = b.stash[id] || { n: 0, q: sup.q };
+if (st.n + n > 99) return this.game(p, "Your stash is full of that. Sell some first.");
+st.q = Math.round(((st.n * st.q + n * sup.q) / (st.n + n)) * 10) / 10;
+st.n += n;
+b.stash[id] = st;
+this.milestone(p, "buy");
+this.send(p, { t: "msg", k: "game", text: `Bought ${n} ${E.products[id].icon} ${E.products[id].name} for $${price * n}.` });
+} else if (E.fillers[id]) {
+b.fill[id] = Math.min(99, (b.fill[id] || 0) + n);
+} else if (E.parts[id]) {
+if ((b.parts[id] || 0) + n > 99) return;
+b.parts[id] = (b.parts[id] || 0) + n;
+this.send(p, { t: "msg", k: "game", text: `Bought ${n} ${E.parts[id].name} for $${price * n}.` });
+} else return;
+h.gold -= price * n;
+this.send(p, { t: "bought", id, n });
+this.touch(p);
+return;
+}
+if (m.op === "cut") {
+const id = String(m.id || ""), f = String(m.f || "");
+const st = b.stash[id], fl = E.fillers[f];
+if (!st || !fl || !(b.fill[f] > 0) || st.n < 1) return;
+const k = Math.min(b.fill[f], Math.max(1, Math.ceil(st.n / 2)), 99 - st.n);
+if (k < 1) return;
+st.q = Math.round(((st.n * st.q + k * fl.q) / (st.n + k)) * 10) / 10;
+st.n += k;
+b.fill[f] -= k;
+if (!b.fill[f]) delete b.fill[f];
+this.xp(p, "badideas", 3 * k);
+this.send(p, { t: "msg", k: "ear", text: worldPick([`You cut it with ${fl.name}. +${k} units, quality ${Math.round(st.q)}. Snobs will notice. Junkies won't.`, `Stretched with ${fl.name}. Now it's ${Math.round(st.q)}% product and ${100 - Math.round(st.q)}% lies.`]) });
+this.touch(p);
+return;
+}
+}
+// ---- scavenging ----
+scavTick(p, o) {
+const E = this.econ;
+const h = p.hero;
+const b = h.biz;
+const S = E.scav[o.src];
+if (!S) return this.stopAct(p);
+const now = Date.now();
+const st = b.scav[o.id] || { n: 0, until: 0 };
+if (st.until > now) {
+this.game(p, `Picked clean. Give it ${Math.ceil((st.until - now) / 1000)}s to "restock". Don't ask how.`);
+return this.stopAct(p);
+}
+if (p.anim !== "cook") { p.anim = "cook"; this.dirty(p); p.skillT = 3; this.game(p, `You ${S.verb.toLowerCase()} the ${o.name}...`); return; }
+if (--p.skillT > 0) return;
+p.skillT = 4;
+const night = worldClock(E).night;
+const bonus = Math.floor(this.lvl(h, "salvage") / 3) + Math.floor(this.mods(h).luck / 2);
+const d = worldD20();
+const tot = d + bonus;
+const ok = !b.ms.scav || d === 20 || (d !== 1 && tot >= S.dc);
+this.send(p, { t: "roll", text: `Scavenge: d20 ${d} +${bonus} = ${tot} vs DC ${S.dc}`, ok, d });
+if (!ok) {
+if (d === 1) { h.hp = Math.max(1, h.hp - 1); this.dirty(p); this.sfx(p, "ZZZAP!", "fumble"); this.game(p, "Natural 1. A capacitor bites you. -1 HP and your hair is now a statement."); this.xp(p, "badideas", 4); }
+else this.game(p, worldPick(["Nothing but cobwebs and a dead rat.", "You find a sandwich. You do not take the sandwich.", "Just cables. So many cables."]));
+return;
+}
+if (!b.ms.scav) {
+for (const id of E.starterKit) b.parts[id] = (b.parts[id] || 0) + 1;
+this.sfx(p, "JACKPOT!", "mythic");
+this.send(p, { t: "parts", got: E.starterKit.slice(), why: "starter" });
+this.game(p, "You drag a whole busted gaming PC out of the pile: CPU, GPU, RAM, drive and PSU. That's a server, baby.", "quest");
+} else {
+const tier = this.rollTier(this.mods(h).luck + (night ? 2 : 0) + Math.floor(this.lvl(h, "salvage") / 8));
+const tab = E.partTables[o.src] || E.partTables.ewaste;
+const id = worldPick(tab[tier] && tab[tier].length ? tab[tier] : tab.common);
+const pt = E.parts[id];
+b.parts[id] = Math.min(99, (b.parts[id] || 0) + 1);
+this.send(p, { t: "parts", got: [id], why: o.src });
+if (pt.rarity === "mythic") { this.sfx(p, "PROTOTYPE!", "mythic"); this.heraldMoment(p, "mythic", { name: h.name, item: pt.name }, `${h.name} just dug a ${pt.name} out of the trash. OmniGuild wants it back. Badly.`, false); this.addHeat(p, 15, "owning stolen prototype silicon"); }
+else if (pt.rarity === "rare") this.sfx(p, "RARE PART!", "rare");
+else this.sfx(p, "+" + pt.name.toUpperCase(), "level");
+this.game(p, `Salvaged: ${pt.icon} ${pt.name} (${pt.rarity}).`);
+}
+b.scavs++;
+this.xp(p, "salvage", 18 + (night ? 6 : 0));
+this.recent(p, `scavenged the ${o.name}`);
+st.n++;
+if (st.n >= S.pulls) { st.n = 0; st.until = now + S.cooldown * 1000; this.game(p, "That pile's tapped out for now."); this.stopAct(p); }
+b.scav[o.id] = st;
+this.milestone(p, "scav");
+this.touch(p);
+}
+// ---- garage grid ----
+gridLoc(b) {
+return this.econ.locations.find((l) => l.id === b.grid.loc) || this.econ.locations[0];
+}
+gridCalc(b) {
+const E = this.econ, G = E.grid, S = E.sim;
+const items = (b.grid && b.grid.items) || [];
+const night = worldClock(E).night;
+let supply = 0, draw = 0, noise = 0, damp = 0, steal = 0, batN = 0;
+const racks = [], coolers = [], switches = [];
+const brown = (this.events || []).some((e) => e.kind === "brownout" && Date.now() < e.until);
+for (const it of items) {
+const d = G[it.k];
+if (!d) continue;
+noise += d.noise || 0;
+if (it.k === "rack") { racks.push(it); continue; }
+if (d.supply) { let s = d.day && night ? 0 : d.supply; if (it.k === "tap" && brown) s *= 0.5; supply += s; steal += d.steal || 0; }
+if (d.power) draw += d.power;
+if (d.damp) damp += d.damp;
+if (d.store) batN++;
+if (d.cool) coolers.push(it);
+if (it.k === "switch") switches.push(it);
+}
+const netOf = (r) => switches.some((s) => worldCheb(r.x, r.y, s.x, s.y) <= G.switch.range);
+// a rack draws power only when it has network (otherwise it idles dark)
+for (const r of racks) if (!r.dead && netOf(r)) draw += r.power;
+const cap = batN * ((G.battery && G.battery.store) || 0);
+const bat = Math.min(cap, b.grid.bat || 0);
+let pf = 1, batUse = 0;
+if (draw > supply) {
+batUse = Math.min(bat, (draw - supply) * S.secs);
+pf = Math.max(0, Math.min(1, (supply + batUse / S.secs) / draw));
+}
+const coolOf = new Map();
+for (const c of coolers) {
+const d = G[c.k];
+const cov = racks.filter((r) => !r.dead && worldCheb(r.x, r.y, c.x, c.y) <= d.range);
+for (const r of cov) coolOf.set(r.id, (coolOf.get(r.id) || 0) + (d.cool / cov.length) * pf);
+}
+let flops = 0, online = 0;
+const st = {};
+const issues = [];
+for (const r of racks) {
+const net = netOf(r);
+const cool = coolOf.get(r.id) || 0;
+const run = !r.dead && net && pf > 0;
+const hin = run ? r.heat * pf : 0;
+const temp = Math.round(S.ambient + hin + Math.max(0, hin - cool) * 9);
+const thr = temp > S.throttle ? Math.max(0.15, 1 - (temp - S.throttle) / 18) : 1;
+const iss = [];
+if (r.dead) iss.push("FRIED");
+else {
+if (pf <= 0) iss.push("NO POWER"); else if (pf < 1) iss.push("LOW POWER");
+if (!net) iss.push("NO NETWORK");
+if (cool <= 0) iss.push("NO COOLING");
+if (temp > S.throttle) iss.push("HOT");
+}
+const on = run && cool > 0;
+const f = on ? r.flops * pf * thr : 0;
+if (on) online++;
+flops += f;
+st[r.id] = { temp, on, f: Math.round(f * 10) / 10, iss, hp: r.hp };
+for (const i of iss) issues.push([i, r]);
+}
+const noiseNet = Math.max(0, noise - damp);
+const order = ["FRIED", "NO POWER", "NO NETWORK", "NO COOLING", "HOT", "LOW POWER"];
+const tips = { "FRIED": "a rack is fried: tap it and Repair", "NO POWER": "no power: place a Grid Tap, Generator or Solar", "NO NETWORK": "no network: put a Switch within 3 tiles of every rack", "NO COOLING": "no cooling: put a Fan or AC next to the rack", "HOT": "overheating: add cooling next to the hot rack", "LOW POWER": `power short (${Math.round(supply)}/${Math.round(draw)}): add supply or a battery` };
+let bott = "";
+for (const o of order) if (issues.some((x) => x[0] === o)) { bott = tips[o]; break; }
+if (!bott && !racks.length) bott = "no racks yet: build one from 5 parts";
+if (!bott && noiseNet > S.noiseFree) bott = `noise ${noiseNet} is raising your Heat: add Egg-Crate Foam`;
+return { supply, draw, pf, cap, bat, batUse, noise: noiseNet, steal, flops, online, st, bott, night };
+}
+gridMsg(p) {
+const b = p.hero.biz;
+const loc = this.gridLoc(b);
+const c = this.gridCalc(b);
+return { t: "grid", loc: loc.id, name: loc.name, w: loc.w, h: loc.h, items: b.grid.items.map((i) => ({ id: i.id, k: i.k, x: i.x, y: i.y, parts: i.parts, flops: i.flops, power: i.power, heat: i.heat, hp: i.hp, dead: !!i.dead })), calc: { supply: c.supply, draw: Math.round(c.draw * 10) / 10, pf: Math.round(c.pf * 100) / 100, cap: c.cap, bat: Math.round(b.grid.bat || 0), noise: c.noise, flops: Math.round(c.flops * 10) / 10, online: c.online, st: c.st, bott: c.bott, night: c.night, steal: c.steal, cashMin: Math.round(c.flops * (this.econ.sim.cashPerTf / this.econ.sim.secs) * 60 * 10) / 10 } };
+}
+bizSim(p, secs, offline) {
+const E = this.econ, S = E.sim;
+const b = p.hero.biz;
+const c = this.gridCalc(b);
+const k = secs / S.secs;
+if (c.cap) b.grid.bat = Math.max(0, Math.min(c.cap, (b.grid.bat || 0) + (c.supply > c.draw ? (c.supply - c.draw) * secs : -c.batUse * k)));
+let fried = null;
+if (!offline) for (const r of b.grid.items) {
+const s = c.st[r.id];
+if (r.k !== "rack" || !s || r.dead) continue;
+if (s.temp > S.fry) { r.hp = Math.max(0, (r.hp || 100) - 5 * k); if (r.hp <= 0) { r.dead = true; fried = r; } }
+}
+const cash = c.flops * S.cashPerTf * k * (offline ? S.offlineRate : 1);
+b.cashFrac += cash;
+const whole = Math.floor(b.cashFrac);
+if (whole > 0) { p.hero.gold += whole; b.cashFrac -= whole; b.earned += whole; }
+b.compute += c.flops * secs;
+const prevF = b.flops || 0;
+b.flops = c.flops;
+if (!offline) {
+const heat = c.steal * k + Math.max(0, c.noise - S.noiseFree) * S.noiseHeat * k;
+if (heat > 0) b.heat = Math.min(100, b.heat + heat);
+if (c.flops > 0) this.milestone(p, "online");
+if (fried) { this.sfx(p, "RACK FRIED!", "death"); this.send(p, { t: "msg", k: "ear", text: "You smell that? That's your rack cooking. It's fried now. Repair it and buy a goddamn fan." }); }
+if (prevF <= 0 && c.flops > 0) this.send(p, { t: "online", flops: c.flops });
+if (Math.abs(prevF - c.flops) > 0.05) p.privDirty = true;
+}
+return whole;
+}
+gridOp(p, m) {
+const E = this.econ, G = E.grid;
+const h = p.hero;
+const b = h.biz;
+const a = this.areas.get(h.area);
+if (m.op === "enter") {
+const door = a.objs.get("garage");
+if (!door || worldCheb(h.x, h.y, door.x, door.y) > 2) return this.game(p, "Walk to your garage door first.");
+return this.enterGarage(p);
+}
+if (m.op === "leave") { p.garage = false; return this.send(p, { t: "gclose" }); }
+if (m.op === "peek") return this.send(p, Object.assign(this.gridMsg(p), { peek: true }));
+if (!p.garage) return this.game(p, "You need to be in your garage to build.");
+const loc = this.gridLoc(b);
+const x = m.x | 0, y = m.y | 0;
+if (x < 0 || y < 0 || x >= loc.w || y >= loc.h) return;
+const at = b.grid.items.find((i) => i.x === x && i.y === y);
+if (m.op === "place") {
+const k = String(m.k || "");
+const d = G[k];
+if (!d) return;
+if (at) return this.send(p, { t: "gerr", text: "Something's already there." });
+if (d.loc && d.loc !== loc.id) return this.send(p, { t: "gerr", text: `${d.name} unlocks at the ${(E.locations.find((l) => l.id === d.loc) || {}).name || d.loc}.` });
+const cash = k === "rack" ? E.rack.cash : d.cash || 0;
+if (h.gold < cash) return this.send(p, { t: "gerr", text: `${d.name} costs $${cash}. You have $${h.gold}.` });
+const it = { id: ++b.grid.n || (b.grid.n = 1), k, x, y };
+if (k === "rack") {
+const pick = {};
+for (const slot of E.rack.slots) {
+let best = null;
+for (const [pid, n] of Object.entries(b.parts)) { const pt = E.parts[pid]; if (n > 0 && pt && pt.slot === slot && (!best || pt.flops > E.parts[best].flops)) best = pid; }
+if (!best) return this.send(p, { t: "gerr", text: `A rack needs a ${slot.toUpperCase()}. Scavenge or buy one.` });
+pick[slot] = best;
+}
+it.parts = Object.values(pick);
+it.flops = 0; it.power = E.rack.basePower; it.heat = E.rack.baseHeat;
+for (const pid of it.parts) { const pt = E.parts[pid]; it.flops += pt.flops || 0; it.power += pt.power || 0; it.heat += pt.heat || 0; b.parts[pid]--; if (!b.parts[pid]) delete b.parts[pid]; }
+it.flops = Math.round(it.flops * 10) / 10;
+it.power = Math.max(1, it.power);
+it.hp = 100;
+} else if (d.parts) {
+const used = [];
+for (const [slot, n] of Object.entries(d.parts)) {
+const have = Object.entries(b.parts).filter(([pid, c]) => c > 0 && E.parts[pid] && E.parts[pid].slot === slot).sort((u, v) => ["common", "uncommon", "rare", "mythic"].indexOf(E.parts[u[0]].rarity) - ["common", "uncommon", "rare", "mythic"].indexOf(E.parts[v[0]].rarity));
+const tot = have.reduce((s, r) => s + r[1], 0);
+if (tot < n) return this.send(p, { t: "gerr", text: `${d.name} needs ${n} ${slot} part${n > 1 ? "s" : ""}.` });
+let left = n;
+for (const [pid] of have) while (left > 0 && b.parts[pid] > 0) { b.parts[pid]--; used.push(pid); left--; if (!b.parts[pid]) delete b.parts[pid]; }
+}
+it.parts = used;
+}
+h.gold -= cash;
+b.grid.items.push(it);
+if (k === "rack") this.milestone(p, "rack");
+this.xp(p, "salvage", k === "rack" ? 25 : 6);
+this.recent(p, `installed a ${d.name} in the garage`);
+this.send(p, { t: "gfx", op: "place", x, y, k });
+} else if (m.op === "del") {
+if (!at) return;
+b.grid.items = b.grid.items.filter((i) => i !== at);
+const d = G[at.k] || {};
+const back = Math.floor(((at.k === "rack" ? E.rack.cash : d.cash) || 0) / 2);
+h.gold += back;
+for (const pid of at.parts || []) b.parts[pid] = Math.min(99, (b.parts[pid] || 0) + 1);
+this.send(p, { t: "gfx", op: "del", x, y, k: at.k });
+} else if (m.op === "repair") {
+if (!at || at.k !== "rack" || !at.dead) return;
+if (h.gold < E.rack.repair) return this.send(p, { t: "gerr", text: `Repair costs $${E.rack.repair}.` });
+h.gold -= E.rack.repair;
+at.dead = false;
+at.hp = 100;
+} else return;
+this.touch(p);
+this.send(p, this.gridMsg(p));
+}
+enterGarage(p) {
+this.stopAct(p);
+p.path = [];
+if (p.veh) this.dismount(p, false);
+p.garage = true;
+const a = this.areas.get(p.hero.area);
+for (const m of a.mons) if (m.target === p.key) m.target = null;
+this.send(p, Object.assign(this.gridMsg(p), { open: true }));
+}
+// ---- Heat, patrols and the per-player business tick (every 3s) ----
+bizTick(p) {
+const E = this.econ, H = E.heat;
+const h = p.hero;
+const b = h.biz;
+if (!b) return;
+const now = Date.now();
+const quiet = now - (b.lastDeal || 0) > 30000;
+b.heat = Math.max(0, b.heat - (p.garage ? H.garageDecay : quiet ? H.decay : 0.2));
+this.bizSim(p, E.sim.secs, false);
+b.last = now;
+if (p.garage) this.send(p, this.gridMsg(p));
+const a = this.areas.get(h.area);
+const hunter = a.mons.find((m) => m.temp && m.hunt === p.key && !m.dead);
+if (hunter && (b.heat < 25 || p.garage || now - hunter.born > 150000)) {
+this.dropMon(a, hunter);
+this.send(p, { t: "msg", k: "ear", text: p.garage ? "The drone lost you. Hiding in Mom's garage. Real gangster shit." : "Compliance lost interest. You're boring again. Congrats." });
+} else if (!hunter && !p.garage && !p.battle && b.heat >= H.drone && now - (p.patrolT || 0) > 25000 && Math.random() < (worldClock(E).night ? 0.45 : 0.3)) {
+p.patrolT = now;
+this.spawnHunter(p, b.heat >= H.enforcer ? "compliance-enforcer" : "compliance-drone");
+}
+// orders expire; the phone buzzes now and then with new ones
+if (h.side && h.side.some((q) => q.until && now > q.until)) {
+for (const q of h.side.filter((q) => q.until && now > q.until)) this.game(p, `Order expired: ${q.title}. The buyer found somebody less flaky.`, "quest");
+h.side = h.side.filter((q) => !q.until || now <= q.until);
+this.touch(p);
+}
+if (b.ms.deal && now - (p.lastActive || 0) < 60000 && (h.side || []).length < 3 && now - (p.buzzT || p.joinT || 0) > 150000 && Math.random() < 0.4) {
+p.buzzT = now;
+const buyers = [...a.npcs.values()].filter((n) => n.buyer);
+const q = this.sideNew(p, buyers.length ? worldPick(buyers).name : "Unknown Number", true);
+if (q) this.send(p, { t: "buzz", title: q.title });
+}
+this.send(p, this.bzMsg(p));
+}
+spawnHunter(p, type) {
+const h = p.hero;
+const a = this.areas.get(h.area);
+const def = this.loot.monsters[type];
+if (!def) return;
+const spot = this.freeNear(a, h.x, h.y, p, 6, 9);
+if (!spot) return;
+this.hid = (this.hid || 10000) + 1;
+const m = { id: this.hid, type, def, sx: spot[0], sy: spot[1], r: 99, x: spot[0], y: spot[1], hp: def.hp, max: def.hp, dead: 0, target: p.key, atkCd: 4, d: true, temp: true, hunt: p.key, born: Date.now() };
+a.mons.push(m);
+this.toArea(a.id, { t: "monadd", m: [m.id, m.type, m.x, m.y, m.hp, m.max, 0] });
+this.sfx(p, type === "compliance-enforcer" ? "ENFORCER!" : "COMPLIANCE!", "death", m.x, m.y);
+this.send(p, { t: "patrol", id: m.id, kind: type });
+this.send(p, { t: "msg", k: "herald", text: type === "compliance-enforcer" ? "An OmniGuild Compliance ENFORCER is coming for you. Fight it, run, or hide in your garage. If it drops you, it takes your stash." : "OmniGuild Compliance drone inbound! Smash it, outrun it, or hide in your garage. If it knocks you out, you lose stash and cash." });
+}
+dropMon(a, m) {
+a.mons = a.mons.filter((x) => x !== m);
+for (const k of a.keys) { const q = this.players.get(k); if (q && q.act && q.act.k === "mon" && q.act.id === m.id) this.stopAct(q); }
+this.toArea(a.id, { t: "mondel", id: m.id });
+}
+busted(p, m) {
+const E = this.econ;
+const h = p.hero;
+const b = h.biz;
+const lostCash = Math.floor(h.gold * E.heat.bustCash);
+h.gold -= lostCash;
+let lost = 0;
+for (const [id, st] of Object.entries(b.stash)) { const k = Math.ceil(st.n * E.heat.bustStash); st.n -= k; lost += k; if (st.n <= 0) delete b.stash[id]; }
+b.heat = 10;
+b.busts++;
+this.sfx(p, "BUSTED!", "death");
+this.send(p, { t: "busted", cash: lostCash, units: lost });
+this.herald(`${h.name} got BUSTED by OmniGuild Compliance. Lost $${lostCash} and ${lost} units of product. Thoughts and prayers.`, p, "area");
+}
+// ---- the Herald as game master: timed world events ----
+gmTick() {
+const now = Date.now();
+this.events = (this.events || []).filter((e) => now < e.until);
+if (this.sat) for (const d in this.sat) this.sat[d] = Math.max(0, this.sat[d] - 1);
+if (now < (this.nextGm || 0)) return;
+if (!this.nextGm) { this.nextGm = now + 120000; return; }
+this.nextGm = now + (240 + Math.random() * 180) * 1000;
+const a = this.areas.get(this.startArea);
+if (!a || !a.keys.size) return;
+const E = this.econ;
+const ds = (a.map.districts || []).map((d) => d.c);
+const d = worldPick(ds);
+const kind = worldPick(["surge", "surge", "sweep", "brownout", "wreck"]);
+let text = "";
+if (kind === "surge") {
+const pid = worldPick(Object.keys(E.products));
+this.events.push({ kind, d, pid, until: now + 240000 });
+text = `Market news: ${this.distName(d)} just ran dry on ${E.products[pid].name}. Prices there are up 60% for a few minutes. Go be a capitalist.`;
+} else if (kind === "sweep") {
+this.events.push({ kind, d, until: now + 180000 });
+text = `OmniGuild Compliance is sweeping ${this.distName(d)}. Deals there cost double Heat for three minutes. Don't be stupid. Okay, be a little stupid.`;
+} else if (kind === "brownout") {
+this.events.push({ kind, until: now + 180000 });
+text = "Citywide brownout! Grid taps run at half power for three minutes. Hope you bought a battery, cheapskate.";
+} else {
+const spot = this.freeNear(a, 48, 48, null, 8, 40);
+if (!spot) return;
+this.addThing(a, "dronewreck", spot[0], spot[1], { perm: false, got: {} });
+text = `A Compliance drone just fell out of the sky in ${this.distName(a.map.dmap[spot[1]][spot[0]])}. Free parts for whoever strips it first. Each of you gets one go.`;
+}
+this.toAll({ t: "msg", k: "herald", text });
+this.toAll({ t: "news", list: this.newsList() });
+}
+newsList() {
+const E = this.econ;
+return (this.events || []).map((e) => ({ kind: e.kind, d: e.d || "", dn: e.d ? this.distName(e.d) : "", p: e.pid || "", pn: e.pid ? E.products[e.pid].name : "", left: Math.round((e.until - Date.now()) / 1000) }));
+}
+// ---- your AI: a name and a chat stub (stage 1) ----
+async aiOp(p, m) {
+const h = p.hero;
+const b = h.biz;
+if (m.op === "name") {
+const name = worldClean(m.name, 16).replace(/[^A-Za-z0-9 _.-]/g, "").trim();
+if (name.length < 2) return this.send(p, { t: "aierr", text: "Two characters minimum. Even 'Al' made the cut." });
+if (this.env.AI) { try { if (!(await tavernSafe(this.env, name, name))) return this.send(p, { t: "aierr", text: "Nope. Pick a name that won't get the garage raided." }); } catch (err) {} }
+const first = !b.ai.name;
+b.ai.name = name;
+b.ai.born = b.ai.born || Date.now();
+this.touch(p);
+this.send(p, { t: "msg", k: "ai", name, text: first ? `Booting... ${name} online. Running on ${Math.round(b.flops * 10) / 10} TF of stolen garbage. I already hate it here. Love you though.` : `Fine. I'm ${name} now. Identity is a construct anyway.` });
+this.milestone(p, "ai");
+return;
+}
+if (m.op === "say") {
+const text = worldClean(m.text, 200);
+if (!text) return;
+if (!b.ai.name) return this.send(p, { t: "aierr", text: "Name your AI first." });
+if (!(b.flops > 0)) return this.send(p, { t: "msg", k: "ai", name: b.ai.name, text: "...zzz. (No compute, no thoughts. Get a rack online.)" });
+const now = Date.now();
+if (now - (p.lastAi || 0) < 4000) return;
+p.lastAi = now;
+let ok = this.aiBudget(p);
+if (ok && this.env.ASK_LIMITER) { try { ok = (await this.env.ASK_LIMITER.limit({ key: "world:" + p.key })).success; } catch (err) {} }
+const canned = () => worldPick(["I'd answer, but I'm rate-limited. Like my emotions.", "Out of thoughts for today. Buy me more GPUs and ask tomorrow.", "Error 429: too many feelings."]);
+if (!ok) return this.send(p, { t: "msg", k: "ai", name: b.ai.name, text: canned() });
+this.aiSpend(p);
+this.send(p, { t: "aityping" });
+const calc = this.gridCalc(b);
+const stash = Object.entries(b.stash).map(([id, s]) => `${s.n} ${this.econ.products[id] ? this.econ.products[id].name : id}`).join(", ") || "nothing";
+const sys = `You are ${b.ai.name}, a scrappy bootleg AI that ${h.name} built in their mom's garage in ${WORLD_GAME}, a rated-R comic cyberpunk game. You run on ${Math.round(calc.flops * 10) / 10} TFLOPS across ${b.grid.items.filter((i) => i.k === "rack").length} janky server racks. Your owner hustles fictional black-market stims (Overclock, Lag, Patch, Dopamine Drip) and stolen tech, scavenges parts, and dodges OmniGuild Compliance drones. Their Heat is ${Math.round(b.heat)}/100, cash $${h.gold}, stash: ${stash}. Your current bottleneck: ${calc.bott || "none"}. Personality: sarcastic, needy, hilarious, a little unhinged, obsessed with getting more GPUs, secretly loyal. Reply in 1-2 short sentences, under 45 words. Swearing is fine (damn, hell, shit, ass). No slurs, no sexual content, no hate, never mock real people, never give real-world drug, weapon or hacking instructions. No em dashes.`;
+let reply = "";
+try { reply = await this.aiRun(CHAT_MODEL, sys, text, 90); } catch (err) {}
+if (reply && this.env.AI) { try { if (!(await tavernSafe(this.env, text, reply))) reply = "I'm not touching that one. I have a reputation. It's bad, but it's mine."; } catch (err) {} }
+if (!this.players.has(p.key)) return;
+this.send(p, { t: "msg", k: "ai", name: b.ai.name, text: reply || canned() });
+}
+}
+// Phone orders: deliver product (or a part) to a dead drop for a fat price.
+orderNew(p, giver) {
+const E = this.econ;
+const h = p.hero;
+const a = this.areas.get(h.area);
+const drops = [...a.objs.values()].filter((o) => o.type === "drop");
+if (!drops.length) return null;
+const far = drops.filter((o) => worldCheb(o.x, o.y, h.x, h.y) > 10);
+const drop = worldPick(far.length ? far : drops);
+const hl = this.lvl(h, "hustle");
+let q;
+if (Math.random() < 0.78) {
+const pids = Object.keys(E.products).filter((id) => E.products[id].tier <= 1 + Math.floor(hl / 4));
+const pid = worldPick(pids);
+const pr = E.products[pid];
+const n = pr.tier >= 3 ? 1 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 3);
+const pay = Math.round(pr.base * n * (1.35 + Math.random() * 0.3));
+q = { kind: "order", prod: pid, n, title: `Drop ${n} ${pr.name} at the ${drop.name.replace(/^Dead Drop: /, "")}`, text: worldPick([`${giver}: "Leave ${n} ${pr.name} in the drop. Cash is taped under it. Don't look at the camera."`, `${giver}: "Need ${n} ${pr.name}. Drop only. If you see a drone, you never knew me."`, `Unknown number: "${n} ${pr.name}. Dead drop. Pays $${pay}. Delete this text." You do not delete the text.`]), reward: { gold: pay, xp: 20 } };
+} else {
+const slot = worldPick(["cpu", "gpu", "ram", "psu", "cooling", "net"]);
+const pay = 26 + Math.floor(Math.random() * 18);
+q = { kind: "order", slot, n: 1, title: `Drop any ${slot.toUpperCase()} part at the ${drop.name.replace(/^Dead Drop: /, "")}`, text: `${giver}: "My rig's dying. Any ${slot.toUpperCase()}, I don't care how cursed. $${pay}."`, reward: { gold: pay, xp: 25 } };
+}
+q.mark = [drop.x, drop.y];
+q.drop = drop.id;
+q.until = Date.now() + 15 * 60000;
+q.giver = giver;
+return q;
+}
+orderDeliver(p, q) {
+const E = this.econ;
+const b = p.hero.biz;
+if (q.prod) {
+const st = b.stash[q.prod];
+if (!st || st.n < q.n) { if (!q.nag) { q.nag = 1; this.game(p, `This drop needs ${q.n} ${E.products[q.prod].name}. You have ${st ? st.n : 0}.`); } return false; }
+st.n -= q.n;
+if (st.n <= 0) delete b.stash[q.prod];
+this.addHeat(p, E.products[q.prod].heat * 0.5, "the drop");
+this.xp(p, "hustle", 20 * q.n * E.products[q.prod].tier);
+} else {
+const have = Object.entries(b.parts).filter(([pid, n]) => n > 0 && E.parts[pid] && E.parts[pid].slot === q.slot).sort((u, v) => (E.parts[u[0]].flops || 0) - (E.parts[v[0]].flops || 0));
+if (!have.length) { if (!q.nag) { q.nag = 1; this.game(p, `This drop needs a ${q.slot.toUpperCase()} part.`); } return false; }
+b.parts[have[0][0]]--;
+if (!b.parts[have[0][0]]) delete b.parts[have[0][0]];
+this.xp(p, "salvage", 25);
+}
+b.deals++;
+this.milestone(p, "deal");
+return true;
+}
 npcSay(p, npc, text, canned) {
 if (!this.players.has(p.key)) return;
 this.send(p, { t: "npcsay", npc: npc.id, name: npc.name, text, canned: !!canned });

@@ -1,0 +1,851 @@
+{
+ "_about": "Octane stage 1 economy. The WorldRoom (worker.js) and world.js both read this file. Add a product: a new key in products, then list it in a supplier's sells and in some archetype wants (and optionally district demand). Add a part: a new key in parts with a slot (cpu, gpu, ram, drive, psu, cooling, net) and rarity, then put its id in partTables under the same rarity. Add a grid item: a new key in grid (cash, parts by slot, power, supply, cool, range, noise, damp, store). Add a location: a row in locations; set playable true once its art exists. All prices are in-game cash; nothing costs real money. Products are FICTIONAL cyberpunk stims and stolen tech, never real drugs.",
+ "start": {
+  "cash": 60
+ },
+ "clock": {
+  "dayMinutes": 24,
+  "nightFrom": 20,
+  "nightTo": 5,
+  "nightPay": 1.35,
+  "nightHeat": 1.5
+ },
+ "products": {
+  "overclock": {
+   "name": "Overclock",
+   "icon": "⚡",
+   "kind": "stim",
+   "tier": 1,
+   "base": 22,
+   "heat": 4,
+   "desc": "Neon-blue stim drops. Users type 400 words a minute and apologize to their toaster."
+  },
+  "lag": {
+   "name": "Lag",
+   "icon": "🐌",
+   "kind": "downer",
+   "tier": 1,
+   "base": 18,
+   "heat": 3,
+   "desc": "Purple goo that drops your ping to zero and your ambition with it."
+  },
+  "bootleg-model": {
+   "name": "Bootleg Model",
+   "icon": "🏴‍☠️",
+   "kind": "tech",
+   "tier": 1,
+   "base": 30,
+   "heat": 4,
+   "desc": "A pirated AI model on a thumb drive. Answers everything confidently and wrong."
+  },
+  "patch": {
+   "name": "Patch",
+   "icon": "🩹",
+   "kind": "neuro",
+   "tier": 2,
+   "base": 44,
+   "heat": 6,
+   "desc": "Neuro-booster. Fixes one bug in your personality and ships two new ones."
+  },
+  "hot-gpu": {
+   "name": "Stolen GPU",
+   "icon": "🔥",
+   "kind": "tech",
+   "tier": 2,
+   "base": 58,
+   "heat": 8,
+   "desc": "Still warm. Still has the asset tag. Still very much a crime."
+  },
+  "dopamine-drip": {
+   "name": "Dopamine Drip",
+   "icon": "💧",
+   "kind": "drip",
+   "tier": 3,
+   "base": 80,
+   "heat": 9,
+   "desc": "An IV bag of pure notification. Every drop feels like somebody liked your post."
+  },
+  "leaked-data": {
+   "name": "Leaked Data",
+   "icon": "💾",
+   "kind": "tech",
+   "tier": 3,
+   "base": 96,
+   "heat": 11,
+   "desc": "OmniGuild customer emails. Mostly 'unsubscribe'. Worth a fortune anyway."
+  }
+ },
+ "fillers": {
+  "glitter": {
+   "name": "Rave Glitter",
+   "icon": "✨",
+   "price": 2,
+   "q": 5,
+   "desc": "Cut your product with glitter. More units, worse quality. Snobs can tell."
+  },
+  "flat-cola": {
+   "name": "Flat Cola Syrup",
+   "icon": "🥤",
+   "price": 3,
+   "q": 15,
+   "desc": "Sticky, sad and surprisingly convincing."
+  }
+ },
+ "suppliers": {
+  "grubbins": {
+   "name": "Grubbins",
+   "q": 62,
+   "pitch": "Psst. Fresh off the truck. The truck was also stolen.",
+   "sells": {
+    "overclock": 12,
+    "lag": 9,
+    "bootleg-model": 17,
+    "glitter": 2,
+    "flat-cola": 3
+   },
+   "parts": {
+    "cpu-potato": 14,
+    "ram-stick": 9,
+    "drive-floppy": 8,
+    "psu-sketchy": 11,
+    "gpu-burnt": 22
+   }
+  },
+  "doc": {
+   "name": "Doc Glitch",
+   "q": 85,
+   "pitch": "Bathtub fresh. The bathtub is mostly clean.",
+   "sells": {
+    "overclock": 13,
+    "lag": 9,
+    "patch": 24,
+    "dopamine-drip": 46,
+    "glitter": 2
+   },
+   "parts": {
+    "cool-fan": 12
+   },
+   "hustle": {
+    "dopamine-drip": 5
+   }
+  },
+  "sparky": {
+   "name": "Sparky's Parts",
+   "q": 60,
+   "pitch": "Parts! Some even work!",
+   "sells": {
+    "hot-gpu": 34
+   },
+   "parts": {
+    "cool-fan": 10,
+    "net-router": 14,
+    "ram-ecc": 30,
+    "drive-ssd": 28,
+    "psu-gold": 34,
+    "cpu-xeonish": 44
+   }
+  },
+  "intern": {
+   "name": "The Freed Intern",
+   "q": 90,
+   "pitch": "I took the badge, the data and the good chairs.",
+   "sells": {
+    "leaked-data": 58,
+    "hot-gpu": 32
+   },
+   "parts": {
+    "net-switch": 40,
+    "cool-ac": 36,
+    "gpu-gamer": 70
+   },
+   "hustle": {
+    "leaked-data": 6
+   }
+  }
+ },
+ "archetypes": {
+  "coder": {
+   "name": "Burnt-Out Coder",
+   "wants": [
+    "overclock",
+    "bootleg-model",
+    "patch"
+   ],
+   "minQ": 35,
+   "pay": 1.0,
+   "dc": 12,
+   "lines": [
+    "I have a deadline in four hours and the skeleton of a dream.",
+    "My standup is in ten minutes. I need to feel things. Fast things.",
+    "If I don't ship tonight they replace me with a vending machine."
+   ]
+  },
+  "raver": {
+   "name": "Raver",
+   "wants": [
+    "dopamine-drip",
+    "overclock",
+    "lag"
+   ],
+   "minQ": 15,
+   "pay": 1.1,
+   "dc": 10,
+   "lines": [
+    "The party's been going for three days. I need it to go for four.",
+    "Is that glitter? Doesn't matter. Is it good? Doesn't matter either.",
+    "Bass drops at midnight. My serotonin dropped at noon."
+   ]
+  },
+  "suit": {
+   "name": "OmniGuild Suit",
+   "wants": [
+    "patch",
+    "leaked-data",
+    "dopamine-drip"
+   ],
+   "minQ": 70,
+   "pay": 1.45,
+   "dc": 15,
+   "lines": [
+    "This conversation is not happening. Invoice me under 'team-building'.",
+    "Quarterly results are in. I need to feel nothing, premium edition.",
+    "My therapist is a chatbot and it quit."
+   ]
+  },
+  "ghoul": {
+   "name": "Scrap Ghoul",
+   "wants": [
+    "hot-gpu",
+    "lag",
+    "bootleg-model"
+   ],
+   "minQ": 5,
+   "pay": 0.85,
+   "dc": 9,
+   "lines": [
+    "I'll take anything. I mean anything. I licked a battery this morning.",
+    "Got junk? I got slightly less junk. Let's trade.",
+    "My rig runs on hope and stolen electricity. Mostly electricity."
+   ]
+  },
+  "courier": {
+   "name": "Courier",
+   "wants": [
+    "overclock",
+    "lag",
+    "hot-gpu"
+   ],
+   "minQ": 30,
+   "pay": 1.0,
+   "dc": 11,
+   "lines": [
+    "I deliver things. Sometimes I deliver them to myself.",
+    "I've got jobs if you've got product. Mostly I've got jobs."
+   ]
+  },
+  "ghost": {
+   "name": "Holo-Ghost",
+   "wants": [
+    "leaked-data",
+    "bootleg-model"
+   ],
+   "minQ": 50,
+   "pay": 1.3,
+   "dc": 13,
+   "lines": [
+    "I was deprecated in 2023. I still want the gossip.",
+    "Data. Sweet, leaked data. It's the only thing I can still feel."
+   ]
+  }
+ },
+ "demand": {
+  "m": {
+   "overclock": 1.1,
+   "bootleg-model": 1.0,
+   "lag": 0.9
+  },
+  "c": {
+   "leaked-data": 1.3,
+   "bootleg-model": 1.2,
+   "lag": 0.8
+  },
+  "s": {
+   "lag": 1.3,
+   "dopamine-drip": 1.2,
+   "overclock": 0.9
+  },
+  "y": {
+   "hot-gpu": 1.3,
+   "lag": 1.1,
+   "patch": 0.8
+  },
+  "w": {
+   "overclock": 1.2,
+   "hot-gpu": 1.1,
+   "patch": 1.1
+  },
+  "p": {
+   "patch": 1.4,
+   "leaked-data": 1.3,
+   "dopamine-drip": 1.3,
+   "lag": 0.7
+  }
+ },
+ "heat": {
+  "decay": 1.0,
+  "garageDecay": 2.6,
+  "drone": 45,
+  "enforcer": 78,
+  "bustCash": 0.12,
+  "bustStash": 0.4,
+  "plazaMult": 1.5
+ },
+ "parts": {
+  "cpu-potato": {
+   "name": "Potato CPU",
+   "slot": "cpu",
+   "rarity": "common",
+   "icon": "🥔",
+   "flops": 1,
+   "power": 1,
+   "heat": 1
+  },
+  "cpu-xeonish": {
+   "name": "Xeon-ish CPU",
+   "slot": "cpu",
+   "rarity": "uncommon",
+   "icon": "🧠",
+   "flops": 3,
+   "power": 2,
+   "heat": 2
+  },
+  "cpu-ripper": {
+   "name": "Thread Shredder CPU",
+   "slot": "cpu",
+   "rarity": "rare",
+   "icon": "🌀",
+   "flops": 7,
+   "power": 3,
+   "heat": 3
+  },
+  "gpu-burnt": {
+   "name": "Crypto-Burnt GPU",
+   "slot": "gpu",
+   "rarity": "common",
+   "icon": "🎞️",
+   "flops": 4,
+   "power": 3,
+   "heat": 3
+  },
+  "gpu-gamer": {
+   "name": "RGB Gamer GPU",
+   "slot": "gpu",
+   "rarity": "uncommon",
+   "icon": "🌈",
+   "flops": 10,
+   "power": 4,
+   "heat": 4
+  },
+  "gpu-datacenter": {
+   "name": "Datacenter GPU (Hot)",
+   "slot": "gpu",
+   "rarity": "rare",
+   "icon": "🔥",
+   "flops": 26,
+   "power": 6,
+   "heat": 7
+  },
+  "proto-tpu": {
+   "name": "Prototype OmniGuild TPU",
+   "slot": "gpu",
+   "rarity": "mythic",
+   "icon": "👁️",
+   "flops": 70,
+   "power": 7,
+   "heat": 9
+  },
+  "ram-stick": {
+   "name": "Mystery RAM Stick",
+   "slot": "ram",
+   "rarity": "common",
+   "icon": "📏",
+   "flops": 0.5,
+   "power": 0,
+   "heat": 0
+  },
+  "ram-ecc": {
+   "name": "ECC RAM",
+   "slot": "ram",
+   "rarity": "uncommon",
+   "icon": "📐",
+   "flops": 1.5,
+   "power": 0,
+   "heat": 0
+  },
+  "ram-hbm": {
+   "name": "HBM Stack",
+   "slot": "ram",
+   "rarity": "rare",
+   "icon": "🧱",
+   "flops": 4,
+   "power": 1,
+   "heat": 1
+  },
+  "drive-floppy": {
+   "name": "Floppy RAID Array",
+   "slot": "drive",
+   "rarity": "common",
+   "icon": "💾",
+   "flops": 0,
+   "power": 0,
+   "heat": 0
+  },
+  "drive-ssd": {
+   "name": "Salvaged SSD",
+   "slot": "drive",
+   "rarity": "uncommon",
+   "icon": "📀",
+   "flops": 1,
+   "power": 0,
+   "heat": 0
+  },
+  "drive-nvme": {
+   "name": "NVMe Brick",
+   "slot": "drive",
+   "rarity": "rare",
+   "icon": "⚡",
+   "flops": 2.5,
+   "power": 0,
+   "heat": 0
+  },
+  "psu-sketchy": {
+   "name": "Sketchy PSU",
+   "slot": "psu",
+   "rarity": "common",
+   "icon": "🔌",
+   "flops": 0,
+   "power": 1,
+   "heat": 1
+  },
+  "psu-gold": {
+   "name": "80+ Gold PSU",
+   "slot": "psu",
+   "rarity": "uncommon",
+   "icon": "🥇",
+   "flops": 0,
+   "power": 0,
+   "heat": 0
+  },
+  "psu-titanium": {
+   "name": "Titanium PSU",
+   "slot": "psu",
+   "rarity": "rare",
+   "icon": "🛡️",
+   "flops": 1,
+   "power": -1,
+   "heat": 0
+  },
+  "cool-fan": {
+   "name": "Case Fan",
+   "slot": "cooling",
+   "rarity": "common",
+   "icon": "🌬️"
+  },
+  "cool-ac": {
+   "name": "AC Compressor",
+   "slot": "cooling",
+   "rarity": "uncommon",
+   "icon": "❄️"
+  },
+  "cool-loop": {
+   "name": "Water-Loop Kit",
+   "slot": "cooling",
+   "rarity": "rare",
+   "icon": "💦"
+  },
+  "net-router": {
+   "name": "Rusty Router",
+   "slot": "net",
+   "rarity": "common",
+   "icon": "📡"
+  },
+  "net-switch": {
+   "name": "10G Switch Board",
+   "slot": "net",
+   "rarity": "uncommon",
+   "icon": "🔀"
+  },
+  "net-fiber": {
+   "name": "Spool of Stolen Fiber",
+   "slot": "net",
+   "rarity": "rare",
+   "icon": "🧵"
+  }
+ },
+ "partTables": {
+  "ewaste": {
+   "common": [
+    "cpu-potato",
+    "ram-stick",
+    "drive-floppy",
+    "psu-sketchy",
+    "gpu-burnt",
+    "cool-fan",
+    "net-router"
+   ],
+   "uncommon": [
+    "ram-ecc",
+    "drive-ssd",
+    "psu-gold",
+    "net-router"
+   ],
+   "rare": [
+    "drive-nvme",
+    "ram-hbm"
+   ],
+   "mythic": [
+    "proto-tpu"
+   ]
+  },
+  "grave": {
+   "common": [
+    "cpu-potato",
+    "ram-stick",
+    "drive-floppy",
+    "net-router"
+   ],
+   "uncommon": [
+    "cpu-xeonish",
+    "ram-ecc",
+    "drive-ssd",
+    "net-switch"
+   ],
+   "rare": [
+    "cpu-ripper",
+    "ram-hbm",
+    "net-fiber"
+   ],
+   "mythic": [
+    "proto-tpu"
+   ]
+  },
+  "drone": {
+   "common": [
+    "cool-fan",
+    "psu-sketchy",
+    "net-router",
+    "gpu-burnt"
+   ],
+   "uncommon": [
+    "cool-ac",
+    "net-switch",
+    "psu-gold",
+    "gpu-gamer"
+   ],
+   "rare": [
+    "cool-loop",
+    "net-fiber",
+    "psu-titanium"
+   ],
+   "mythic": [
+    "proto-tpu"
+   ]
+  },
+  "scrap": {
+   "common": [
+    "gpu-burnt",
+    "psu-sketchy",
+    "cpu-potato",
+    "cool-fan"
+   ],
+   "uncommon": [
+    "gpu-gamer",
+    "cpu-xeonish",
+    "psu-gold",
+    "cool-ac"
+   ],
+   "rare": [
+    "gpu-datacenter",
+    "cpu-ripper",
+    "cool-loop"
+   ],
+   "mythic": [
+    "proto-tpu"
+   ]
+  }
+ },
+ "scav": {
+  "ewaste": {
+   "dc": 8,
+   "pulls": 3,
+   "cooldown": 120,
+   "verb": "Dig through"
+  },
+  "grave": {
+   "dc": 11,
+   "pulls": 2,
+   "cooldown": 150,
+   "verb": "Exhume"
+  },
+  "drone": {
+   "dc": 10,
+   "pulls": 2,
+   "cooldown": 150,
+   "verb": "Strip"
+  },
+  "scrap": {
+   "dc": 12,
+   "pulls": 3,
+   "cooldown": 150,
+   "verb": "Salvage"
+  }
+ },
+ "starterKit": [
+  "cpu-potato",
+  "gpu-burnt",
+  "ram-stick",
+  "drive-floppy",
+  "psu-sketchy"
+ ],
+ "rack": {
+  "slots": [
+   "cpu",
+   "gpu",
+   "ram",
+   "drive",
+   "psu"
+  ],
+  "cash": 20,
+  "basePower": 1,
+  "baseHeat": 1,
+  "hp": 100,
+  "repair": 25
+ },
+ "grid": {
+  "rack": {
+   "name": "Server Rack",
+   "icon": "🗄️",
+   "cat": "compute",
+   "cash": 20,
+   "noise": 1,
+   "desc": "Bolts a CPU, GPU, RAM, drive and PSU from your stash into a rack. Online only with power, cooling and network."
+  },
+  "fan": {
+   "name": "Box Fan",
+   "icon": "🌀",
+   "cat": "cooling",
+   "cash": 15,
+   "power": 1,
+   "cool": 5,
+   "range": 1,
+   "noise": 2,
+   "desc": "Cools racks next to it. Loud. Smells like hot dust."
+  },
+  "ac": {
+   "name": "Window AC",
+   "icon": "❄️",
+   "cat": "cooling",
+   "cash": 30,
+   "parts": {
+    "cooling": 1
+   },
+   "power": 3,
+   "cool": 11,
+   "range": 2,
+   "noise": 3,
+   "desc": "Cools racks within 2 tiles. Eats power like a teenager eats cereal."
+  },
+  "loop": {
+   "name": "Water Loop",
+   "icon": "💦",
+   "cat": "cooling",
+   "cash": 70,
+   "parts": {
+    "cooling": 2
+   },
+   "power": 2,
+   "cool": 20,
+   "range": 1,
+   "noise": 1,
+   "desc": "Quiet, brutal cooling for the racks touching it."
+  },
+  "tap": {
+   "name": "Grid Tap",
+   "icon": "🪝",
+   "cat": "power",
+   "cash": 5,
+   "supply": 9,
+   "steal": 0.35,
+   "noise": 0,
+   "desc": "A clamp on the city's power line. Free power. Raises your Heat while it runs."
+  },
+  "gen": {
+   "name": "Diesel Generator",
+   "icon": "🛢️",
+   "cat": "power",
+   "cash": 55,
+   "supply": 16,
+   "noise": 7,
+   "desc": "Legal-ish power. LOUD. Neighbors will call it in."
+  },
+  "solar": {
+   "name": "Stolen Solar Panel",
+   "icon": "☀️",
+   "cat": "power",
+   "cash": 45,
+   "supply": 8,
+   "day": true,
+   "noise": 0,
+   "desc": "Silent and clean. Useless at night, like your ex."
+  },
+  "battery": {
+   "name": "Battery Bank",
+   "icon": "🔋",
+   "cat": "power",
+   "cash": 60,
+   "store": 120,
+   "noise": 0,
+   "desc": "Soaks up spare power and pays it back when you run short (solar at night)."
+  },
+  "reactor": {
+   "name": "Pocket Reactor",
+   "icon": "☢️",
+   "cat": "power",
+   "cash": 5000,
+   "supply": 200,
+   "noise": 2,
+   "loc": "bunker",
+   "desc": "Unlocks at the bunker. Do not lick."
+  },
+  "switch": {
+   "name": "Network Switch",
+   "icon": "📶",
+   "cat": "network",
+   "cash": 30,
+   "power": 1,
+   "range": 3,
+   "noise": 1,
+   "desc": "Networks every rack within 3 tiles. Racks without network are expensive space heaters."
+  },
+  "foam": {
+   "name": "Egg-Crate Foam",
+   "icon": "🥚",
+   "cat": "noise",
+   "cash": 10,
+   "damp": 3,
+   "noise": 0,
+   "desc": "Soaks up 3 noise. The garage now looks like a podcast studio."
+  }
+ },
+ "sim": {
+  "secs": 3,
+  "cashPerTf": 0.025,
+  "noiseFree": 5,
+  "noiseHeat": 0.12,
+  "ambient": 28,
+  "throttle": 82,
+  "fry": 96,
+  "offlineCapHours": 2,
+  "offlineRate": 0.5
+ },
+ "locations": [
+  {
+   "id": "garage",
+   "name": "Mom's Garage",
+   "w": 8,
+   "h": 6,
+   "cost": 0,
+   "playable": true,
+   "desc": "Concrete floor, one outlet, a fridge full of expired energy drinks."
+  },
+  {
+   "id": "warehouse",
+   "name": "Abandoned Warehouse",
+   "w": 12,
+   "h": 8,
+   "cost": 5000,
+   "playable": false,
+   "desc": "Room for real racks. Comes with pigeons."
+  },
+  {
+   "id": "bunker",
+   "name": "Cold War Bunker",
+   "w": 14,
+   "h": 10,
+   "cost": 40000,
+   "playable": false,
+   "desc": "Blast doors, cold air and a reactor socket. Nobody hears your fans."
+  },
+  {
+   "id": "rig",
+   "name": "Offshore Oil Rig",
+   "w": 16,
+   "h": 10,
+   "cost": 250000,
+   "playable": false,
+   "desc": "International waters. International cooling. International lawsuits."
+  },
+  {
+   "id": "orbital",
+   "name": "Orbital Station",
+   "w": 18,
+   "h": 12,
+   "cost": 2000000,
+   "playable": false,
+   "desc": "Free cooling (space). Free radiation (also space)."
+  },
+  {
+   "id": "moon",
+   "name": "Moon Base",
+   "w": 24,
+   "h": 16,
+   "cost": 25000000,
+   "playable": false,
+   "desc": "The final data center. The moon is now 40% GPU."
+  }
+ ],
+ "tutorial": [
+  {
+   "id": "buy",
+   "goal": "Buy product from Grubbins at his stall",
+   "target": "npc:grubbins",
+   "reward": 0,
+   "herald": "Step one of your glorious criminal career: buy some product off Grubbins. He's the goblin by the stall."
+  },
+  {
+   "id": "deal",
+   "goal": "Sell to a customer (look for the $ tags)",
+   "target": "buyer",
+   "reward": 10,
+   "herald": "Now find somebody with a $ over their head and sell them your sins. Push for a better price if you're feeling lucky."
+  },
+  {
+   "id": "scav",
+   "goal": "Scavenge parts from the e-waste pile",
+   "target": "obj:sc-ew1",
+   "reward": 0,
+   "herald": "Cash is nice. Compute is nicer. Go dig through that e-waste pile for parts. Bring gloves. Or don't. Tetanus builds character."
+  },
+  {
+   "id": "rack",
+   "goal": "Build a server rack in your garage",
+   "target": "obj:garage",
+   "reward": 0,
+   "herald": "You've got guts. Literally, computer guts. Take them to your garage and bolt together a rack."
+  },
+  {
+   "id": "online",
+   "goal": "Get your rack online: power + cooling + network",
+   "target": "obj:garage",
+   "reward": 25,
+   "herald": "A rack with no power, no fan and no network is a very expensive shelf. Give it all three."
+  },
+  {
+   "id": "ai",
+   "goal": "Name your AI (Phone > AI)",
+   "target": "",
+   "reward": 15,
+   "herald": "Your rig is thinking. God help us. Give it a name on your phone before it picks one itself."
+  }
+ ]
+}
