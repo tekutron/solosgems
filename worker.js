@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v17)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v18)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -4155,7 +4155,7 @@ return { name: h.name, guest: h.guest, look: h.look || null, gold: h.gold, inv: 
 }
 pub(p) {
 const h = p.hero;
-return { id: p.id, name: h.name, guest: !!h.guest, look: h.look || null, x: h.x, y: h.y, eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "", eg: h.eggs && h.eggs.end ? 1 : 0 };
+return { id: p.id, name: h.name, guest: !!h.guest, look: h.look || null, x: h.x, y: h.y, eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "", eg: h.eggs && h.eggs.end ? 1 : 0, w: p.chase ? p.chase.tier : 0 };
 }
 touch(p) {
 p.privDirty = true;
@@ -4418,6 +4418,7 @@ return new Response(null, { status: 101, webSocket: pair[0] });
 
 dropPlayer(p) {
 if (this.players.get(p.key) !== p) return;
+if (p.chase) this.chaseEnd(p, "gone");
 p.enc = null;
 if (p.veh) this.dismount(p, false);
 this.players.delete(p.key);
@@ -4473,6 +4474,7 @@ case "move": {
 const x = m.x | 0, y = m.y | 0;
 if (x < 0 || y < 0 || x >= a.w || y >= a.h) return;
 if (p.garage) { p.garage = false; this.send(p, { t: "gclose" }); }
+if (p.chase && p.chase.hide) this.chaseUnhide(p);
 this.stopAct(p);
 let path;
 if (this.canWalk(a, x, y, p)) path = this.findPath(a, h.x, h.y, (cx, cy) => cx === x && cy === y, x, y, 0, p);
@@ -4535,6 +4537,8 @@ case "crew":
 return this.crewOp(p, m);
 case "enc":
 return this.encOp(p, m);
+case "chase":
+return this.chaseOp(p, m);
 case "egg":
 return this.eggOp(p, m);
 case "look": {
@@ -4687,7 +4691,8 @@ this.dirty(p);
 p.saveDirty = true;
 if (p.veh) this.driveStep(p);
 }
-if (moved) { this.sideHit(p, "reach"); this.deliverCheck(p); }
+if (moved) { this.sideHit(p, "reach"); this.deliverCheck(p); if (p.chase && p.chase.hide) this.chaseUnhide(p); }
+if (p.chase) this.chaseTick(p);
 if (p.shopOpen || p.bankOpen) {
 const npc = a.npcs.get("grubbins"), bank = a.objs.get("bank");
 if (p.shopOpen && (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2)) { p.shopOpen = false; this.send(p, { t: "closewin" }); }
@@ -4745,6 +4750,9 @@ return this.usePoi(p, t);
 case "egg":
 p.act = null;
 return this.eggSpot(p, t);
+case "hide":
+p.act = null;
+return this.hideSpot(p, t);
 default:
 p.act = null;
 if (t.examine || t.text) this.game(p, t.text || t.examine);
@@ -4794,6 +4802,7 @@ this.touch(p);
 // encounter is a choice, see encOp) and leaves when that's settled.
 monTick(a, m) {
 if (m.dead) return this.dropMon(a, m);
+if (m.cp) { const o = this.players.get(m.cp); if (!o || !o.chase || o.hero.area !== a.id) this.dropMon(a, m); return; }
 const q = m.temp ? this.players.get(m.hunt) : null;
 if (!q || q.hero.area !== a.id || q.garage) return this.dropMon(a, m);
 const th = q.hero;
@@ -5343,6 +5352,7 @@ const a = this.areas.get(p.hero.area);
 const v = p.veh;
 if (!v) return;
 p.veh = null;
+if (p.chase) this.chaseDitch(p);
 const t = a.things.get(v.id);
 const h = p.hero;
 if (t) {
@@ -5926,7 +5936,7 @@ const b = h.biz || {};
 const E = this.econ;
 const calc = this.gridCalc(b);
 const racks = this.siteIds(b).flatMap((id) => this.siteGrid(b, id).items).filter((i) => this.isRack(i.k));
-return { sites: this.siteIds(b).filter((id) => id !== "garage").map((id) => ({ id, own: b.sites[id].own, lock: !!b.sites[id].lock })), costMin: this.costMin(b, calc), crew: this.crewPriv(b), legacy: { n: b.legacy.n || 0, runs: (b.legacy.runs || []).slice(-5) }, fin: b.fin || null, started: b.started, spoofT: b.spoofT || 0, stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.busts, heat: Math.round(b.heat), flops: Math.round(calc.flops * 10) / 10, racks: racks.length, online: calc.online, bott: calc.bott, ai: b.ai.name || "", ms: b.ms, tut: this.tutStep(b), compute: Math.round(b.compute), earned: Math.round(b.earned), cashMin: this.cashMin(b, calc), loc: b.grid.loc, loyal: b.loyal, lab: this.labPriv(b, calc) };
+return { sites: this.siteIds(b).filter((id) => id !== "garage").map((id) => ({ id, own: b.sites[id].own, lock: !!b.sites[id].lock })), costMin: this.costMin(b, calc), crew: this.crewPriv(b), legacy: { n: b.legacy.n || 0, runs: (b.legacy.runs || []).slice(-5) }, fin: b.fin || null, started: b.started, spoofT: b.spoofT || 0, chaseCool: Math.max(0, Math.round(((b.chaseCool || 0) - Date.now()) / 1000)), jamT: b.jamT || 0, stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.busts, heat: Math.round(b.heat), flops: Math.round(calc.flops * 10) / 10, racks: racks.length, online: calc.online, bott: calc.bott, ai: b.ai.name || "", ms: b.ms, tut: this.tutStep(b), compute: Math.round(b.compute), earned: Math.round(b.earned), cashMin: this.cashMin(b, calc), loc: b.grid.loc, loyal: b.loyal, lab: this.labPriv(b, calc) };
 }
 bzMsg(p) {
 const b = p.hero.biz;
@@ -6947,6 +6957,13 @@ this.send(p, this.gridMsg(p));
 }
 enterGarage(p, loc) {
 if (p.enc) return this.game(p, "The drone's spotlight is on you. Deal with it first.");
+if (p.chase) {
+// your garage is a hideout only if nobody watched you walk in
+const a = this.areas.get(p.hero.area), now = Date.now();
+const eye = a.mons.find((m) => m.cp === p.key && !(this.econ.chase.units[m.type] || {}).air && this.chaseSees(a, m, p, p.chase, now));
+if (eye) return this.chaseCaught(p, eye, "garage");
+this.chaseEnd(p, "garage");
+}
 this.stopAct(p);
 p.path = [];
 if (p.veh) this.dismount(p, false);
@@ -6964,14 +6981,17 @@ const b = h.biz;
 if (!b) return;
 const now = Date.now();
 const quiet = now - (b.lastDeal || 0) > 30000;
-b.heat = Math.max(0, b.heat - (p.garage ? H.garageDecay : quiet ? H.decay : 0.2));
+// no cooling off mid-pursuit; right after you shake one, Heat drains fast for a while
+b.heat = Math.max(0, b.heat - (p.chase ? 0 : p.garage ? H.garageDecay : quiet ? H.decay * (now < (b.chill || 0) ? 3 : 1) : 0.2));
 this.bizSim(p, E.sim.secs, false);
 b.last = now;
 if (p.garage) this.send(p, this.gridMsg(p));
 const a = this.areas.get(h.area);
-const hunter = a.mons.find((m) => m.temp && m.hunt === p.key && !m.dead);
+const hunter = a.mons.find((m) => m.temp && !m.cp && m.hunt === p.key && !m.dead);
+const CH = E.chase;
 if (hunter && !p.enc) this.dropMon(a, hunter);
-else if (!hunter && !p.enc && !p.garage && b.heat >= H.drone && now - (p.patrolT || 0) > 25000 && now - (p.lastActive || 0) < 60000 && Math.random() < (worldClock(E).night ? 0.45 : 0.3)) {
+else if (CH && !hunter && !p.enc && !p.chase && !p.garage && b.heat >= CH.start && now > (b.chaseCool || 0) && now - (p.lastActive || 0) < 60000) this.chaseStart(p);
+else if (!hunter && !p.enc && !p.chase && !p.garage && b.heat >= H.drone && now - (p.patrolT || 0) > 25000 && now - (p.lastActive || 0) < 60000 && Math.random() < (worldClock(E).night ? 0.45 : 0.3)) {
 p.patrolT = now;
 this.spawnHunter(p, b.heat >= H.enforcer ? "compliance-enforcer" : "compliance-drone");
 }
@@ -7450,11 +7470,13 @@ const cool = Math.max(0, Math.round(((b.spoofT || 0) + (sp.cool || 300) * 1000 -
 const sm = this.labModel(sp.model || "transformer");
 const stash = Object.values(b.stash || {}).reduce((s, x) => s + (x.n || 0), 0);
 const def = this.loot.monsters[e.kind] || { name: "Compliance Drone" };
-return { kind: e.kind, name: def.name, dc: this.encDc(p), bonus: this.encBonus(p), bribe: this.encBribe(p), stash, spoof: spoofOk && !cool, spoofWhy: !spoofOk ? `needs a trained ${sm ? sm.name : "model"}` : cool ? `your AI is cooling down (${cool}s)` : "", left: Math.max(0, Math.round((e.until - Date.now()) / 1000)), need: ((E.chase || {})[e.kind] || { need: 3 }).need, heat: Math.round(b.heat), chase: !!e.chase };
+return { kind: e.kind, name: e.name || def.name, dc: this.encDc(p), bonus: this.encBonus(p), bribe: this.encBribe(p), stash, spoof: spoofOk && !cool, spoofWhy: !spoofOk ? `needs a trained ${sm ? sm.name : "model"}` : cool ? `your AI is cooling down (${cool}s)` : "", left: Math.max(0, Math.round((e.until - Date.now()) / 1000)), need: this.encNeed(p), heat: Math.round(b.heat), chase: !!e.chase, esc: e.esc || 0 };
 }
-encDc(p) { const E = this.econ.enc || {}; return ((E.talkDc || {})[p.enc.kind] || 12) + Math.floor((p.hero.biz.heat || 0) / 25); }
+encDc(p) { const E = this.econ.enc || {}; return ((E.talkDc || {})[p.enc.kind] || 12) + Math.floor((p.hero.biz.heat || 0) / 25) + (p.enc.esc || 0) * (((this.econ.chase || {}).enc || {}).dc || 2); }
+// caught at the end of a pursuit: everything is harder, scaled by how many stars you had
+encNeed(p) { const e = p.enc, X = ((this.econ.chase || {}).enc) || {}; return (((this.econ.enc || {}).chase || {})[e.kind] || { need: 3 }).need + ((e.esc || 0) >= (X.needAt || 3) ? 1 : 0); }
 encBonus(p) { const h = p.hero; return Math.floor(this.lvl(h, "hustle") / 3) + Math.floor(this.mods(h).luck / 2); }
-encBribe(p) { const E = this.econ.enc || {}, k = p.enc.kind; return Math.max((E.bribeMin || {})[k] || 25, Math.round(p.hero.gold * ((E.bribe || {})[k] || 0.06))); }
+encBribe(p) { const E = this.econ.enc || {}, k = p.enc.kind, esc = 1 + (p.enc.esc || 0) * ((((this.econ.chase || {}).enc) || {}).bribe || 0.5); return Math.round(esc * Math.max((E.bribeMin || {})[k] || 25, Math.round(p.hero.gold * ((E.bribe || {})[k] || 0.06)))); }
 encOp(p, m) {
 const h = p.hero, b = h.biz, e = p.enc, E = this.econ.enc || {};
 if (!e) return this.send(p, { t: "encend", how: "gone", text: "" });
@@ -7482,20 +7504,20 @@ b.stash = {};
 return this.encEnd(p, "ditch", -35, `You drop ${n} units down a storm drain and look innocent. The ${name} scans you: clean. A rat downstream has the best night of its life.`);
 }
 if (op === "run") {
-const C = (E.chase || {})[e.kind] || { need: 3 };
-e.chase = { t0: Date.now(), need: C.need };
+e.chase = { t0: Date.now(), need: this.encNeed(p) };
 e.until = Math.max(e.until, Date.now() + 12000);
 return this.send(p, Object.assign({ t: "enc", chase: true }, this.encMsg(p)));
 }
 if (op === "chase") {
 if (!e.chase) return;
 const C = (E.chase || {})[e.kind] || { need: 3, win: 0.9 };
+const need = e.chase.need || C.need;
 const hits = Math.max(0, Math.min(10, m.hits | 0));
 const el = Date.now() - e.chase.t0;
 // a real dash takes time: answers faster than a human can tap don't count
-const ok = hits >= C.need && el >= C.need * 350 && Math.random() < (C.win || 0.9);
+const ok = hits >= need && el >= need * 350 && Math.random() < (C.win || 0.9) - (e.esc || 0) * 0.05;
 if (ok) { this.xp(p, "hustle", 15); return this.encEnd(p, "run", -20, worldPick([`You vault a noodle cart, cut through a laundromat and lose the ${name} in the steam. Cardio pays.`, `You duck under a fire escape and the ${name} hits it at full speed. It reboots. You don't wait.`])); }
-return this.encBust(p, hits >= C.need ? `You were fast. The ${name} had a second drone. Busted.` : `You slip on a wet flyer for "GPU LOANS". The ${name} catches up. Busted.`);
+return this.encBust(p, hits >= need ? `You were fast. The ${name} had a second drone. Busted.` : `You slip on a wet flyer for "GPU LOANS". The ${name} catches up. Busted.`);
 }
 if (op === "spoof") {
 const S = E.spoof || {};
@@ -7532,6 +7554,241 @@ encBust(p, text) {
 this.busted(p, null);
 this.encEnd(p, "busted", 0, text);
 }
+// ---- The cop chase: at high Heat, OmniGuild Compliance runs a real pursuit ----
+// Server-run and cheap: a handful of pursuers per chase (area mons, so everyone nearby
+// sees them), moved here once a tick. They chase what they can see; break line of
+// sight long enough (or hide where nobody saw you go) and they give up.
+chaseStart(p) {
+const C = this.econ.chase, h = p.hero, b = h.biz, now = Date.now();
+p.chase = { t0: now, tier: 0, tierT: now, seenT: now, seen: true, lkp: [h.x, h.y], hide: null, ditchT: 0, ditchK: 1, jamUntil: 0, box: 0, ev: "", sent: "" };
+this.stopAct(p);
+const start = b.heat >= (C.hot || 95) ? 2 : 1;
+for (let t = 1; t <= start; t++) this.chaseTier(p, t);
+this.send(p, Object.assign({ t: "chase", ev: "start" }, this.chaseMsg(p)));
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+this.sfx(p, "PURSUIT!", "death");
+this.herald(`BREAKING: OmniGuild Compliance is in pursuit of ${h.name} through ${p.zone || "the Undercity"}. Heat ${Math.round(b.heat)}. Stay out of the way, or film it.`, p, "area");
+this.recent(p, "started a cop chase");
+}
+chaseTier(p, tier) {
+const C = this.econ.chase, c = p.chase, T = C.tiers[tier - 1];
+if (!T) return;
+c.tier = tier; c.tierT = Date.now();
+for (const type of T.add) this.chaseSpawn(p, type);
+}
+chaseSpawn(p, type) {
+const C = this.econ.chase, a = this.areas.get(p.hero.area), def = this.loot.monsters[type], U = C.units[type];
+if (!def || !U) return;
+const [lx, ly] = p.chase.lkp;
+const spot = this.freeNear(a, lx, ly, null, 7, 11) || this.freeNear(a, lx, ly, null, 3, 6) || [lx, ly];
+this.hid = (this.hid || 10000) + 1;
+const m = { id: this.hid, type, def, sx: spot[0], sy: spot[1], r: 99, x: spot[0], y: spot[1], hp: def.hp, max: def.hp, dead: 0, target: null, atkCd: 0, d: true, temp: true, cp: p.key, hunt: p.key, born: Date.now(), path: [], pT: null, search: null };
+a.mons.push(m);
+this.toArea(a.id, { t: "monadd", m: [m.id, m.type, m.x, m.y, m.hp, m.max, 0] });
+}
+// Opaque tiles (buildings, junk, scrap piles, racks) block sight; water and fences don't.
+losClear(a, x0, y0, x1, y1) {
+if (!a.opq) {
+a.opq = new Uint8Array(a.w * a.h);
+for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const ch = (a.map.rows[y] || "")[x] || "T", L = a.map.legend[ch] || {}; a.opq[y * a.w + x] = L.wall || L.tree || L.rock || L.tomb || ch === "X" ? 1 : 0; }
+}
+const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+let err = dx - dy, x = x0, y = y0;
+for (let i = 0; i < 64; i++) {
+if (x === x1 && y === y1) return true;
+if ((x !== x0 || y !== y0) && a.opq[y * a.w + x]) return false;
+const e2 = 2 * err;
+if (e2 > -dy) { err -= dy; x += sx; }
+if (e2 < dx) { err += dx; y += sy; }
+}
+return true;
+}
+chaseSees(a, m, p, c, now) {
+if (now < c.jamUntil) return false;
+const C = this.econ.chase, U = C.units[m.type] || { sight: 8 }, h = p.hero;
+const r = U.sight * (now - c.ditchT < C.ditchSecs * 1000 ? c.ditchK : 1) * (worldClock(this.econ).night ? C.nightK || 0.85 : 1);
+const d = Math.hypot(h.x - m.x, h.y - m.y);
+if (d > r) return false;
+// hiding only works if nobody watched you climb in
+if (c.hide) return !!c.hide.seen;
+// the chopper's searchlight looks down over the walls
+return U.air ? true : this.losClear(a, m.x, m.y, h.x, h.y);
+}
+chaseMove(a, m, p, c, now) {
+const U = this.econ.chase.units[m.type], h = p.hero;
+let tx, ty;
+if (m.sees) { tx = h.x; ty = h.y; m.search = null; }
+else {
+[tx, ty] = c.lkp;
+// at the last place they saw you: sweep the block
+if (m.search || worldCheb(m.x, m.y, tx, ty) <= 1) {
+if (!m.search || worldCheb(m.x, m.y, m.search[0], m.search[1]) <= 1) m.search = this.freeNear(a, c.lkp[0], c.lkp[1], null, 2, 7) || c.lkp;
+[tx, ty] = m.search;
+}
+}
+const stop = U.air ? 0 : 1;
+let moved = false;
+for (let i = 0; i < U.speed; i++) {
+if (worldCheb(m.x, m.y, tx, ty) <= stop) break;
+if (U.fly) {
+const nx = Math.max(0, Math.min(a.w - 1, m.x + Math.sign(tx - m.x))), ny = Math.max(0, Math.min(a.h - 1, m.y + Math.sign(ty - m.y)));
+m.x = nx; m.y = ny; moved = true;
+continue;
+}
+const key = tx + "," + ty;
+if (!m.path.length || m.pT !== key) {
+m.pT = key;
+m.path = this.findPath(a, m.x, m.y, (cx, cy) => worldCheb(cx, cy, tx, ty) <= 1, tx, ty, 2500, null) || [];
+if (!m.path.length) { const ox = m.x, oy = m.y; this.monStep(a, m, tx, ty); if (m.x !== ox || m.y !== oy) moved = true; break; }
+}
+const [nx, ny] = m.path.shift();
+if (!this.canWalk(a, nx, ny) || worldCheb(nx, ny, m.x, m.y) > 1) { m.path = []; break; }
+m.x = nx; m.y = ny; moved = true;
+}
+if (moved) m.d = true;
+}
+chaseTick(p) {
+const c = p.chase;
+if (!c || p.enc) return;
+const C = this.econ.chase, h = p.hero, a = this.areas.get(h.area), now = Date.now();
+const ms = a.mons.filter((m) => m.cp === p.key && !m.dead);
+if (!ms.length) return this.chaseEnd(p, "lost");
+let seen = false;
+for (const m of ms) { m.sees = this.chaseSees(a, m, p, c, now); if (m.sees) seen = true; }
+let ev = "";
+if (seen) { if (!c.seen) ev = "seen"; c.seenT = now; c.lkp = [h.x, h.y]; }
+else if (c.seen) ev = "lost";
+c.seen = seen;
+for (const m of ms) this.chaseMove(a, m, p, c, now);
+// close enough to grab you? (the chopper can't; in a car only the cars can box you in)
+let boxed = false;
+for (const m of ms) {
+const U = C.units[m.type] || {};
+if (U.air || worldCheb(m.x, m.y, h.x, h.y) > 1) continue;
+if (c.hide && !c.hide.seen) { if (Math.random() < (C.sniff || 0.12)) return this.chaseCaught(p, m, "sniff"); continue; }
+if (!this.chaseSees(a, m, p, c, now)) continue;
+if (p.veh) { if (U.box) { boxed = true; if (++c.box >= 2) return this.chaseCaught(p, m, "box"); } continue; }
+return this.chaseCaught(p, m, c.hide ? "hide" : "grab");
+}
+if (!boxed) c.box = 0;
+if (seen && c.tier < C.tiers.length && now - c.tierT > C.tierUp * 1000) {
+this.chaseTier(p, c.tier + 1);
+ev = "tier";
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+}
+const lose = (c.hide && !c.hide.seen ? C.hideLose : C.lose) * 1000;
+if (!seen && now - c.seenT > lose) return this.chaseEnd(p, c.hide ? "hide" : now < c.jamUntil + 4000 ? "jam" : "lost");
+const msg = this.chaseMsg(p), sig = JSON.stringify(msg);
+if (ev || sig !== c.sent) { c.sent = sig; this.send(p, Object.assign({ t: "chase", ev }, msg)); }
+}
+chaseMsg(p) {
+const c = p.chase, C = this.econ.chase, b = p.hero.biz, now = Date.now();
+if (!c) return { on: false };
+const J = C.jam, sm = this.labModel(J.model);
+const jamOk = this.bestIdx(b) >= this.modelIdx(J.model), cool = Math.max(0, Math.ceil(((b.jamT || 0) + J.cool * 1000 - now) / 1000));
+const lose = (c.hide && !c.hide.seen ? C.hideLose : C.lose);
+return { on: true, tier: c.tier, max: C.tiers.length, name: C.tiers[c.tier - 1].name, seen: c.seen, lose: c.seen ? 0 : Math.max(0, Math.ceil(lose - (now - c.seenT) / 1000)), hide: c.hide ? (c.hide.seen ? 2 : 1) : 0, jam: jamOk && !cool && now >= c.jamUntil, jamWhy: !jamOk ? `needs a trained ${sm ? sm.name : J.model}` : cool ? `cooling down (${cool}s)` : now < c.jamUntil ? "jamming now" : "", n: this.areas.get(p.hero.area).mons.filter((m) => m.cp === p.key).length };
+}
+// Hiding spots: dumpsters, tarp alleys, canal culverts.
+hideSpot(p, o) {
+const c = p.chase;
+if (!c) return this.game(p, o.text || o.examine || "You hide. Nobody is looking for you. That's its own kind of sad.");
+const a = this.areas.get(p.hero.area), now = Date.now();
+if (p.veh) this.dismount(p, false);
+// did anyone see you climb in? (looked up before you vanish)
+const seen = a.mons.some((m) => m.cp === p.key && !(this.econ.chase.units[m.type] || {}).air && this.chaseSees(a, m, p, c, now));
+c.hide = { id: o.id, seen };
+if (seen) { c.lkp = [p.hero.x, p.hero.y]; c.seenT = now; }
+p.anim = "hide";
+this.dirty(p);
+const name = o.name || "the dumpster";
+this.game(p, seen ? `You dive into ${name}. A drone watched you do it. It's hovering right over the lid.` : `You slip into ${name}. Nobody saw. Stay still and they'll give up.`);
+c.sent = "";
+this.send(p, Object.assign({ t: "chase", ev: seen ? "hideSeen" : "hide" }, this.chaseMsg(p)));
+}
+chaseUnhide(p) {
+const c = p.chase;
+if (!c || !c.hide) return;
+c.hide = null;
+if (p.anim === "hide") { p.anim = ""; this.dirty(p); }
+}
+chaseDitch(p) {
+const c = p.chase, C = this.econ.chase;
+if (!c) return;
+c.ditchT = Date.now();
+c.ditchK = c.seen ? C.ditchSeen : C.ditchK;
+c.sent = "";
+this.send(p, Object.assign({ t: "chase", ev: "ditch" }, this.chaseMsg(p)));
+}
+chaseOp(p, m) {
+const h = p.hero, b = h.biz, C = this.econ.chase, now = Date.now();
+if (!C || !b) return;
+// ?dbg test hooks, guest heroes only (the test slots): raise Heat, skip the cooldown
+if (m.op === "dbgheat" && h.guest) { b.heat = Math.max(b.heat, Math.min(100, +m.v || 0)); if (m.cool) b.chaseCool = 0; this.touch(p); return this.send(p, this.bzMsg(p)); }
+const c = p.chase;
+if (!c) return this.send(p, { t: "chase", ev: "", on: false });
+if (m.op === "jam") {
+const J = C.jam;
+if (this.bestIdx(b) < this.modelIdx(J.model) || now < (b.jamT || 0) + J.cool * 1000 || now < c.jamUntil) return;
+b.jamT = now;
+c.jamUntil = now + J.secs * 1000;
+c.seen = false; c.seenT = now;
+// a fake dispatch: everyone heads for the wrong side of the district
+const a = this.areas.get(h.area);
+c.lkp = this.freeNear(a, h.x, h.y, null, 16, 26) || c.lkp;
+for (const x of a.mons) if (x.cp === p.key) { x.path = []; x.search = null; }
+this.touch(p);
+c.sent = "";
+return this.send(p, Object.assign({ t: "chase", ev: "jam", tip: J.tip }, this.chaseMsg(p)));
+}
+}
+chaseCaught(p, m, why) {
+const c = p.chase, h = p.hero, b = h.biz, a = this.areas.get(h.area), now = Date.now();
+const E = this.econ, tier = c.tier;
+// the rest peel off; the one that got you does the paperwork
+for (const x of a.mons.filter((x) => x.cp === p.key && x !== m)) this.dropMon(a, x);
+m.cp = null; m.temp = true; m.hunt = p.key;
+p.chase = null;
+b.chaseCool = now + E.chase.cool * 1000;
+if (p.anim === "hide") { p.anim = ""; this.dirty(p); }
+if (p.veh) this.dismount(p, false);
+this.stopAct(p);
+p.path = [];
+const kind = tier >= 2 ? "compliance-enforcer" : "compliance-drone";
+p.enc = { id: m.id, kind, esc: tier, name: m.def.name, t0: now, until: now + (((E.enc && E.enc.secs) || 25) * 1000) };
+const text = why === "garage" ? `The ${m.def.name} watched you run for your garage. They're at the door before it closes.` : why === "box" ? `The ${m.def.name} boxes your car in against a wall. Engine off, hands where the drone can see them.` : why === "hide" ? `The ${m.def.name} opens the lid. "Hello again." They saw you climb in.` : why === "sniff" ? `The ${m.def.name} bumps the lid on a hunch. It was a good hunch.` : `The ${m.def.name} pins you in a spotlight. End of the line.`;
+this.send(p, { t: "chase", ev: "caught", on: false, why, tier, text });
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+this.send(p, { t: "patrol", id: m.id, kind });
+this.send(p, Object.assign({ t: "enc", open: true }, this.encMsg(p)));
+this.send(p, { t: "msg", k: "herald", text: `${text} ${"★".repeat(tier)} escalation: talking is harder and the bribe is bigger.` });
+this.recent(p, "got caught at the end of a cop chase");
+this.touch(p);
+}
+chaseEnd(p, how) {
+const c = p.chase;
+if (!c) return;
+const C = this.econ.chase, h = p.hero, b = h.biz, a = this.areas.get(h.area), now = Date.now();
+p.chase = null;
+for (const x of a.mons.filter((x) => x.cp === p.key)) this.dropMon(a, x);
+if (p.anim === "hide") { p.anim = ""; this.dirty(p); }
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+// a disconnect isn't an escape: no cooldown, the chase resumes when you're back
+if (how === "gone") return;
+b.chaseCool = now + C.cool * 1000;
+b.heat = Math.max(0, b.heat + C.escapeHeat);
+b.chill = now + C.chill * 1000;
+b.escapes = (b.escapes || 0) + 1;
+this.xp(p, "hustle", 25 * c.tier);
+const how2 = { garage: "ducked into the garage unseen", hide: "hid where nobody looked", jam: "had their AI fake a dispatch", lost: "broke line of sight and vanished" }[how] || "got away";
+const text = `You shook them: you ${how2}. ${"★".repeat(c.tier)} pursuit over. Heat ${Math.round(b.heat)} and cooling fast. OmniGuild won't launch another chase for ${Math.round(C.cool / 60)} minutes.`;
+this.send(p, { t: "chase", ev: "escape", on: false, how, text, heat: Math.round(b.heat), tier: c.tier });
+this.send(p, this.bzMsg(p));
+this.herald(`${h.name} shook a ${c.tier}-star OmniGuild pursuit. Somewhere a drone is being yelled at by its manager.`, p, "area");
+this.recent(p, `escaped a ${c.tier}-star cop chase`);
+this.touch(p);
+}
+
 // Phone orders: deliver product (or a part) to a dead drop for a fat price.
 orderNew(p, giver) {
 const E = this.econ;

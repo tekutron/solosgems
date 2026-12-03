@@ -2975,6 +2975,88 @@ if (f.startsWith("atk")) glowLine(ctx, [[40, 56], [36, 64], [44, 68], [38, 76]],
 else inkLine(ctx, [[40, 56], [40, 62]], 2, "#2a2a34");
 ctx.restore();
 }
+// ---- cop-chase pursuers: same ink-and-neon sprite sheets, light bars flash on alternate frames ----
+function lightBar(ctx, x, y, w, fi) {
+const red = fi % 2 === 0;
+ctx.save(); ctx.shadowBlur = 10;
+ctx.shadowColor = "#ff3b3b"; inkPoly(ctx, [[x, y], [x + 1, y - 4], [x + w / 2, y - 4], [x + w / 2, y]], red ? "#ff3b3b" : "#4a1418", 1.5);
+ctx.shadowColor = "#2a6bff"; inkPoly(ctx, [[x + w / 2, y], [x + w / 2, y - 4], [x + w - 1, y - 4], [x + w, y]], red ? "#141a44" : "#3a7bff", 1.5);
+ctx.restore();
+}
+// An OmniGuild patrol hover-cruiser: white, a neon stripe, no wheels, a hover glow.
+function drawCopCar(ctx, f, o) {
+const fi = FI[f] || 0, bob = fi % 2 ? -1 : 0;
+ctx.save(); ctx.translate(0, bob);
+ctx.save(); ctx.shadowColor = "#22e8ff"; ctx.shadowBlur = 9; ctx.fillStyle = "rgba(34,232,255,.6)"; ctx.fillRect(10, 71, 60, 3); ctx.restore();
+inkPoly(ctx, [[3, 66], [5, 55], [19, 51], [27, 41], [55, 40], [65, 50], [77, 54], [77, 66]], o.coat);
+inkPoly(ctx, [[4, 66], [5, 59], [77, 59], [77, 66]], shade(o.coat, 0.62), 0);
+ctx.fillStyle = o.trim; ctx.fillRect(6, 56, 70, 3);
+inkPoly(ctx, [[29, 51], [32, 44], [53, 44], [59, 51]], "#0a1a2a", 2);
+inkLine(ctx, [[34, 49], [37, 45]], 1.5, "#8fd8ff");
+inkLine(ctx, [[44, 44], [44, 51]], 2, "#111");
+inkPoly(ctx, [[9, 66], [24, 66], [22, 71], [11, 71]], "#2a2a34", 2);
+inkPoly(ctx, [[56, 66], [71, 66], [69, 71], [58, 71]], "#2a2a34", 2);
+ctx.fillStyle = "#ffd23f"; ctx.fillRect(73, 57, 4, 3);
+ctx.fillStyle = "#ff3b3b"; ctx.fillRect(4, 57, 3, 3);
+ctx.fillStyle = "#1a1e2e"; ctx.font = "bold 5px monospace"; ctx.fillText("COMPLIANCE", 26, 65);
+lightBar(ctx, 33, 41, 16, fi);
+ctx.restore();
+}
+// The SWAT van: a tall armored box with a ram plate, chunky wheels and a yellow stencil.
+function drawSwatVan(ctx, f, o) {
+const fi = FI[f] || 0, bob = fi % 2 ? -1 : 0;
+ctx.save(); ctx.translate(0, bob);
+inkPoly(ctx, [[3, 68], [3, 34], [52, 33], [60, 44], [77, 50], [77, 68]], o.coat);
+inkPoly(ctx, [[3, 68], [3, 34], [10, 34], [10, 68]], shade(o.coat, 0.6), 0);
+inkPoly(ctx, [[54, 46], [59, 38], [64, 46]], "#0a1a2a", 2);
+inkPoly(ctx, [[57, 47], [74, 51], [74, 56], [57, 56]], "#0a1a2a", 2);
+inkPoly(ctx, [[74, 58], [79, 58], [79, 68], [74, 68]], "#3a3a44", 2);
+ctx.fillStyle = o.trim; ctx.fillRect(12, 52, 44, 3);
+ctx.fillStyle = o.trim; ctx.font = "900 11px Impact, sans-serif"; ctx.fillText("SWAT", 18, 49);
+ctx.fillStyle = "#c8c8d0"; ctx.font = "bold 4px monospace"; ctx.fillText("OMNIGUILD COMPLIANCE", 12, 61);
+for (const wx of [17, 62]) { ctx.fillStyle = "#0a0a10"; ctx.beginPath(); ctx.arc(wx, 69, 7, 0, 7); ctx.fill(); ctx.fillStyle = "#6a6a76"; ctx.beginPath(); ctx.arc(wx, 69, 2.5, 0, 7); ctx.fill(); }
+inkLine(ctx, [[22, 36], [22, 66]], 1.5, shade(o.coat, 0.5));
+ctx.fillStyle = "#ffd23f"; ctx.fillRect(74, 52, 3, 3);
+lightBar(ctx, 14, 34, 26, fi);
+ctx.restore();
+}
+// The searchlight chopper: a bubble cockpit, a tail boom, a rotor smear and a belly lamp.
+function drawChopper(ctx, f, o) {
+const fi = FI[f] || 0;
+const tilt = f.startsWith("run") ? 0.08 : 0;
+ctx.save(); ctx.translate(40, 52); ctx.rotate(tilt); ctx.translate(-40, -52);
+inkLine(ctx, [[46, 50], [76, 44]], 4, o.coat);
+inkPoly(ctx, [[72, 36], [78, 36], [78, 48], [72, 46]], o.coat, 2);
+inkPoly(ctx, [[14, 54], [18, 40], [30, 34], [48, 34], [56, 44], [54, 58], [22, 60]], o.coat);
+inkPoly(ctx, [[18, 52], [21, 41], [31, 36], [34, 52]], "#0a1a2a", 2);
+inkLine(ctx, [[23, 44], [27, 40]], 1.5, "#8fd8ff");
+ctx.fillStyle = o.trim; ctx.fillRect(36, 46, 16, 2);
+inkLine(ctx, [[20, 66], [54, 66]], 2, "#2a2a34"); inkLine(ctx, [[26, 60], [24, 66]], 2, "#2a2a34"); inkLine(ctx, [[46, 60], [48, 66]], 2, "#2a2a34");
+inkLine(ctx, [[36, 34], [36, 28]], 3, "#2a2a34");
+const w = fi % 2 ? 34 : 24;
+ctx.fillStyle = "rgba(200,210,230,.55)"; ctx.fillRect(36 - w, 26, w * 2, 3);
+ctx.save(); ctx.shadowColor = "#fff6c0"; ctx.shadowBlur = 10; inkPoly(ctx, [[30, 58], [42, 58], [40, 62], [32, 62]], "#fff6c0", 1.5); ctx.restore();
+ctx.save(); ctx.shadowBlur = 8; const red = fi % 2 === 0; ctx.shadowColor = red ? "#ff3b3b" : "#2a6bff"; ctx.fillStyle = red ? "#ff3b3b" : "#3a7bff"; ctx.fillRect(77, 34, 3, 3); ctx.restore();
+ctx.restore();
+}
+function makeChopper(type, col) {
+const inner = charGroup(sheetFor("mon:" + type, drawChopper, { coat: "#252a38", trim: col }, 1.6), 3.4, 0.01);
+inner.position.y = 3.8;
+const g = new THREE.Group();
+g.add(inner);
+g.userData.spr = inner.userData.spr;
+g.userData.h = inner.userData.h;
+// the searchlight: a faint cone down to a bright disc on the ground
+const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
+const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.9, 18, 1, true), new THREE.MeshBasicMaterial(Object.assign({ color: 0xfff2b0, opacity: 0.1 }, add)));
+cone.position.y = 1.95;
+const disc = new THREE.Mesh(new THREE.CircleGeometry(1.7, 24), new THREE.MeshBasicMaterial(Object.assign({ color: 0xfff2b0, opacity: 0.28 }, add)));
+disc.rotation.x = -Math.PI / 2; disc.position.y = 0.06;
+const beam = new THREE.Group(); beam.add(cone); beam.add(disc);
+g.add(beam);
+g.userData.beam = beam;
+return g;
+}
 // A flickering hologram ghost.
 function drawGhost(ctx, f, o) {
 const g = f === "idle1" ? 2 : 0;
@@ -3171,6 +3253,9 @@ const col = def.color || "#8fd14f";
 let g;
 if (def.shape === "drone") { g = charGroup(sheetFor("mon:" + type, drawDrone, { coat: "#3a3a4e", trim: col }), 1.6, 0.3); }
 else if (def.shape === "enforcer") g = charGroup(sheetFor("mon:" + type, drawHuman, { coat: "#1e1e2a", pants: "#14141c", skin: "#2a2a38", trim: col, visor: "#ff3b3b", bulk: 1.45, headScale: 0.95, glove: "#2a2a34", weapon: "#ffd23f", weaponLen: 0.9, slash: "#ffe36e" }, 1.15), 2.3, 0.5);
+else if (def.shape === "copcar") g = charGroup(sheetFor("mon:" + type, drawCopCar, { coat: "#e8ecf4", trim: col }, 1.6), 2.9, 0.95);
+else if (def.shape === "swatvan") g = charGroup(sheetFor("mon:" + type, drawSwatVan, { coat: "#1c2030", trim: col }, 1.6), 3.3, 1.05);
+else if (def.shape === "chopper") g = makeChopper(type, col);
 else if (def.shape === "duck") g = charGroup(sheetFor("mon:" + type, drawDuck, { coat: col, visor: "#ff2ec4", antenna: "#ff2ec4" }), 1.55, 0.38);
 else if (def.shape === "creep") g = charGroup(sheetFor("mon:" + type, drawCreep, { coat: col, trim: "#a6ff2e" }), 1.7, 0.45);
 else g = charGroup(sheetFor("mon:" + type, drawHuman, { coat: "#3e3456", pants: "#2a2238", skin: col, trim: "#ff3b3b", visor: "#ff3b3b", hood: "#3e3456", ears: true, laptop: true, headScale: 1.15, run: true }), 1.5, 0.32);
@@ -3249,7 +3334,7 @@ e.tx = x;
 e.ty = y;
 const dx = tx - e.from.x, dz = tz - e.from.z;
 if (Math.abs(dx) + Math.abs(dz) > 0.01) e.obj.rotation.y = Math.atan2(dx, dz);
-if (e.from.distanceTo(e.to) > 4) { e.from = e.to.clone(); e.pos.copy(e.to); }
+if (e.from.distanceTo(e.to) > (e.snap || 4)) { e.from = e.to.clone(); e.pos.copy(e.to); }
 }
 function newEnt(obj, x, y) {
 const e = { obj, pos: new THREE.Vector3(x + 0.5, groundY(x, y), y + 0.5), tx: x, ty: y };
@@ -3282,7 +3367,7 @@ lerpEnt(e, info.x, info.y);
 e.info = Object.assign(e.info || {}, info);
 e.hp = info.hp;
 e.max = info.max;
-e.tag.innerHTML = `${esc(e.info.name)}${e.info.eg ? '<span class="eg" title="Read the weights">👁</span>' : ""}`;
+e.tag.innerHTML = `${e.info.w ? `<span class="wanted" title="Wanted by OmniGuild Compliance">${"★".repeat(e.info.w)}</span>` : ""}${esc(e.info.name)}${e.info.eg ? '<span class="eg" title="Read the weights">👁</span>' : ""}`;
 dressPlayer(e);
 return e;
 }
@@ -3304,6 +3389,7 @@ const obj = makeMonster(type);
 e = newEnt(obj, x, y);
 e.type = type;
 e.def = LOOT.monsters[type] || { name: type, level: 1 };
+if (/^chase-/.test(type)) e.snap = 9;
 const pb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.9), new THREE.MeshBasicMaterial({ visible: false }));
 pb.position.y = 0.6;
 pb.userData = { kind: "mon", id };
@@ -3510,6 +3596,7 @@ if (o.type === "scav") { const S = ECON && ECON.scav[o.src]; return `<b>${S ? S.
 if (o.type === "garage") return `<b>Enter:</b> your garage <small>(build racks)</small>`;
 if (o.type === "site") { const bs = bizOf() && (bizOf().sites || []).find((s) => s.id === o.site); return bs && !bs.lock ? `<b>Enter:</b> ${esc(o.name)} <small>(your cluster)</small>` : `<b>${esc(o.name)}</b> <small>${bs && bs.lock ? "padlocked: talk to Mags" : "for lease: talk to Mags"}</small>`; }
 if (o.type === "drop") return `<b>Dead drop:</b> ${esc(o.name.replace(/^Dead Drop: /, ""))}`;
+if (o.type === "hide") return `<b>Hide in:</b> ${esc(o.name)} <small>${chase ? "(only if they don't see you)" : "(for cop chases)"}</small>`;
 const V = { fish: "Fish", fire: "Cook", bank: "Bank", stall: "Trade", lever: "Pull", billboard: "Look", sign: "Read", oracle: "Buy a snack (1 gold)", lookout: "Climb", stash: "Search", board: "Get a job", graffiti: "Read", poi: "Look", egg: o.egg === "roof" ? "Climb" : o.egg === "phone" ? "Answer" : o.egg === "graffiti" ? "Read" : "Look" };
 const name = o.type === "billboard" ? o.title : o.name;
 return `<b>${V[o.type] || "Look"}:</b> ${esc(name || "")}`;
@@ -3699,6 +3786,7 @@ stepWalk(dt, real);
 stepPeds(dt, t);
 stepVents(dt);
 stepGag(real, t);
+try { stepChase(dt, t, real); } catch (e) { /* the chase layer is decoration: never stop the frame */ }
 { const meS = players.get(myId); snd.step(dt, distAt(cam.x, cam.z), !!(meS && meS.moving), !!(meS && meS.info.veh)); }
 // camera: follow me, or frame the duel
 const me = players.get(myId);
@@ -4742,6 +4830,7 @@ return;
 }
 case "enc": if (m.open && !enc && OA && OA.G) setTimeout(() => { if (OA.voiceMode !== "off") OA.speak("drone", OA.catchphrase("drone", Math.random() < 0.4)); }, 600); if (m.open || enc) { if (m.open && enc) enc.ch = null; openEnc(m); } return;
 case "encend": endEnc(m); return;
+case "chase": onChase(m); return;
 case "finale": openFinale(m); return;
 case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.bench ? `📊 ${m.bench}. ` : ""}+${money(m.reward)}, rent now ×${m.serve}.`); snd.fx("trained"); setTimeout(() => holdMyBeer("milestone"), 2600); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
 case "online": chatter(bizOf() && bizOf().ms && bizOf().ms.online ? "rackOnline" : "firstOnline", 1, true); burst2("COMPUTE ONLINE!"); snd.fx("milestone"); return;
@@ -5392,7 +5481,7 @@ box.textContent = "";
 $("#w-enc-name").textContent = e.name || "Compliance Drone";
 if (e.chase) return renderChase(box);
 const chance = Math.max(5, Math.min(95, Math.round(((21 - (e.dc - e.bonus)) / 20) * 100)));
-box.appendChild(el("p", "w-enc-text", e.err || `A spotlight pins you. "CITIZEN. HEAT INDEX ${e.heat}. STATE YOUR BUSINESS." You're carrying ${e.stash ? `${e.stash} unit${e.stash === 1 ? "" : "s"} of product` : "nothing illegal (for once)"}.`));
+box.appendChild(el("p", "w-enc-text", e.err || `${e.esc ? `${"★".repeat(e.esc)} CAUGHT AFTER A PURSUIT: harder to talk, pricier to bribe. ` : ""}A spotlight pins you. "CITIZEN. HEAT INDEX ${e.heat}. STATE YOUR BUSINESS." You're carrying ${e.stash ? `${e.stash} unit${e.stash === 1 ? "" : "s"} of product` : "nothing illegal (for once)"}.`));
 const opts = [
 ["talk", "🗣 Talk", `Persuasion d20 +${e.bonus} vs DC ${e.dc} (~${chance}%). Fail and you're busted.`, false],
 ["bribe", `💸 Bribe ${money(e.bribe)}`, "Always works. Compliance has a tip jar.", hero.gold < e.bribe],
@@ -6242,8 +6331,34 @@ x.fillStyle = "#07050c"; x.fillRect(44, 74, 40, 6);
 inkLine(x, [[44, 92], [84, 118]], 5, "#ff2ec4"); inkLine(x, [[84, 92], [44, 118]], 5, "#ff2ec4");
 },
 dronewreck: (x) => { ART_DRAW["scav-drone"](x); glowLine(x, [[60, 60], [66, 50], [60, 44]], 3, "#ff7a1a"); },
+// cop-chase hiding spots
+dumpster: (x) => {
+inkPoly(x, [[10, 124], [14, 70], [114, 70], [118, 124]], "#2a5a44", 4);
+inkPoly(x, [[10, 124], [14, 70], [30, 70], [26, 124]], "#1c4030", 0);
+inkPoly(x, [[6, 72], [10, 56], [118, 60], [122, 74]], "#3a7a5a", 4);
+inkLine(x, [[22, 84], [22, 116]], 3, "#173528"); inkLine(x, [[64, 84], [64, 116]], 3, "#173528"); inkLine(x, [[104, 84], [104, 116]], 3, "#173528");
+x.fillStyle = "#ffd23f"; x.fillRect(70, 90, 26, 12); x.fillStyle = "#111"; x.font = "bold 7px monospace"; x.fillText("NO HUMANS", 70, 99);
+glowLine(x, [[30, 100], [44, 92], [52, 104]], 3, "#ff2ec4");
+x.fillStyle = "#0a0a10"; x.beginPath(); x.arc(24, 124, 6, 0, 7); x.arc(104, 124, 6, 0, 7); x.fill();
+},
+culvert: (x) => {
+inkPoly(x, [[4, 126], [4, 58], [124, 58], [124, 126]], "#5a5a66", 4);
+x.fillStyle = "#4a4a56"; for (let i = 0; i < 4; i++) x.fillRect(4, 66 + i * 15, 120, 2);
+x.fillStyle = "#07060c"; x.strokeStyle = "#111"; x.lineWidth = 5; x.beginPath(); x.ellipse(64, 100, 40, 30, 0, Math.PI, 0); x.lineTo(104, 126); x.lineTo(24, 126); x.closePath(); x.fill(); x.stroke();
+for (let i = 0; i < 7; i++) inkLine(x, [[32 + i * 10, 74], [32 + i * 10, 126]], 3, "#3a3a44");
+glowLine(x, [[40, 126], [88, 126]], 3, "#0fd9c8");
+glowLine(x, [[96, 64], [110, 76]], 2, "#a6ff2e");
+},
+tarp: (x) => {
+inkPoly(x, [[6, 126], [20, 80], [44, 70], [70, 74], [92, 66], [122, 82], [118, 126]], "#3a3a4e", 4);
+inkPoly(x, [[2, 92], [36, 52], [96, 48], [126, 80], [110, 86], [80, 66], [40, 72], [14, 98]], "#3a6aa0", 4);
+x.fillStyle = "#07060c"; x.beginPath(); x.moveTo(40, 126); x.lineTo(50, 92); x.lineTo(84, 88); x.lineTo(94, 126); x.closePath(); x.fill();
+inkLine(x, [[30, 60], [28, 126]], 3, "#6a5a4a"); inkLine(x, [[100, 56], [104, 126]], 3, "#6a5a4a");
+x.fillStyle = "#8a2a2a"; x.fillRect(10, 108, 22, 16); x.fillStyle = "#c8a030"; x.fillRect(98, 110, 18, 14);
+glowLine(x, [[56, 104], [62, 100]], 2, "#ffd23f");
+},
 };
-const THING_H = { garage: 3.2, whdoor: 2.4, "scav-ewaste": 1.7, "scav-grave": 1.9, "scav-drone": 1.7, "scav-scrap": 2.3, drop: 1.3, dronewreck: 1.8, car: 2.6, hoverbike: 2.2, couch: 1.6, statue: 2.4, piano: 1.8, cake: 1.2, rubberduck: 3.2, dumpsterfire: 1.8, neon: 2.4, vending: 2.2, chest: 1.1, pile: 1.2, wreck: 2.6, shrine: 2.4, ladder: 3.4, stash: 1.0, board: 2.0, vent: 1.0, candles: 1.0, payphone: 2.1 };
+const THING_H = { dumpster: 1.9, culvert: 1.8, tarp: 2.1, garage: 3.2, whdoor: 2.4, "scav-ewaste": 1.7, "scav-grave": 1.9, "scav-drone": 1.7, "scav-scrap": 2.3, drop: 1.3, dronewreck: 1.8, car: 2.6, hoverbike: 2.2, couch: 1.6, statue: 2.4, piano: 1.8, cake: 1.2, rubberduck: 3.2, dumpsterfire: 1.8, neon: 2.4, vending: 2.2, chest: 1.1, pile: 1.2, wreck: 2.6, shrine: 2.4, ladder: 3.4, stash: 1.0, board: 2.0, vent: 1.0, candles: 1.0, payphone: 2.1 };
 function artSprite(kind, h) {
 const s = new THREE.Sprite(sharpen(new THREE.SpriteMaterial({ map: artTex(kind), alphaTest: 0.5 })));
 s.center.set(0.5, 0.03);
@@ -6580,7 +6695,7 @@ if (!OA || !OA.G) return;
 sceneT -= dt;
 if (sceneT <= 0) {
 sceneT = 0.5;
-OA.scene({ district, garage: garageOpen, driving, finale: !$("#w-fin").hidden, chase: false, casino: false });
+OA.scene({ district, garage: garageOpen, driving, finale: !$("#w-fin").hidden, chase: chaseOn(), casino: false });
 $("#w-radio").hidden = !driving || !ok();
 }
 // who's around: crowd murmur, passerby footsteps, neon buzz (refreshed 4x a second)
@@ -6712,6 +6827,116 @@ n.hidden = false; n.style.animation = "none"; void n.offsetWidth; n.style.animat
 clearTimeout(narrTimer); narrTimer = setTimeout(() => { n.hidden = true; }, 3800);
 lastEar = performance.now();
 }
+
+// ---------- the cop chase (high Heat): wanted stars, sirens, lights, hiding ----------
+// The server runs the pursuit; this draws it: a WANTED HUD, red/blue light on the
+// buildings, doppler sirens on every pursuer near you (bystanders hear them too), the
+// chase track and the Herald's play-by-play.
+let chase = null, chaseHideT = 0, chaseSirT = 0, chaseLights = null, chaseHideSpot = null;
+const sirPrev = new Map();
+function chaseOn() { return !!chase; }
+Object.assign(ROAST_SEV, { chaseTier: 1, chaseSeen: 1, chaseHideSeen: 2, chaseCaught: 2, chaseDitch: 1 });
+function onChase(m) {
+const ev = m.ev || "";
+chase = m.on ? Object.assign(chase || {}, m) : null;
+renderChaseHud();
+if (ev === "start") {
+closeDlg(); closeWin(); setTab(null);
+shakeCam(0.35); burst2("PURSUIT!"); snd.fx("heat", { gap: 500 });
+holdMyBeer("chase", true);
+setTimeout(() => chatter("chaseStart", 1, true), 2800);
+if (OA && OA.G) { const line = OA.breaking(); if (line) addLog("ear", `<b>📻 404 Talk:</b> ${esc(line)}`); }
+showToast(`🚨 OmniGuild pursuit! ${m.tier}★. Break line of sight, hide, or outrun them.`);
+} else if (ev === "tier") { burst2("★".repeat(m.tier)); snd.fx("heat", { gap: 500 }); shakeCam(0.2); chatter("chaseTier", 1, true); showToast(`${"★".repeat(m.tier)} ${m.name} joins the pursuit`); }
+else if (ev === "lost") chatter("chaseLost", 0.8, true);
+else if (ev === "seen") chatter("chaseSeen", 0.5);
+else if (ev === "hide") { chatter("chaseHide", 1, true); snd.fx("door"); }
+else if (ev === "hideSeen") { chatter("chaseHideSeen", 1, true); snd.fx("door"); }
+else if (ev === "ditch") chatter("chaseDitch", 1, true);
+else if (ev === "jam") { burst2("JAMMED!"); snd.fx("unlock"); chatter("chaseJam", 1, true); if (m.tip) showToast("🤖 " + m.tip); }
+else if (ev === "escape") { burst2("ESCAPED!"); snd.fx("milestone"); chatter(m.how === "garage" ? "chaseGarage" : "chaseEscape", 1, true); if (m.text) { showToast("✅ " + m.text); addLog("game", esc(m.text)); } }
+else if (ev === "caught") { chatter("chaseCaught", 1, true); if (m.text) addLog("game", esc(m.text)); }
+}
+function renderChaseHud() {
+const box = $("#w-chase"), vig = $("#w-chase-vig");
+if (!box) return;
+if (!chase) { box.hidden = true; if (vig) vig.hidden = true; return; }
+box.hidden = false;
+$("#w-ch-stars").textContent = "★".repeat(chase.tier) + "☆".repeat(Math.max(0, (chase.max || 4) - chase.tier));
+const st = chase.hide === 2 ? "THEY SAW YOU HIDE" : chase.hide ? `HIDDEN · clear in ${chase.lose}s` : chase.seen ? "SEEN · break line of sight" : `SEARCHING · clear in ${chase.lose}s`;
+$("#w-ch-st").textContent = st;
+box.classList.toggle("seen", !!chase.seen && !chase.hide);
+box.classList.toggle("hid", !!chase.hide);
+if (vig) vig.hidden = !chase.seen || !!chase.hide;
+const jb = $("#w-ch-jam");
+jb.disabled = !chase.jam;
+jb.title = chase.jam ? "Your AI fakes a dispatch call and sends them the wrong way" : chase.jamWhy || "";
+jb.innerHTML = chase.jam ? "🤖 Jam" : `🤖 <small>${esc(chase.jamWhy || "")}</small>`;
+}
+function chaseHideNear() {
+const me = players.get(myId);
+if (!me || !MAP) return null;
+let best = null, bd = 7;
+for (const o of MAP.objects) if (o.type === "hide") { const d = Math.max(Math.abs(o.x - me.tx), Math.abs(o.y - me.ty)); if (d < bd) { bd = d; best = o; } }
+return best;
+}
+function stepChase(dt, t, real) {
+// hidden players vanish (you see yourself as a ghost)
+for (const e of players.values()) {
+const hid = e.info && e.info.anim === "hide", sp = e.obj.userData.spr;
+if (e.id === myId || e.info.id === myId) { if (sp) { sp.material.transparent = hid; sp.material.opacity = hid ? 0.35 : 1; } }
+else { e.obj.visible = !hid; e.tag.classList.toggle("hidp", hid); }
+}
+// the hide button tracks the nearest dumpster / culvert
+if (chase && (chaseHideT -= dt) <= 0) {
+chaseHideT = 0.25;
+const o = chaseHideNear(), b = $("#w-ch-hide");
+chaseHideSpot = o;
+if (b) { b.hidden = !o || !!chase.hide; if (o) b.textContent = `🗑 Hide: ${o.name}`; }
+}
+// pursuers: light bars wash the street red and blue; the chopper's searchlight sweeps
+const near = [];
+for (const [id, e] of mons) {
+if (!/^chase-/.test(e.type) || e.dead) continue;
+const d = Math.hypot(e.pos.x - cam.x, e.pos.z - cam.z);
+near.push([d, id, e]);
+const beam = e.obj.userData.beam;
+if (beam) { beam.position.x = Math.sin(t * 1.3 + id) * 0.7; beam.position.z = Math.cos(t * 0.9 + id) * 0.5; }
+}
+near.sort((a, b) => a[0] - b[0]);
+if (near.length && !chaseLights) {
+chaseLights = [new THREE.PointLight(0xff2030, 0, 13), new THREE.PointLight(0x2a5cff, 0, 13)];
+for (const l of chaseLights) scene.add(l);
+}
+if (chaseLights) {
+const ph = Math.floor(real / 140) % 4, on = [ph === 0 || ph === 2 ? 1 : 0, ph === 1 || ph === 3 ? 1 : 0];
+for (let i = 0; i < 2; i++) {
+const L = chaseLights[i], src = near[Math.min(i, near.length - 1)];
+if (!src || src[0] > 26) { L.intensity = 0; continue; }
+const p = src[2].obj.position, up = src[2].type === "chase-chopper" ? 4 : 2.2;
+L.position.set(p.x + (i ? 0.4 : -0.4), p.y + up, p.z);
+L.intensity = on[i] * 3.2;
+}
+}
+// doppler sirens, ~10x a second, for anyone near a pursuit (not just the chased player)
+if ((chaseSirT -= dt) <= 0 && OA && OA.G) {
+const step = 0.1 - chaseSirT; chaseSirT = 0.1;
+const yaw = cam.yaw || 0, cx = Math.cos(yaw), sz = Math.sin(yaw), list = [];
+for (const [d, id, e] of near) {
+if (d > 30) continue;
+const prev = sirPrev.get(id);
+const vr = prev != null ? (d - prev) / Math.max(0.05, step) : 0;
+sirPrev.set(id, d);
+const dx = e.pos.x - cam.x, dz = e.pos.z - cam.z;
+list.push({ id, dist: d, vr, pan: (dx * cx - dz * sz) / Math.max(4, d), kind: e.type === "chase-chopper" ? "rotor" : e.type === "chase-drone" ? "yelp" : "wail" });
+}
+for (const id of [...sirPrev.keys()]) if (!mons.has(id)) sirPrev.delete(id);
+OA.sirens(list);
+}
+}
+$("#w-ch-jam").addEventListener("click", () => { snd.click(); send({ t: "chase", op: "jam" }); });
+$("#w-ch-hide").addEventListener("click", () => { const o = chaseHideSpot; if (!o) return; snd.click(); send({ t: "act", k: "obj", id: o.id }); showMarker(o.x, o.y, true); });
+if (params.has("dbg")) window.__w.chase = { heat: (v, cool) => send({ t: "chase", op: "dbgheat", v, cool: cool ? 1 : 0 }), get state() { return chase; }, sirens: () => (OA ? OA._sirens() : []), get lights() { return chaseLights ? chaseLights.map((l) => [l.intensity, l.position.x.toFixed(1), l.position.z.toFixed(1)]) : null; } };
 // reckless choices go through send(): catch them on the way out
 const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush"))) || (m.t === "crew" && m.cut === "stingy");
 // small talk: gibberish blips pitched per speaker; named NPCs shout their catchphrase now and then

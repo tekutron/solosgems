@@ -767,3 +767,23 @@ button, input { font: inherit; }
 @keyframes w-radio-tune { 0%, 100% { filter: none; } 25% { filter: hue-rotate(90deg) blur(1px); } 50% { filter: hue-rotate(-60deg); } }
 @media (max-width: 480px) { #w-radio { top: 8px; padding: 4px 6px; } #w-radio small { max-width: 220px; } }
 #w-root #w-settings { max-height: calc(100vh - var(--bar) - 24px); overflow-y: auto; }
+
+/* cop chase (3c): wanted stars, status, hide/jam buttons, a red-blue edge flash while they can see you */
+#w-chase { position: absolute; top: 166px; right: 8px; z-index: 6; width: 172px; background: rgba(10, 4, 18, .92); border: 2px solid #ff3b3b; border-radius: 10px; padding: 6px 8px 8px; color: #fff; text-align: center; box-shadow: 3px 3px 0 #000, 0 0 16px rgba(255, 59, 59, .4); }
+#w-chase.seen { animation: w-ch-flash .5s steps(2) infinite; }
+#w-chase.hid { border-color: #3dffb4; box-shadow: 3px 3px 0 #000, 0 0 16px rgba(61, 255, 180, .35); }
+@keyframes w-ch-flash { 0% { border-color: #ff3b3b; } 50% { border-color: #3a7bff; } }
+#w-ch-stars { font: 400 26px/1 Bangers, Impact, sans-serif; letter-spacing: 3px; color: #ffd23f; text-shadow: 2px 2px 0 #000, 0 0 8px rgba(255, 210, 63, .6); }
+#w-ch-st { font: 800 11px/1.3 Inter, sans-serif; color: #ffd0d6; margin: 3px 0 6px; letter-spacing: .3px; }
+#w-chase.hid #w-ch-st { color: #b8ffe6; }
+.w-ch-btns { display: flex; flex-direction: column; gap: 5px; }
+.w-ch-btns button { background: #000; color: #22e8ff; border: 1px solid #22e8ff; border-radius: 8px; font: 800 12px/1.2 Inter, sans-serif; padding: 6px 6px; min-height: 34px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-ch-btns button small { font-weight: 600; font-size: 10px; color: #a99fc7; }
+.w-ch-btns button:disabled { opacity: .6; cursor: default; border-color: #555; }
+#w-ch-hide { color: #3dffb4; border-color: #3dffb4; }
+#w-chase-vig { position: absolute; inset: 0; pointer-events: none; z-index: 2; animation: w-vig .6s steps(2) infinite; }
+@keyframes w-vig { 0% { box-shadow: inset 0 0 90px rgba(255, 40, 60, .42); } 50% { box-shadow: inset 0 0 90px rgba(40, 100, 255, .42); } }
+.w-tag .wanted { color: #ffd23f; margin-right: 4px; text-shadow: 0 0 6px #ff3b3b, 1px 1px 0 #000; letter-spacing: 1px; }
+.w-tag.hidp { display: none !important; }
+@media (max-width: 760px) { #w-chase { top: 112px; right: 6px; width: 148px; padding: 4px 6px 6px; } #w-ch-stars { font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { #w-chase.seen, #w-chase-vig { animation: none; } #w-chase-vig { box-shadow: inset 0 0 70px rgba(255, 40, 60, .35); } }

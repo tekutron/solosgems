@@ -661,6 +661,90 @@
    "shape": "enforcer",
    "color": "#ffd23f",
    "examine": "Seven feet of corporate policy in riot armor. Its badge says 'Head of Saying No'."
+  },
+  "chase-drone": {
+   "name": "Pursuit Drone",
+   "level": 6,
+   "hp": 20,
+   "ac": 12,
+   "atk": 0,
+   "maxHit": 0,
+   "speed": 4,
+   "xp": 0,
+   "respawn": 9999,
+   "gold": [
+    0,
+    0
+   ],
+   "always": [],
+   "table": "field",
+   "rolls": 0,
+   "shape": "drone",
+   "color": "#ff3b3b",
+   "examine": "An OmniGuild pursuit drone. Faster than the scan drones, dumber than a toaster, and it has a siren app."
+  },
+  "chase-car": {
+   "name": "OmniGuild Patrol Hover-Car",
+   "level": 6,
+   "hp": 20,
+   "ac": 12,
+   "atk": 0,
+   "maxHit": 0,
+   "speed": 4,
+   "xp": 0,
+   "respawn": 9999,
+   "gold": [
+    0,
+    0
+   ],
+   "always": [],
+   "table": "field",
+   "rolls": 0,
+   "shape": "copcar",
+   "color": "#22a8ff",
+   "examine": "A Compliance hover-cruiser. The decal says 'To Protect Shareholders and Serve Quarterly'."
+  },
+  "chase-van": {
+   "name": "Compliance SWAT Van",
+   "level": 6,
+   "hp": 20,
+   "ac": 12,
+   "atk": 0,
+   "maxHit": 0,
+   "speed": 4,
+   "xp": 0,
+   "respawn": 9999,
+   "gold": [
+    0,
+    0
+   ],
+   "always": [],
+   "table": "field",
+   "rolls": 0,
+   "shape": "swatvan",
+   "color": "#ffd23f",
+   "examine": "An armored van full of guys whose whole personality is the van."
+  },
+  "chase-chopper": {
+   "name": "Searchlight Chopper",
+   "level": 6,
+   "hp": 20,
+   "ac": 12,
+   "atk": 0,
+   "maxHit": 0,
+   "speed": 4,
+   "xp": 0,
+   "respawn": 9999,
+   "gold": [
+    0,
+    0
+   ],
+   "always": [],
+   "table": "field",
+   "rolls": 0,
+   "shape": "chopper",
+   "color": "#ffffff",
+   "examine": "A Compliance chopper with a searchlight. It can see over walls. It can't see into dumpsters."
   }
  },
  "shop": {
@@ -1305,6 +1389,59 @@
    "Bold look. The Undercity will remember you. Mostly as a punchline.",
    "You put real effort into that. Shame about the rest of your life.",
    "Stunning. Like a cyberpunk mannequin that fell off a truck."
+  ],
+  "chaseStart": [
+   "Oh, now you've done it. That's a real pursuit. Run, you magnificent idiot.",
+   "Heat eighty. OmniGuild just upgraded you from 'person of interest' to 'content'.",
+   "Sirens! Every one of them is for you. Break line of sight, find a dumpster, pray to a GPU."
+  ],
+  "chaseTier": [
+   "They called for backup. Backup is a hover-car with a grudge.",
+   "More cops. Honestly flattering. Keep running.",
+   "Escalation! OmniGuild is spending real money on you. Your mom would be proud. Confused, but proud.",
+   "Now there's a van. Nobody wants the van.",
+   "Chopper's up. Searchlight's on. Get under something, genius."
+  ],
+  "chaseLost": [
+   "They lost sight of you. Stay out of view and they'll give up. Probably.",
+   "Out of sight. Don't wave. Do NOT wave.",
+   "You broke line of sight. Now don't sprint back into it like an absolute golden retriever."
+  ],
+  "chaseSeen": [
+   "They see you again. Of course they do. You're the only person running.",
+   "Spotted! Your stealth game is a toddler behind a curtain.",
+   "Eyes on you. Keep moving, buildings block sight, they're not magic."
+  ],
+  "chaseHide": [
+   "You're in a dumpster. Nobody saw. This is the most dignified thing you've done all week.",
+   "Hidden. Breathe through your mouth. Don't move.",
+   "Nice hide. Smells like regret and fries, but nice."
+  ],
+  "chaseHideSeen": [
+   "They WATCHED you climb in. You hid in front of the cops. Legendary stupidity.",
+   "Hiding while they're looking right at you is called 'waiting to get arrested'."
+  ],
+  "chaseDitch": [
+   "You ditched the car. They're chasing a hatchback with nobody in it. Walk casual.",
+   "Car's abandoned. Look natural. Stop jogging. Stop it."
+  ],
+  "chaseJam": [
+   "Your AI just sent them a fake dispatch. They're all heading the wrong way. Proud of you two.",
+   "Jammed! Generated text fooled a police radio. Welcome to the future."
+  ],
+  "chaseEscape": [
+   "You shook them. OmniGuild files it under 'acceptable losses'. Your Heat's dropping. Lay low.",
+   "Clean getaway. Somewhere a drone is getting yelled at by its manager.",
+   "They gave up. Your cardio finally paid off. Heat's cooling."
+  ],
+  "chaseGarage": [
+   "Into the garage and nobody saw. Mom's garage: still the safest place on Earth.",
+   "Garage door down. They drove right past. Amateurs."
+  ],
+  "chaseCaught": [
+   "Caught. Pinned. Spotlit. Talk fast or pay up.",
+   "And they got you. That was a pursuit, not a suggestion.",
+   "Cornered. Should've taken the dumpster."
   ]
  },
  "lookRoast": {

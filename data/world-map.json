@@ -882,6 +882,136 @@
    "art": "payphone",
    "name": "Payphone (ringing)",
    "examine": "A payphone. It's ringing. Nobody has used a payphone since 2009."
+  },
+  {
+   "id": "hide-bar",
+   "type": "hide",
+   "x": 24,
+   "y": 41,
+   "name": "Dumpster Behind the Bar",
+   "art": "dumpster",
+   "examine": "A dented dumpster that smells like cheap synth-gin. Big enough for one bad decision.",
+   "text": "A dented dumpster that smells like cheap synth-gin. Big enough for one bad decision. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-shop",
+   "type": "hide",
+   "x": 45,
+   "y": 41,
+   "name": "Back-Alley Dumpster",
+   "art": "dumpster",
+   "examine": "Labeled 'NO HUMANS'. That's a suggestion.",
+   "text": "Labeled 'NO HUMANS'. That's a suggestion. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-south",
+   "type": "hide",
+   "x": 20,
+   "y": 67,
+   "name": "Laundromat Dumpster",
+   "art": "dumpster",
+   "examine": "Warm, from the dryer vents. Weirdly cozy.",
+   "text": "Warm, from the dryer vents. Weirdly cozy. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-canal-m",
+   "type": "hide",
+   "x": 44,
+   "y": 65,
+   "name": "Storm Culvert",
+   "art": "culvert",
+   "examine": "A coolant runoff pipe under the street. Drones hate getting wet.",
+   "text": "A coolant runoff pipe under the street. Drones hate getting wet. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-slums",
+   "type": "hide",
+   "x": 6,
+   "y": 62,
+   "name": "Tarp Alley",
+   "art": "tarp",
+   "examine": "A dead-end alley under a collapsed tarp. Everyone here has hidden in it at least once.",
+   "text": "A dead-end alley under a collapsed tarp. Everyone here has hidden in it at least once. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-canal-s",
+   "type": "hide",
+   "x": 34,
+   "y": 71,
+   "name": "Canal Drain",
+   "art": "culvert",
+   "examine": "A storm drain at the canal. Dark, damp, invisible from above.",
+   "text": "A storm drain at the canal. Dark, damp, invisible from above. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-yard",
+   "type": "hide",
+   "x": 31,
+   "y": 88,
+   "name": "Junk Lean-To",
+   "art": "tarp",
+   "examine": "A lean-to of car doors. From outside it looks like more junk. So do you.",
+   "text": "A lean-to of car doors. From outside it looks like more junk. So do you. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-canal-y",
+   "type": "hide",
+   "x": 9,
+   "y": 90,
+   "name": "Outflow Pipe",
+   "art": "culvert",
+   "examine": "Where the canal goes to forget. Fits one person and a lot of mystery foam.",
+   "text": "Where the canal goes to forget. Fits one person and a lot of mystery foam. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-lot9",
+   "type": "hide",
+   "x": 78,
+   "y": 54,
+   "name": "Lot 9 Skip",
+   "art": "dumpster",
+   "examine": "An industrial skip. Mags charges rent on it. To raccoons.",
+   "text": "An industrial skip. Mags charges rent on it. To raccoons. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-flats",
+   "type": "hide",
+   "x": 68,
+   "y": 51,
+   "name": "Warehouse Dumpster",
+   "art": "dumpster",
+   "examine": "Full of packing peanuts. You'll be finding them for weeks.",
+   "text": "Full of packing peanuts. You'll be finding them for weeks. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-canal-w",
+   "type": "hide",
+   "x": 54,
+   "y": 56,
+   "name": "Highway Culvert",
+   "art": "culvert",
+   "examine": "A drainage pipe under the Rust Flats highway. Echoey. Don't sing.",
+   "text": "A drainage pipe under the Rust Flats highway. Echoey. Don't sing. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-plaza",
+   "type": "hide",
+   "x": 74,
+   "y": 12,
+   "name": "OmniGuild Recycling",
+   "art": "dumpster",
+   "examine": "Corporate recycling. Nobody has ever checked it. Nobody recycles.",
+   "text": "Corporate recycling. Nobody has ever checked it. Nobody recycles. Nobody's chasing you, so you climb back out."
+  },
+  {
+   "id": "hide-canal-c",
+   "type": "hide",
+   "x": 47,
+   "y": 8,
+   "name": "Cemetery Drain",
+   "art": "culvert",
+   "examine": "A drain by the cemetery canal. Something in here is humming the Windows startup sound.",
+   "text": "A drain by the cemetery canal. Something in here is humming the Windows startup sound. Nobody's chasing you, so you climb back out."
   }
  ],
  "npcs": [

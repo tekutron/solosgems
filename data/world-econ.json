@@ -1,5 +1,5 @@
 {
- "_about": "Octane stage 1 economy. The WorldRoom (worker.js) and world.js both read this file. Add a product: a new key in products, then list it in a supplier's sells and in some archetype wants (and optionally district demand). Add a part: a new key in parts with a slot (cpu, gpu, ram, drive, psu, cooling, net), rarity, a real-world spec string and its real numbers (flops = AI TFLOPS, w = watts, GPUs also vram GB, bw GB/s and rent $/GPU-hour; CPU/RAM/drive feed adds to MFU; PSU eff), then put its id in partTables under the same rarity. Add a grid item: a new key in grid (cash, parts by slot, power, supply, cool, range, noise, damp, store). Add a location: a row in locations; set playable true once its art exists. All prices are in-game cash; nothing costs real money. Products are FICTIONAL cyberpunk stims and stolen tech, never real drugs. The lab section holds the AI-history training ladder; its numbers are real (published or estimated) training compute.",
+ "_about": "Octane stage 1 economy. The WorldRoom (worker.js) and world.js both read this file. Add a product: a new key in products, then list it in a supplier's sells and in some archetype wants (and optionally district demand). Add a part: a new key in parts with a slot (cpu, gpu, ram, drive, psu, cooling, net), rarity, a real-world spec string and its real numbers (flops = AI TFLOPS, w = watts, GPUs also vram GB, bw GB/s and rent $/GPU-hour; CPU/RAM/drive feed adds to MFU; PSU eff), then put its id in partTables under the same rarity. Add a grid item: a new key in grid (cash, parts by slot, power, supply, cool, range, noise, damp, store). Add a location: a row in locations; set playable true once its art exists. All prices are in-game cash; nothing costs real money. Products are FICTIONAL cyberpunk stims and stolen tech, never real drugs. The lab section holds the AI-history training ladder; its numbers are real (published or estimated) training compute. chase: the high-Heat cop pursuit (thresholds, tiers, pursuer speeds and sight, escape and cooldown); see its own about.",
  "start": {
   "cash": 60
  },
@@ -1821,6 +1821,83 @@
    "model": "transformer",
    "cool": 300,
    "tip": "Your AI forges the drone's identify-friend-or-foe handshake and it files you as a fellow drone."
+  }
+ },
+ "chase": {
+  "about": "Cop chase at high Heat (GTA-style). Crossing `start` Heat launches a server-run pursuit. Every `tierUp` seconds they keep eyes on you it escalates: drones, then a patrol hover-car, a SWAT van, a searchlight chopper. Break line of sight (buildings, junk, distance), hide (dumpsters, alleys, canal culverts, your garage if they didn't see you go in), outrun them in a car, ditch the car, or have your AI jam them. Unseen for `lose` seconds (hidden: `hideLose`) and you're clear: Heat drops by escapeHeat and cools fast for `chill` s. Caught = the drone-encounter choice, escalated by tier. No new pursuit for `cool` s after one ends.",
+  "start": 80,
+  "hot": 95,
+  "cool": 240,
+  "lose": 10,
+  "hideLose": 5,
+  "tierUp": 22,
+  "escapeHeat": -20,
+  "chill": 90,
+  "sniff": 0.12,
+  "ditchSecs": 20,
+  "ditchK": 0.5,
+  "ditchSeen": 0.8,
+  "nightK": 0.85,
+  "tiers": [
+   {
+    "name": "Drones",
+    "add": [
+     "chase-drone",
+     "chase-drone"
+    ]
+   },
+   {
+    "name": "Patrol hover-car",
+    "add": [
+     "chase-car"
+    ]
+   },
+   {
+    "name": "SWAT van",
+    "add": [
+     "chase-van"
+    ]
+   },
+   {
+    "name": "Searchlight chopper",
+    "add": [
+     "chase-chopper"
+    ]
+   }
+  ],
+  "units": {
+   "chase-drone": {
+    "speed": 2,
+    "sight": 8,
+    "fly": 1
+   },
+   "chase-car": {
+    "speed": 4,
+    "sight": 9,
+    "box": 1
+   },
+   "chase-van": {
+    "speed": 3,
+    "sight": 8,
+    "box": 1
+   },
+   "chase-chopper": {
+    "speed": 3,
+    "sight": 11,
+    "fly": 1,
+    "air": 1
+   }
+  },
+  "enc": {
+   "dc": 2,
+   "bribe": 0.5,
+   "needAt": 3
+  },
+  "jam": {
+   "model": "gpt2",
+   "cool": 300,
+   "secs": 8,
+   "tip": "GPT-2 writes a fake dispatch call good enough to fool a radio: 'Suspect seen heading the other way.' Generated text has been fooling people since 2019."
   }
  }
 }

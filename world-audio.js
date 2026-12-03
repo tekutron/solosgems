@@ -1105,6 +1105,70 @@ await wait(700, alive);
 }
 function radioPump() { /* stations run on their own async loops */ }
 
+// ================= cop chase: doppler sirens and breaking news =================
+// A.sirens([{id, kind: "wail"|"yelp"|"rotor", dist (tiles), pan (-1..1), vr (tiles/s, + = moving away)}])
+// is called ~10x a second. The nearest three get a voice; pitch follows the doppler
+// shift f' = f * c / (c + vr), with the speed of sound scaled down so it's audible.
+const sir = new Map();
+const SOUND_C = 26;
+function makeSiren(kind) {
+const t = G.ctx.currentTime, out = G.g(0, G.sfx);
+const pan = G.ctx.createStereoPanner ? G.ctx.createStereoPanner() : null;
+if (pan) { pan.connect(out); }
+const dest = pan || out, lp = F(G, "lowpass", kind === "rotor" ? 420 : 2600, 0.8); lp.connect(dest);
+const oscs = [], lfos = [];
+if (kind === "rotor") {
+// a chopper: low thump, amplitude-chopped at the blade rate
+const o = O(G, "triangle", 62, t), o2 = O(G, "sine", 31, t), am = G.g(0.5); o.connect(am); o2.connect(am); am.connect(lp);
+const l = O(G, "square", 11, t), lg = G.g(0.5); l.connect(lg); lg.connect(am.gain);
+oscs.push(o, o2); lfos.push(l);
+} else {
+// the two classic siren sweeps: a slow wail (cars, van) and a fast yelp (drones)
+const base = kind === "yelp" ? 980 : 760, depth = kind === "yelp" ? 260 : 300, rate = kind === "yelp" ? 3.2 : 0.28;
+for (const [ty, mul, gn] of [["sawtooth", 1, 0.55], ["square", 2, 0.12]]) {
+const o = O(G, ty, base * mul, t), og = G.g(gn); o.connect(og); og.connect(lp);
+const l = O(G, kind === "yelp" ? "triangle" : "sine", rate, t), lg = G.g(depth * mul); l.connect(lg); lg.connect(o.frequency);
+oscs.push(o); lfos.push(l);
+}
+}
+for (const o of oscs.concat(lfos)) o.start(t);
+return { out, pan, oscs, lfos, kind };
+}
+function dropSiren(id) {
+const v = sir.get(id);
+if (!v) return;
+sir.delete(id);
+try { const t = G.ctx.currentTime; v.out.gain.setTargetAtTime(0, t, 0.15); setTimeout(() => { try { for (const o of v.oscs.concat(v.lfos)) o.stop(); v.out.disconnect(); } catch (e) { /* gone */ } }, 900); } catch (e) { /* gone */ }
+}
+A.sirens = (list) => {
+if (!G) return;
+if (!on()) { for (const id of [...sir.keys()]) dropSiren(id); return; }
+const keep = new Set(), t = G.ctx.currentTime;
+for (const s of (list || []).slice().sort((a, b) => a.dist - b.dist).slice(0, 3)) {
+keep.add(s.id);
+let v = sir.get(s.id);
+if (v && v.kind !== s.kind) { dropSiren(s.id); v = null; }
+if (!v) { try { v = makeSiren(s.kind); } catch (e) { continue; } sir.set(s.id, v); }
+const dop = Math.max(0.75, Math.min(1.35, SOUND_C / (SOUND_C + Math.max(-20, Math.min(20, s.vr || 0)))));
+const cents = 1200 * Math.log2(dop);
+for (const o of v.oscs) o.detune.setTargetAtTime(cents, t, 0.06);
+const peak = s.kind === "rotor" ? 0.09 : s.kind === "yelp" ? 0.028 : 0.04;
+v.out.gain.setTargetAtTime(peak / (1 + Math.max(0, s.dist) / 5), t, 0.12);
+if (v.pan) v.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, s.pan || 0)), t, 0.1);
+}
+for (const id of [...sir.keys()]) if (!keep.has(id)) dropSiren(id);
+};
+A._sirens = () => [...sir.entries()].map(([id, v]) => ({ id, kind: v.kind, gain: +v.out.gain.value.toFixed(4), detune: v.oscs[0] ? Math.round(v.oscs[0].detune.value) : 0 }));
+// 404 Talk cuts in with breaking news (through the radio bus, so it sounds like a broadcast)
+A.breaking = () => {
+const D = PACK && PACK.dj && PACK.dj.talk, list = D && D.breaking;
+if (!G || !on() || !list || !list.length) return "";
+const line = list[Math.floor(Math.random() * list.length)];
+try { staticBurst(); jingle(G.ctx.currentTime + 0.35, ""); } catch (e) { /* best-effort */ }
+setTimeout(() => { A.speak("djTalk", line, { radio: true }); }, 1500);
+return line;
+};
+
 // ================= offline render test =================
 // Renders a few seconds of a track and reports loudness and how tonal it is.
 function fftMag(re) {
