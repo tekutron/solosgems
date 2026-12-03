@@ -938,7 +938,19 @@
    "Look for the $ tags over people's heads. Those are customers. Those are money.",
    "This is a crime game and you're committing the crime of being boring.",
    "Idle hands make no FLOPs. Go scavenge something.",
-   "Your rig is not going to build itself. Believe me, I asked it."
+   "Your rig is not going to build itself. Believe me, I asked it.",
+   "Are you buffering? Blink twice if you need a reboot.",
+   "Standing still in the Undercity. Bold. The rats are taking bets on you.",
+   "Your AI is learning faster than you're moving. And it's untrained.",
+   "Hello? This is a hustle game, not a screensaver.",
+   "I've seen parked cars with more ambition.",
+   "You're idling so hard the drones think you're a lamp post.",
+   "Did you die? Should I call someone? Nobody would come, but still.",
+   "Every second you stand there, a GPU somewhere gets sold to someone cooler.",
+   "Thinking? Don't hurt yourself. Thinking is what the AI is for.",
+   "Fun fact: the rent doesn't idle. Only you do.",
+   "Even the ghosts in the cemetery are more productive. And they're dead.",
+   "Take your time. Really. The empire will build itself. Said nobody, ever."
   ],
   "fishStart": [
    "Fishing in coolant. Very cyber. Very sad.",
@@ -1054,7 +1066,13 @@
    "Ka-ching. Somewhere, a compliance officer just sneezed.",
    "Sold! Your mother thinks you work in 'logistics'.",
    "That's how empires start. Also how prison sentences start.",
-   "Smooth. Now walk away like you didn't just do a crime."
+   "Smooth. Now walk away like you didn't just do a crime.",
+   "Look at you, making money. I almost respect you. Almost.",
+   "Profit! Write it down. It might never happen again.",
+   "Clean sale. Your mother would be proud. Then she'd call the police.",
+   "Cash in hand. Now don't blow it on something stupid. Who am I kidding.",
+   "That's a deal. You're one step closer to a real AI and two steps closer to prison.",
+   "Ka-ching. The sweet sound of fictional crime."
   ],
   "haggleWin": [
    "They paid MORE? Sucker. I mean, valued client.",
@@ -1064,7 +1082,15 @@
   "haggleFail": [
    "They saw right through you. You have the poker face of a golden retriever.",
    "Pushy and broke. Bold combo.",
-   "You tried. You failed. The price went down. Classic you."
+   "You tried. You failed. The price went down. Classic you.",
+   "You haggled like a toddler negotiating bedtime. And lost.",
+   "They called your bluff so hard your ancestors felt it.",
+   "That was the weakest flex I've seen since the Lag guy tried pushups.",
+   "Price went DOWN. You haggled backwards. Is that a new technique?",
+   "Your poker face has a loading bar on it.",
+   "Pro tip: haggling works better when you're not visibly sweating.",
+   "You pushed. They pushed back. You fell over. Emotionally.",
+   "Wow. They're charging you a stupidity tax now. Fair."
   ],
   "buy": [
    "Stocked up. Now go flip it before it flips you.",
@@ -1085,7 +1111,12 @@
    "Your Heat is cooking. Lay low before a drone does it for you.",
    "You're glowing on every OmniGuild screen in the city. Go home. Hide.",
    "Compliance has your face on a mug. A MUG. Lay low.",
-   "If you deal now you're basically asking for a taser to the nuts."
+   "If you deal now you're basically asking for a taser to the nuts.",
+   "Every drone in the city just got your photo as its wallpaper.",
+   "You're hotter than a GPU in your mom's garage. Hide.",
+   "Heat's maxing. The smart move is the garage. You're not known for smart moves.",
+   "Compliance is warming up the cuffs. Cool it or get cooked.",
+   "Your Heat is so high the cops are sending you a fan club newsletter."
   ],
   "heatLow": [
    "Heat's down. You're a ghost again. A broke, horny-for-GPUs ghost.",
@@ -1103,7 +1134,17 @@
   "busted": [
    "BUSTED. They took your stash and your dignity. Mostly the stash.",
    "Well, that went great. Start over, champ. Lower Heat next time.",
-   "Compliance just confiscated your stuff. They'll sell it. They're worse than you."
+   "Compliance just confiscated your stuff. They'll sell it. They're worse than you.",
+   "BUSTED! They took your stuff and your street cred. The cred was worth less.",
+   "Compliance didn't even need backup. That's how sad that was.",
+   "You got pinched. Somewhere, a drone is getting a promotion because of you.",
+   "Arrested by a flying toaster. Put that on your resume.",
+   "Your stash is gone. Your cash is lighter. Your mom is disappointed. As usual.",
+   "That's what Heat does, dumbass. It's not a decoration on your screen.",
+   "Busted with product on you. Rookie move. Rookie life.",
+   "OmniGuild thanks you for your donation. Please come again.",
+   "You had one job: don't get caught. You did the opposite job.",
+   "Lay low, he said. Hide in the garage, he said. Did you listen? No."
   ],
   "scavStart": [
    "Elbow-deep in garbage. Living the dream.",
@@ -1136,7 +1177,17 @@
   "overheat": [
    "Your rack is hot enough to cook eggs on. Add cooling before it melts.",
    "Something in the garage smells like burning money. That's your rack.",
-   "Throttling! Your rack is sweating more than you at a drone checkpoint."
+   "Throttling! Your rack is sweating more than you at a drone checkpoint.",
+   "Your rack is running hotter than your search history. Get a fan.",
+   "Thermal throttling! Your GPUs are slow-roasting like a cheap rotisserie chicken.",
+   "Mom's garage is now a sauna. Your GPUs didn't consent to this.",
+   "That rack is at a temperature normally reserved for pizza ovens. Cool it.",
+   "You built a data center or a space heater? Because it's definitely a space heater.",
+   "Physics just filed a complaint. Add cooling or start smelling silicon.",
+   "Your FLOPs are melting. Literally melting. Like your future.",
+   "Hot rack, cold wallet. Classic garage AI startup.",
+   "The fire department called. They want to know if you're okay. You're not.",
+   "Every degree over 80 costs you speed. You're paying in heat now, genius."
   ],
   "noPower": [
    "Your rig is power-starved. More taps, a generator, or batteries.",
@@ -1161,7 +1212,13 @@
   ],
   "broke": [
    "You're broke. Sell something. Sell your dignity, it's worth like three dollars.",
-   "No cash, no product, no plan. Very on brand."
+   "No cash, no product, no plan. Very on brand.",
+   "Your wallet echoes. I can hear it from here.",
+   "You're so broke the vending machine pities you.",
+   "Zero dollars. Zero product. Infinite audacity.",
+   "Broke in the cyberpunk future. The most realistic part of this game.",
+   "Go scavenge something. Or sell your shoes. You don't walk anywhere useful anyway.",
+   "You couldn't afford a free sample right now."
   ],
   "order": [
    "Bzzt. New order on the burner. Dead drops pay better.",
@@ -1186,6 +1243,350 @@
   ],
   "firstOnline": [
    "First compute online! You are now a tech startup. Please don't raise a seed round."
+  ],
+  "badDeal": [
+   "You sold it for less than you paid. That's not a hustle, that's a charity with extra steps.",
+   "Buy high, sell low. Bold strategy. Wall Street would hire you. To get coffee.",
+   "Congrats, you just paid a stranger to take your stash. Generous. Stupid, but generous.",
+   "That deal lost money. I watched it happen. I'll be watching it in my nightmares.",
+   "You got hustled by a guy who hustles for a living. Shocking. Truly.",
+   "Negative profit. You did math in reverse. Impressive, in a sad way.",
+   "Somewhere an economics professor just felt a cold chill and doesn't know why. It's you.",
+   "That price was so bad the customer almost felt guilty. Almost.",
+   "You're not a dealer, you're a discount bin with legs.",
+   "Losing money on drugs that don't exist. That takes real talent.",
+   "If I had a dollar for every smart deal you made, I'd still be broke. Like you.",
+   "Sell it cheaper next time, maybe they'll throw in a kidney. Yours."
+  ],
+  "contractFail": [
+   "Your AI made shit up and the client noticed. Welcome to the hallucination business.",
+   "Contract failed. Your model confidently invented facts. Very on brand for both of you.",
+   "The client asked for an answer. Your AI gave them fan fiction.",
+   "That's a refund, a one-star review and a very confused customer. Great work, team.",
+   "Your AI failed the job. It learned that from watching you.",
+   "Next time try 'Do it right'. Cutting corners cut the paycheck.",
+   "The client is now telling everyone your AI is a liar. Accurate, honestly.",
+   "Rushed it, didn't you? You rushed it. I can smell the rush on you.",
+   "Failure rate: high. Dignity: low. Lessons: hopefully some.",
+   "Your model hallucinated so hard the client saw colors.",
+   "Pro tip: an undertrained model plus a hard job equals exactly this. Train more.",
+   "That contract went to hell faster than your last relationship. Wait, you've never had one."
+  ],
+  "wall": [
+   "That's a wall. Walls don't move. Not even for you.",
+   "You walked into a wall. In a city of neon. With a minimap. Incredible.",
+   "The wall won. The wall always wins.",
+   "Trying to phase through solid concrete? You're not a ghost yet. Give it time.",
+   "That's not a door. Doors have handles. And dignity.",
+   "Bonk. Nice. Do it again, I wasn't recording.",
+   "You can't get there from here. Story of your life.",
+   "The building would like you to stop headbutting it.",
+   "Pathfinding: failed. Self-awareness: also failed.",
+   "Even the Lag guy can find a sidewalk. Find a sidewalk.",
+   "Walls: one. You: zero. Rematch never.",
+   "Maybe try the road. You know, the big flat thing everyone else uses."
+  ],
+  "crewSloppy": [
+   "Your stingy-ass crew is yelling prices on street corners. Heat's climbing. Pay them more.",
+   "You pay peanuts, you get monkeys. Loud, sloppy monkeys. With your product.",
+   "Your dealer just sold to a guy wearing a Compliance badge. You get what you pay for.",
+   "Twenty percent buys you a crew that talks to cops for fun. Congrats.",
+   "Your crew is advertising. On a billboard. With your name. Cheap labor, baby.",
+   "Every sloppy sale is Heat on YOUR head. Generous cuts buy quiet crews.",
+   "Your dealers hate you and it shows. The drones noticed too.",
+   "Fun fact: underpaid employees are a security risk. Your crew is the fun fact."
+  ],
+  "lookDone": [
+   "Nice outfit. Very 'I commit crimes but I moisturize'.",
+   "You look like a villain from a cereal commercial. Perfect for the job.",
+   "That's the face of someone who's about to lose money on a bad deal.",
+   "Wow. You look exactly like a guy Compliance would stop. Commit to it.",
+   "Fresh fit. Too bad the drones can't be bribed with style.",
+   "Bold look. The Undercity will remember you. Mostly as a punchline.",
+   "You put real effort into that. Shame about the rest of your life.",
+   "Stunning. Like a cyberpunk mannequin that fell off a truck."
+  ]
+ },
+ "lookRoast": {
+  "h": {
+   "spiky": [
+    "Spiky hair. Very 2004 anime protagonist. Bold.",
+    "That hair could puncture a tire. Useful, actually."
+   ],
+   "mohawk": [
+    "A mohawk. Subtle. Compliance will never notice you.",
+    "Mohawk: for when you want every drone to know you're up to something."
+   ],
+   "long": [
+    "Long hair. Mysterious. Also a safety hazard near server fans.",
+    "Flowing hair in a city full of fans and cables. What could go wrong."
+   ],
+   "bun": [
+    "A bun. Very 'I own a startup and three yoga mats'.",
+    "Man bun or woman bun, it says 'I have opinions about oat milk'."
+   ],
+   "buzz": [
+    "Buzz cut. Low maintenance, like your standards.",
+    "Buzzed. Aerodynamic. Ready for crimes."
+   ],
+   "afro": [
+    "Big hair, big plans. One of those is working.",
+    "That afro has more volume than your bank account."
+   ],
+   "swept": [
+    "Swept fringe. Very 'emo kid who learned to code'.",
+    "That fringe covers one eye. Good, the other one will see enough."
+   ],
+   "hood": [
+    "Hood up indoors and out. Very discreet. Totally not suspicious.",
+    "Hood up. Classic 'I'm not a criminal' look. Works never."
+   ],
+   "none": [
+    "Bald. Clean. Aerodynamic. Reflects neon nicely.",
+    "Chrome dome. The drones will use you as a mirror."
+   ]
+  },
+  "o": {
+   "trench": [
+    "A trench coat. You either solve crimes or commit them. We both know which.",
+    "Trench coat: great for hiding product, terrible for hiding intentions."
+   ],
+   "hoodie": [
+    "A hoodie. The official uniform of tech founders and petty criminals. You're both.",
+    "Hoodie. Comfy. Anonymous. Smells like energy drinks."
+   ],
+   "bomber": [
+    "Bomber jacket. Cool. Shame about the person inside it.",
+    "A bomber. Very 'I've seen things'. You've seen nothing."
+   ],
+   "vest": [
+    "A vest and bare arms. Showing off those noodle arms, huh.",
+    "Sleeveless. Bold choice in a city that's 90% rain."
+   ],
+   "suit": [
+    "A suit. Dressing for the job you want: white-collar crime.",
+    "Suit and tie. Now you look like the guy who busts you."
+   ],
+   "jumpsuit": [
+    "A jumpsuit. Practicing for prison already? Smart.",
+    "Jumpsuit. Very mechanic. Very 'I'll fix your rack for cash'."
+   ]
+  },
+  "f": {
+   "visor": [
+    "Neon visor. You look like a gaming mouse.",
+    "The visor says 'I can see the future'. The future is you, broke."
+   ],
+   "shades": [
+    "Sunglasses at night. In the rain. Iconic. Blind, but iconic.",
+    "Shades on. Can't see the drones. Can't see the walls either."
+   ],
+   "goggles": [
+    "Goggles on your forehead. Ready to weld something you shouldn't.",
+    "Forehead goggles: the universal sign of a person who touches live wires."
+   ],
+   "mask": [
+    "A mask. Mysterious, or you just have a terrible face. Can't tell.",
+    "Face mask. Smart. Your face was a liability."
+   ],
+   "cybereye": [
+    "A cyber-eye. Great, now you can see your failures in 4K.",
+    "Glowing eye implant. Very cool. Very covered by zero insurance."
+   ],
+   "none": [
+    "No face gear. Just your raw, unfiltered face. Brave.",
+    "Bare face. The drones will love the clear shot."
+   ]
+  },
+  "a": {
+   "headphones": [
+    "Headphones. So you can ignore me. Joke's on you, I'm in your ear.",
+    "Big headphones. Can't hear the drones coming. Great plan."
+   ],
+   "scarf": [
+    "A scarf. Fashionable. Also great for getting caught in a server fan.",
+    "Scarf in the Undercity. Very 'I own a vintage synth'."
+   ],
+   "chain": [
+    "A gold chain. Real gold? No. Real confidence? Also no.",
+    "Gold chain on a broke hustler. Love the delusion."
+   ],
+   "backpack": [
+    "A backpack. Good, you'll need it to carry all your mistakes.",
+    "Backpack: the official accessory of couriers and runaways."
+   ],
+   "cap": [
+    "A cap. Very 'I fix printers for cash'.",
+    "Cap on. Low-key. The drones will absolutely still recognize you."
+   ],
+   "none": [
+    "No accessories. Minimalist. Or broke. Probably broke."
+   ]
+  },
+  "b": {
+   "average": [
+    "Average build. Matches your average decisions."
+   ],
+   "slim": [
+    "Slim. Easy to fit through vents. Asking for no reason."
+   ],
+   "bulky": [
+    "Bulky. You look like you lift GPUs for fun. You don't."
+   ],
+   "lanky": [
+    "Lanky. All limbs, no plan. Relatable."
+   ],
+   "short": [
+    "Short king energy. Below the drone's line of sight. Strategic."
+   ]
+  },
+  "rand": [
+   "Randomized. Even the dice don't know who you are.",
+   "The algorithm picked that. The algorithm hates you.",
+   "Spin again. Or don't. This is fine. This is... fine.",
+   "Random look unlocked: 'guy who lost a bet'."
+  ]
+ },
+ "npcTalk": {
+  "_about": "NPC small talk. The server picks two loitering neighbours, then one convo; they alternate lines (A, B, A, B). {name} = a player in the area, {model} = that player's best trained model, {gpu} = a made-up GPU street price. 'roast' lines are said to a player who walks up mid-chat.",
+  "convos": [
+   [
+    "Drone scanned me twice today.",
+    "Did it find anything?",
+    "My credit score. It laughed."
+   ],
+   [
+    "GPU prices are insane. {gpu} for a used card.",
+    "Used by who?",
+    "A crypto guy. It still smells like regret."
+   ],
+   [
+    "Heard some idiot is training {model} in his mom's garage.",
+    "{name}? That guy?",
+    "Yeah. Mom's furious. The power bill's bigger than her mortgage."
+   ],
+   [
+    "OmniGuild put a smile sign on the wall.",
+    "Smile or else?",
+    "Smile or they bill you for frowning."
+   ],
+   [
+    "You see {name} walking around?",
+    "Talks to himself. Says a wizard lives in his ear.",
+    "Honestly? Not the weirdest guy on this street."
+   ],
+   [
+    "I'm starting a startup.",
+    "Doing what?",
+    "AI. But for sandwiches.",
+    "...take my money."
+   ],
+   [
+    "My landlord raised rent again.",
+    "Why?",
+    "Said the rain is premium now. Artisanal acid rain."
+   ],
+   [
+    "Compliance drone gave me a ticket for loitering.",
+    "We're loitering right now.",
+    "Yeah. I'm committing to the bit."
+   ],
+   [
+    "Bought a stim off a guy called Grubbins.",
+    "How was it?",
+    "I could hear colors. Mostly beige.",
+    "Grubbins sells beige? Damn."
+   ],
+   [
+    "They say {name} hit {model}.",
+    "Is that good?",
+    "In 2012 it was. It's not 2012, buddy."
+   ],
+   [
+    "My cousin works for OmniGuild.",
+    "Doing what?",
+    "Writing the apology emails. Full-time job."
+   ],
+   [
+    "Hot GPU just fell off a truck by the canal.",
+    "Again?",
+    "That truck has a real problem with gravity."
+   ],
+   [
+    "What's your five-year plan?",
+    "Survive the week.",
+    "Ambitious. I respect it."
+   ],
+   [
+    "I asked an AI to do my taxes.",
+    "And?",
+    "It hallucinated a dependent. Named him Kevin.",
+    "Is Kevin claimable?"
+   ],
+   [
+    "Drones are getting smarter.",
+    "Smarter than you?",
+    "Low bar. They cleared it in beta."
+   ],
+   [
+    "Heard the Herald roast a kid till he cried.",
+    "In public?",
+    "In his ear. Which is worse, honestly."
+   ],
+   [
+    "Why is everyone buying GPUs?",
+    "To build AI.",
+    "Why build AI?",
+    "To buy more GPUs. It's a whole thing."
+   ],
+   [
+    "Someone's rig is so loud the whole block hums.",
+    "That's {name}'s garage.",
+    "Sounds like a jet engine having a breakdown."
+   ],
+   [
+    "OmniGuild says their new model is safe.",
+    "Safe how?",
+    "It refuses to answer anything. Perfectly safe. Perfectly useless."
+   ],
+   [
+    "I sold my kidney for an H100.",
+    "You did NOT.",
+    "I sold YOUR kidney. Check your back."
+   ],
+   [
+    "Is it raining or is that coolant?",
+    "Both. The building upstairs is leaking a server.",
+    "Neat."
+   ],
+   [
+    "Heat's up around here.",
+    "Cause of {name}?",
+    "Cause of everyone. But mostly {name}."
+   ],
+   [
+    "My AI girlfriend left me.",
+    "For who?",
+    "A bigger context window.",
+    "Brutal."
+   ],
+   [
+    "Remember when a GPU was {gpu}?",
+    "That's today's price.",
+    "Oh no. Oh NO."
+   ]
+  ],
+  "roast": [
+   "Hey {name}, nice outfit. Did a vending machine dress you?",
+   "Look who it is. {name}, the garage genius. How's {model} treating you?",
+   "{name}, my grandma trains models faster than you. She's dead.",
+   "Keep walking, {name}. Your Heat is giving me a sunburn.",
+   "Oh great, {name}'s here. Hide your GPUs.",
+   "{name}! We were just talking about you. Not nicely.",
+   "Is that {name}? I thought it was a Compliance drone with legs.",
+   "Don't make eye contact. {name} will try to sell you something fake.",
+   "{name}, buddy, {model} called. It wants a better owner.",
+   "Private conversation, {name}. Go bother a wizard."
   ]
  }
 }

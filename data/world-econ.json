@@ -1716,15 +1716,15 @@
   "hire": 150,
   "slots": 2,
   "rate": 3,
-  "heat": 0.06,
+  "heat": 0.18,
   "bust": 0.004,
   "cuts": {
    "low": {
     "name": "Stingy (20%)",
     "cut": 0.2,
-    "heat": 1.7,
+    "heat": 2.6,
     "bust": 2.2,
-    "tip": "They hate you. They cut corners, sell to narcs and talk loudly about it."
+    "tip": "They hate you. They cut corners, sell to narcs and talk loudly about it: expect your Heat to climb."
    },
    "fair": {
     "name": "Fair (35%)",
@@ -1736,7 +1736,7 @@
    "high": {
     "name": "Generous (50%)",
     "cut": 0.5,
-    "heat": 0.6,
+    "heat": 0.45,
     "bust": 0.4,
     "tip": "They're careful, discreet and weirdly loyal. Half the profit, though."
    }

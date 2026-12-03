@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=eb7ea75f">
+<link rel="stylesheet" href="world.css?v=fe42352e">
 </head>
 <body>
 <div id="w-root">
@@ -32,16 +32,9 @@
   </div>
   <div id="w-combo" aria-hidden="true"></div>
 
-  <div id="w-topbar">
-    <a class="w-home" href="/herald" title="Back to the Herald">&larr; Herald</a>
-    <span id="w-zone">Gemhollow Undercity</span>
-    <span id="w-online"></span>
-    <button type="button" id="w-mapbtn" title="World map (M)">&#128506; MAP</button>
-    <button type="button" id="w-snd" title="Sound">&#128266;</button>
-    <button type="button" id="w-gearbtn" title="Settings" aria-label="Settings">&#9881;&#65039;</button>
-  </div>
   <div id="w-settings" hidden>
     <b>Settings</b>
+    <a class="w-home" href="/herald" title="Back to the Herald">&larr; Back to the Herald</a>
     <div class="w-set-row">
       <button type="button" id="w-quality" title="Graphics quality">HQ</button>
       <button type="button" id="w-crt" title="CRT scanlines on/off">CRT</button>
@@ -50,18 +43,9 @@
     </div>
     <label class="w-set-vol">Herald <select id="w-ear"><option value="chatty">Chatty</option><option value="normal">Normal</option><option value="off">Shut up</option></select></label>
     <label class="w-set-vol">Volume <input type="range" id="w-vol" min="0" max="100" value="35"></label>
-    <button type="button" id="w-tips-again">Show the tips again</button>
+    <div class="w-set-row"><button type="button" id="w-tips-again">Show the tips again</button><button type="button" id="w-look-again">Change your look</button></div>
     <p>WASD move &middot; Q/E turn &middot; M map &middot; 1-4 skills &middot; Enter chat</p>
   </div>
-  <button type="button" id="w-biz" hidden title="Your hustle: cash, stash, parts, compute and Heat. Tap for your phone.">
-    <span class="b-cash" id="w-b-cash">$0</span>
-    <span class="b-it" title="Product in your stash">&#128230;<b id="w-b-stash">0</b></span>
-    <span class="b-it" title="Computer parts">&#9881;&#65039;<b id="w-b-parts">0</b></span>
-    <span class="b-it b-tf" title="Compute online (TFLOPS)">&#129504;<b id="w-b-tf">0</b></span>
-    <span class="b-it b-ai" id="w-b-ai" hidden></span>
-    <span class="b-heat" title="Heat: how hard OmniGuild Compliance is looking for you"><i id="w-b-heatfill"></i><em id="w-b-heat">Heat 0</em></span>
-    <span class="b-clock" id="w-b-clock"></span>
-  </button>
   <div id="w-track" hidden><i id="w-track-arrow">&#10148;</i><span id="w-track-text"></span><b id="w-track-dist"></b></div>
   <div id="w-edge" hidden>&#10148;</div>
   <div id="w-nogo" aria-hidden="true">&#10006; Can't go there</div>
@@ -125,12 +109,30 @@
   </section>
 
   <footer id="w-bar">
+    <div class="w-hud-where" title="Where you are">
+      <span id="w-zone">Gemhollow Undercity</span>
+      <span id="w-online"></span>
+    </div>
+    <button type="button" id="w-biz" hidden title="Your hustle: cash, stash, parts, compute and Heat. Tap for your phone.">
+      <span class="hc hc-cash"><i>&#128181;</i><b id="w-b-cash">$0</b><small>Cash</small></span>
+      <span class="hc" title="Product in your stash"><i>&#128230;</i><b id="w-b-stash">0</b><small>Stash</small></span>
+      <span class="hc" title="Computer parts"><i>&#128297;</i><b id="w-b-parts">0</b><small>Parts</small></span>
+      <span class="hc b-tf" title="Compute online (TFLOPS)"><i>&#129504;</i><b id="w-b-tf">0</b><small>TFLOPS</small></span>
+      <span class="hc b-ai" id="w-b-ai" hidden></span>
+      <span class="hc hc-heat" title="Heat: how hard OmniGuild Compliance is looking for you"><span class="b-heat"><i id="w-b-heatfill"></i><em id="w-b-heat">0</em></span><small>Heat</small></span>
+      <span class="hc hc-time" title="Street time. Night pays more and has more patrols."><b class="b-clock" id="w-b-clock"></b><small>Time</small></span>
+    </button>
     <nav class="w-tabs" aria-label="Panels">
       <button type="button" data-tab="inv" title="Bag"><span>&#127890;</span><small>Bag</small></button>
       <button type="button" data-tab="phone" title="Burner phone: orders, stash, your AI"><span>&#128241;</span><small>Phone</small></button>
       <button type="button" id="w-garage-btn" title="Your garage data center"><span>&#127968;</span><small>Garage</small></button>
     </nav>
     <button type="button" id="w-more-btn" class="w-morebtn" title="More: street skills"><span>&#9776;</span><small>More</small></button>
+    <div class="w-hud-sys">
+      <button type="button" id="w-mapbtn" title="World map (M)"><span>&#128506;&#65039;</span><small>Map</small></button>
+      <button type="button" id="w-snd" title="Sound"><span>&#128266;</span><small>Sound</small></button>
+      <button type="button" id="w-gearbtn" title="Settings" aria-label="Settings"><span>&#9881;&#65039;</span><small>Settings</small></button>
+    </div>
     <div id="w-more" class="w-tabs w-more-pop" hidden>
       <button type="button" data-tab="skills" title="Street skills: Hustle and Salvage"><span>&#128202;</span><small>Skills</small></button>
     </div>
@@ -181,6 +183,18 @@
   <div id="w-tip" hidden></div>
   <div id="w-toast" hidden></div>
 
+  <section id="w-look" hidden role="dialog" aria-modal="true" aria-labelledby="w-look-title">
+    <div class="w-look-card">
+      <h2 id="w-look-title">Who are you tonight?</h2>
+      <div class="w-look-main">
+        <div class="w-look-prev"><canvas id="w-look-c" width="240" height="240" aria-label="Your character"></canvas><div class="w-look-anim"><button type="button" data-pv="idle" class="on">Idle</button><button type="button" data-pv="walk">Walk</button><button type="button" data-pv="wave">Wave</button><button type="button" data-pv="dance">Dance</button></div></div>
+        <div class="w-look-rows" id="w-look-rows"></div>
+      </div>
+      <p class="w-look-quip" id="w-look-quip"></p>
+      <div class="w-look-acts"><button type="button" id="w-look-rand">&#127922; Randomize</button><button type="button" id="w-look-done">Hit the streets</button></div>
+    </div>
+  </section>
+
   <section id="w-start">
     <div class="w-start-card">
       <h1 id="w-title">Octane</h1>
@@ -206,6 +220,6 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=0cde4dff" defer></script>
+<script src="world.js?v=da15a3fd" defer></script>
 </body>
 </html>

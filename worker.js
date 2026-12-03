@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v13)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v14)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -3766,6 +3766,14 @@ return s;
 
 // ---- Things: props, vehicles, loot piles and strangers the Herald (or the
 // map) puts into the world. Everyone nearby sees them; most despawn.
+// Character builder: each field is an index into the page's option lists.
+const WORLD_LOOK = { b: 5, s: 6, h: 9, hc: 9, o: 6, c: 10, t: 6, f: 6, a: 6, v: 6 };
+function worldLook(l) {
+if (!l || typeof l !== "object") return null;
+const o = {};
+for (const [k, n] of Object.entries(WORLD_LOOK)) { const v = l[k] | 0; o[k] = v >= 0 && v < n ? v : 0; }
+return o;
+}
 const WORLD_THINGS = {
 car: { name: "Junk Car", drive: true, speed: 6, life: [70, 150], ttl: 600, text: "A rusted hatchback held together by stickers and spite. The radio is stuck on the Herald." },
 hoverbike: { name: "Wobbly Hoverbike", drive: true, speed: 7, life: [50, 110], ttl: 600, text: "It hovers. Mostly. The seat is warm for reasons nobody will explain." },
@@ -4060,11 +4068,11 @@ priv(p) {
 const h = p.hero;
 const skills = {};
 for (const s of WORLD_SKILLS) skills[s] = { xp: h.skills[s] || 0, lvl: this.lvl(h, s) };
-return { name: h.name, guest: h.guest, gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0), biz: this.bizPriv(h) };
+return { name: h.name, guest: h.guest, look: h.look || null, gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0), biz: this.bizPriv(h) };
 }
 pub(p) {
 const h = p.hero;
-return { id: p.id, name: h.name, guest: !!h.guest, x: h.x, y: h.y, eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "" };
+return { id: p.id, name: h.name, guest: !!h.guest, look: h.look || null, x: h.x, y: h.y, eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "" };
 }
 touch(p) {
 p.privDirty = true;
@@ -4443,6 +4451,23 @@ case "crew":
 return this.crewOp(p, m);
 case "enc":
 return this.encOp(p, m);
+case "look": {
+const l = worldLook(m.look);
+if (!l) return;
+const first = !h.look;
+h.look = l;
+this.touch(p);
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+if (first) this.recent(p, "picked a new look in the mirror");
+return;
+}
+case "emote": {
+const e = String(m.e || "");
+if (!["wave", "shrug", "phone", "stretch", "dance", "lean"].includes(e) || now - (p.emoteT || 0) < 2500) return;
+p.emoteT = now;
+this.toArea(h.area, { t: "emote", id: p.id, e }, p);
+return;
+}
 case "pref":
 p.earPref = ["chatty", "normal", "off"].includes(m.ear) ? m.ear : "normal";
 return;
@@ -5065,13 +5090,13 @@ if (p.recentEv.length > 6) p.recentEv.shift();
 // to (the page adds frequent free template lines between these).
 earTick(p) {
 if (p.earPref === "off") return;
-if (this.tickN - (p.earTick || 0) < (p.earPref === "chatty" ? 160 : 260)) return;
+if (this.tickN - (p.earTick || 0) < (p.earPref === "chatty" ? 90 : 150)) return;
 if (Date.now() - (p.lastActive || 0) > 60000) return;
 p.earTick = this.tickN;
 const h = p.hero;
 const d = worldToday();
 if (h.ear.d !== d) h.ear = { d, n: 0 };
-if (h.ear.n >= 14 || !this.aiBudget(null)) return;
+if (h.ear.n >= 20 || !this.aiBudget(null)) return;
 h.ear.n++;
 this.aiSpend(null);
 const b = h.biz || {};
@@ -5081,7 +5106,7 @@ const L = b.lab || {}, bm = b.grid ? this.labBest(b) : null, lm = L.cur ? this.l
 const rig = b.grid ? this.gridCalc(b) : null;
 const aiTxt = `${b.ai && b.ai.name ? `their AI ${b.ai.name}` : "their unnamed AI"} is ${bm ? `a ${bm.name} (${bm.year})` : "untrained random weights"}${lm ? `, currently ${L.spike ? "stuck: its training loss just spiked to NaN on" : "training"} ${lm.name}` : jt ? `, currently working a contract: ${jt.title}` : ""}`;
 const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, with $${h.gold} cash, Heat ${Math.round(b.heat || 0)}/100, carrying ${stash}, garage rig at ${rig ? Math.round(rig.flops * 10) / 10 : 0} TFLOPS; ${aiTxt}. It is ${worldClock(this.econ).night ? "night" : "day"}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-4).join(", ")}.`;
-this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game about hustling fictional stims and stolen tech to fund a garage AI data center. Say ONE short, funny, crude remark or roast to the player about what they are doing, or a sneaky useful tip, under 20 words. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, never real drugs. Second person. No em dashes, no hashtags, no quotes.`, ctx, 50)
+this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game about hustling fictional stims and stolen tech to fund a garage AI data center. Say ONE short, savage, funny roast of the player about what they are doing right now (their cash, Heat, stash, rig or lack of progress), under 20 words. Roast them like a comedy-club heckler who secretly likes them. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, never real drugs. Second person. No em dashes, no hashtags, no quotes.`, ctx, 50)
 .then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); })
 .catch(() => {});
 }
@@ -5113,7 +5138,7 @@ thingList(a) {
 return [...(a.things || new Map()).values()].filter((t) => !t.rider).map((t) => this.pubThing(t));
 }
 npcPos(a) {
-return [...a.npcs.values()].filter((n) => n.wander).map((n) => [n.id, n.x, n.y]);
+return [...a.npcs.values()].filter((n) => n.wander).map((n) => [n.id, n.x, n.y, n.st === "walk" ? "" : n.pose || "", n.face || 0]);
 }
 // A free walkable tile near (x, y) that this player can stand on.
 freeNear(a, x, y, p, rMin, rMax) {
@@ -5500,21 +5525,126 @@ this.send(p, { t: "msg", k: "ear", text: q.kind === "order" ? worldPick(["Drop c
 this.touch(p);
 }
 // ---- wandering NPCs ----
+// Townsfolk have somewhere to be: each picks a spot (a wall to lean on, a stall
+// or sign to look at, someone to chat with), walks there at its own pace on its
+// own beat, then hangs out for a while. Only a few walk at once.
+wanderSpots(a, n) {
+if (n.spots) return n.spots;
+const R = n.wander || 6, out = [];
+const solid = (x, y) => x < 0 || y < 0 || x >= a.w || y >= a.h || !a.walk[y * a.w + x];
+const objs = [...a.objs.values()];
+for (let y = n.hy - R; y <= n.hy + R; y++) for (let x = n.hx - R; x <= n.hx + R; x++) {
+if (solid(x, y) || Math.hypot(x - n.hx, y - n.hy) > R) continue;
+const walls = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([dx, dy]) => solid(x + dx, y + dy));
+const near = objs.find((o) => Math.abs(o.x - x) + Math.abs(o.y - y) === 1);
+if (near) out.push({ x, y, pose: Math.random() < 0.5 ? "look" : "phone", fx: near.x, fy: near.y, w: 3 });
+else if (walls.length === 1) out.push({ x, y, pose: "lean", fx: x - walls[0][0], fy: y - walls[0][1], w: 2 });
+}
+// keep a spread-out handful, plus home
+out.sort(() => Math.random() - 0.5);
+const pick = [{ x: n.hx, y: n.hy, pose: "idle", w: 1 }];
+for (const c of out) { if (pick.length >= 6) break; if (pick.every((q) => Math.abs(q.x - c.x) + Math.abs(q.y - c.y) >= 3)) pick.push(c); }
+n.spots = pick;
+return pick;
+}
 wanderTick(a) {
-for (const n of a.npcs.values()) {
-if (!n.wander) continue;
-if (n.talkUntil && Date.now() < n.talkUntil) continue;
-if (!n.goal || (n.x === n.goal[0] && n.y === n.goal[1]) || Math.random() < 0.02) {
-const s = this.freeNear(a, n.hx, n.hy, null, 0, n.wander);
-n.goal = s || [n.hx, n.hy];
-n.route = this.findPath(a, n.x, n.y, (cx, cy) => cx === n.goal[0] && cy === n.goal[1], n.goal[0], n.goal[1], 1500) || [];
+const now = Date.now();
+const W = [...a.npcs.values()].filter((n) => n.wander);
+this.convoTick(a, W, now);
+let movers = W.filter((n) => n.st === "walk").length;
+const MAX = 3;
+for (const n of W) {
+if (n.every == null) {
+// each has its own stride (1.2 to 2.4 s a tile) and its own beat
+let hsh = 0; for (const ch of n.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+n.every = 2 + (hsh % 3); n.ph = hsh % n.every;
+n.st = "idle"; n.pose = n.pose || "idle"; n.until = now + 4000 + Math.random() * 50000;
 }
-if (n.route && n.route.length && this.tickN % 2 === 0) {
+if (n.talkUntil && now < n.talkUntil) { if (n.st === "walk") { n.st = "idle"; n.route = []; movers--; } n.until = Math.max(n.until || 0, n.talkUntil + 6000); continue; }
+if (n.st === "walk") {
+if (!n.route || !n.route.length) { this.npcArrive(a, n, now); movers--; continue; }
+if ((this.tickN + n.ph) % n.every !== 0) continue;
 const [x, y] = n.route.shift();
+if (!a.walk[y * a.w + x] || W.some((o) => o !== n && o.x === x && o.y === y)) { n.route = []; continue; }
 n.x = x; n.y = y;
-this.toArea(a.id, { t: "npcpos", id: n.id, x, y });
+this.toArea(a.id, { t: "npcpos", id: n.id, x, y, ms: n.every * WORLD_TICK });
+continue;
+}
+if (now < (n.until || 0) || movers >= MAX) continue;
+// time to go somewhere on purpose: a spot nobody else is standing at
+const spots = this.wanderSpots(a, n).filter((q) => (q.x !== n.x || q.y !== n.y) && !W.some((o) => o !== n && ((o.x === q.x && o.y === q.y) || (o.dest && o.dest.x === q.x && o.dest.y === q.y))));
+// sometimes walk over to chat with a neighbour who's hanging out
+const pal = Math.random() < 0.3 ? W.find((o) => o !== n && o.st !== "walk" && !o.chatWith && Math.hypot(o.x - n.hx, o.y - n.hy) <= (n.wander || 6)) : null;
+let dest = null;
+if (pal) { const t = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [pal.x + dx, pal.y + dy]).find(([x, y]) => a.walk[y * a.w + x] && !W.some((o) => o.x === x && o.y === y)); if (t) dest = { x: t[0], y: t[1], pose: "chat", fx: pal.x, fy: pal.y, pal: pal.id }; }
+if (!dest && spots.length) { let tot = spots.reduce((s2, q) => s2 + q.w, 0), r = Math.random() * tot; dest = spots.find((q) => (r -= q.w) < 0) || spots[0]; }
+if (!dest) { n.until = now + 15000; continue; }
+const route = this.findPath(a, n.x, n.y, (cx, cy) => cx === dest.x && cy === dest.y, dest.x, dest.y, 1500);
+if (!route || !route.length) { n.until = now + 10000 + Math.random() * 10000; continue; }
+n.route = route; n.dest = dest; n.st = "walk"; n.pose = ""; movers++;
+if (n.chatWith) { const o = a.npcs.get(n.chatWith); if (o && o.chatWith === n.id) { o.chatWith = null; o.until = Math.min(o.until, now + 3000 + Math.random() * 6000); } n.chatWith = null; }
+this.toArea(a.id, { t: "npcpose", id: n.id, pose: "" });
 }
 }
+// ---- NPC small talk: two loiterers trade template lines, one conversation at a time ----
+convoTick(a, W, now) {
+const T = (this.loot && this.loot.npcTalk) || null;
+if (!T) return;
+const c = a.convo;
+if (c) {
+const A = a.npcs.get(c.a), B = a.npcs.get(c.b);
+// someone walked off or got pulled into a deal: the chat just ends
+if (!A || !B || A.st === "walk" || B.st === "walk" || (A.talkUntil > now) || (B.talkUntil > now)) { a.convo = null; a.convoNext = now + 30000; return; }
+if (now < c.next) return;
+if (c.i >= c.lines.length) { a.convo = null; a.convoNext = now + 40000 + Math.random() * 50000; return; }
+// a player walking past might get roasted instead
+const sp = c.i % 2 ? B : A;
+if (!c.roasted && c.i >= 1 && Math.random() < 0.35) {
+const q = [...a.keys].map((k) => this.players.get(k)).find((p) => p && Math.max(Math.abs(p.hero.x - sp.x), Math.abs(p.hero.y - sp.y)) <= 3);
+if (q && (T.roast || []).length) {
+c.roasted = true;
+this.toArea(a.id, { t: "say", id: "n:" + sp.id, text: worldFill(worldPick(T.roast), this.convoVars(a, q)).slice(0, 110), face: Math.atan2(q.hero.x - sp.x, q.hero.y - sp.y) });
+c.next = now + 4200; c.i = c.lines.length; return;
+}
+}
+this.toArea(a.id, { t: "say", id: "n:" + sp.id, text: c.lines[c.i].slice(0, 110), face: Math.atan2((sp === A ? B : A).x - sp.x, (sp === A ? B : A).y - sp.y) });
+c.i++; c.next = now + 3600 + Math.random() * 1200;
+return;
+}
+if (!a.convoNext) a.convoNext = now + 15000 + Math.random() * 20000;
+if (now < a.convoNext) return;
+const pairs = W.filter((n) => n.chatWith && n.st !== "walk" && !(n.talkUntil > now)).map((n) => [n, a.npcs.get(n.chatWith)]).filter(([x, y]) => y && y.st !== "walk" && y.chatWith === x.id && x.id < y.id);
+if (!pairs.length) { a.convoNext = now + 8000; return; }
+const [x, y] = worldPick(pairs);
+const vars = this.convoVars(a, null);
+const lines = worldPick(T.convos).map((l) => worldFill(l, vars));
+a.convo = { a: x.id, b: y.id, lines, i: 0, next: now + 500 };
+x.until = Math.max(x.until, now + lines.length * 4500 + 4000); y.until = Math.max(y.until, now + lines.length * 4500 + 4000);
+}
+convoVars(a, q) {
+const ps = [...a.keys].map((k) => this.players.get(k)).filter(Boolean);
+const p = q || (ps.length ? worldPick(ps) : null);
+let model = "a Perceptron";
+try { const bm = p && p.hero.biz && p.hero.biz.grid ? this.labBest(p.hero.biz) : null; if (bm) model = bm.name; } catch (e) { /* cosmetic */ }
+const gpu = 400 + Math.floor(Math.random() * 30) * 100;
+return { name: p ? p.hero.name : "some idiot", model, gpu: "$" + gpu.toLocaleString(), heat: p && p.hero.biz ? Math.round(p.hero.biz.heat || 0) : 0 };
+}
+npcArrive(a, n, now) {
+const d = n.dest || { pose: "idle" };
+n.st = "idle"; n.route = [];
+n.pose = d.pose || "idle";
+n.face = d.fx != null ? Math.atan2(d.fx - n.x, d.fy - n.y) : 0;
+n.until = now + (n.pose === "chat" ? 25000 : 18000) + Math.random() * 45000;
+if (d.pal) {
+const o = a.npcs.get(d.pal);
+if (o && o.st !== "walk" && Math.abs(o.x - n.x) + Math.abs(o.y - n.y) === 1) {
+n.chatWith = o.id; o.chatWith = n.id; o.pose = "chat"; o.face = Math.atan2(n.x - o.x, n.y - o.y);
+o.until = Math.max(o.until || 0, n.until - 4000);
+this.toArea(a.id, { t: "npcpose", id: o.id, pose: "chat", face: o.face });
+} else n.pose = "phone";
+}
+n.dest = null;
+this.toArea(a.id, { t: "npcpose", id: n.id, pose: n.pose, face: n.face });
 }
 // ---- points of interest ----
 discover(p, o) {
@@ -5785,7 +5915,7 @@ this.recent(p, `sold ${dl.n} ${pr.name} for $${total}`);
 let tip = "";
 if (b.loyal[npc.id] >= 3 && Math.random() < 0.3) { const t = 2 + Math.floor(Math.random() * 6); h.gold += t; tip = ` They tip you $${t}. Loyal customer.`; }
 this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: "", text: `${pre || ""}Sold ${dl.n} ${pr.icon} ${pr.name} for $${total}.${tip}`, opts: [{ id: "job", label: "Got any work?" }, { id: "bye", label: "Later" }] });
-this.send(p, { t: "deal", n: dl.n, p: dl.p, cash: total, first: !b.ms.deal });
+this.send(p, { t: "deal", n: dl.n, p: dl.p, cash: total, first: !b.ms.deal, bad: dl.price < (this.wholesale(dl.p) || 0) ? 1 : 0 });
 this.milestone(p, "deal");
 this.touch(p);
 }
@@ -7066,7 +7196,10 @@ p.privDirty = true;
 b.crewMade = (b.crewMade || 0) + net;
 b.earned += Math.max(0, net);
 if (!offline) {
-b.heat = Math.min(100, b.heat + pr.heat * (C.heat || 0.06) * cut.heat * spot * this.heatMult(c.d) * n);
+const dh = pr.heat * (C.heat || 0.06) * cut.heat * spot * this.heatMult(c.d) * n;
+b.heat = Math.min(100, b.heat + dh);
+c.hacc = (c.hacc || 0) + dh;
+if (c.hacc >= 4) { this.send(p, { t: "heat", n: Math.round(c.hacc), why: cut.cut < 0.3 ? `${c.name} is sloppy` : c.name, crew: 1 }); c.hacc = 0; }
 if (Math.random() < 0.06) this.send(p, { t: "msg", k: "game", text: `📟 ${c.name}: "${worldFill(worldPick(C.lines || ["Sold {n} {p}."]), { n, p: pr.name, d: this.distName(c.d) })}" (+$${net})` });
 // busts: sloppier (cheaper) crews and hot districts get pinched more
 if (Math.random() < (C.bust || 0.004) * cut.bust * (secs / 3) * (1 + b.heat / 50) * this.heatMult(c.d)) {
