@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v23)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v24)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -6239,7 +6239,7 @@ const bonus = Math.floor(this.lvl(h, "salvage") / 3) + Math.floor(this.mods(h).l
 const d = worldD20();
 const tot = d + bonus;
 const ok = !b.ms.scav || d === 20 || (d !== 1 && tot >= S.dc);
-this.send(p, { t: "roll", text: `Scavenge: d20 ${d} +${bonus} = ${tot} vs DC ${S.dc}`, ok, d });
+this.send(p, { t: "roll", text: `Scavenge roll ${d}${bonus ? ` +${bonus}` : ""} = ${tot}, needed ${S.dc}`, ok, d });
 if (!ok) {
 if (d === 1) { const fee = Math.min(h.gold, 3); h.gold -= fee; this.sfx(p, "ZZZAP!", "fumble"); this.game(p, `Natural 1. A capacitor bites you.${fee ? ` -$${fee} for the tetanus shot,` : ""} and your hair is now a statement.`); this.xp(p, "badideas", 4); }
 else this.game(p, worldPick(["Nothing but cobwebs and a dead rat.", "You find a sandwich. You do not take the sandwich.", "Just cables. So many cables."]));
@@ -6446,20 +6446,42 @@ for (const m of (this.econ.lab && this.econ.lab.models) || []) if (b.lab && b.la
 return best;
 }
 labNext(b) { return ((this.econ.lab && this.econ.lab.models) || []).find((m) => !(b.lab && b.lab.got[m.id])) || null; }
-labNeedGb(m) { return Math.round((m.params * ((this.econ.lab && this.econ.lab.bytesPerParam) || 16)) / 1e9 * 100) / 100; }
+labNeedGb(m, b) { return Math.round(((b ? this.labParams(b, m) : m.params) * ((this.econ.lab && this.econ.lab.bytesPerParam) || 16)) / 1e9 * 100) / 100; }
+// Chinchilla's choice: the same compute spent on a big model with few tokens, a compute-optimal one,
+// or a small overtrained one. The recipe sets the parameters (VRAM, serving speed) and the score.
+labRecipe(b, m) { const R = m && m.recipes; if (!R || !R.length) return null; const id = (b && b.lab && b.lab.rec && b.lab.rec[m.id]) || m.recipeDef; return R.find((r) => r.id === id) || R[0]; }
+labParams(b, m) { const r = this.labRecipe(b, m); return r ? r.params : m.params; }
+// Hoffmann et al. 2022 fitted loss, then an MMLU estimate and a serving factor for each recipe.
+recipeStats(m, r) {
+const S = (this.econ.lab && this.econ.lab.scaling) || {}, B = m.bench || { val: 50, floor: 25 };
+const loss = (x) => S.E + S.A / Math.pow(x.params, S.alpha) + S.B / Math.pow(x.tokens, S.beta);
+const ref = m.recipes.find((x) => x.id === m.recipeDef) || m.recipes[0];
+const mmlu = B.val - (loss(r) - loss(ref)) * (S.perLoss || 165);
+const q = (mmlu - B.floor) / (B.val - B.floor);
+const thr = Math.pow(ref.params / r.params, S.serveK || 0.15);
+return { loss: Math.round(loss(r) * 1000) / 1000, mmlu: Math.round(mmlu * 10) / 10, q: Math.round(q * 1000) / 1000, thr: Math.round(thr * 100) / 100, serve: Math.round(m.serve * thr * q * 100) / 100, train: Math.round(r.params * ((this.econ.lab && this.econ.lab.bytesPerParam) || 16) / 1e9), serveGb: Math.round(r.params * 2 / 1e9) };
+}
+// What serving a trained model pays: its serve bonus, scaled by the recipe (smaller = more users per GPU)
+// and by how well the run went (recipe score plus mid-run decisions).
+serveOf(b, m) {
+if (!m) return 1;
+const r = this.labRecipe(b, m), thr = r ? this.recipeStats(m, r).thr : 1;
+const rq = (b.lab && b.lab.rq && b.lab.rq[m.id]) || 1;
+return Math.round(m.serve * thr * Math.min(1.06, rq) * 100) / 100;
+}
 // Real seconds a run takes on this rig: training FLOPs / (effective FLOP/s x warp).
-labSecs(m, c) {
-const rate = this.labRate(m, c) * 1e12 * (this.econ.sim.warp || 3600);
+labSecs(m, c, b) {
+const rate = this.labRate(m, c, b) * 1e12 * (m.warp || this.econ.sim.warp || 3600);
 return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity;
 }
 // Useful TFLOPS a run gets: the cluster's, slowed again if the model has to be sharded
 // across servers (it doesn't fit in one) over a slow fabric. The finale runs on a leased cluster.
-labRate(m, c) {
+labRate(m, c, b) {
 if (m.finale) { const F = this.econ.finale || {}; return (F.gpus || 16384) * (F.tf || 989) * (F.mfu || 0.4); }
-const shard = c.units > 1 && this.labNeedGb(m) > (c.maxUnit || 0) ? this.fab(c.fabric).shard : 1;
+const shard = c.units > 1 && this.labNeedGb(m, b) > (c.maxUnit || 0) ? this.fab(c.fabric).shard : 1;
 return c.eflops * shard;
 }
-labShard(m, c) { return !m.finale && c.units > 1 && this.labNeedGb(m) > (c.maxUnit || 0); }
+labShard(m, c, b) { return !m.finale && c.units > 1 && this.labNeedGb(m, b) > (c.maxUnit || 0); }
 // Rig income, $/min: each online rack's GPU rents at its real cloud price per hour, times
 // rentMult, times your best trained model's serve bonus. Training pauses it.
 cashMin(b, c) {
@@ -6470,7 +6492,7 @@ return this.rentMin(b, c);
 // What the rig rents for when idle, busy or not.
 rentMin(b, c) {
 const best = this.labBest(b);
-return Math.round(c.rent * (this.econ.sim.rentMult || 60) * (best ? best.serve : 1) * 10) / 10;
+return Math.round(c.rent * (this.econ.sim.rentMult || 60) * (best ? this.serveOf(b, best) : 1) * 10) / 10;
 }
 // A client must beat the rent you give up while the rig works their job (pay floor = rent x jobFloor),
 // otherwise nobody sane would take contracts on a big rig.
@@ -6484,13 +6506,14 @@ const best = this.labBest(b);
 const J = L.job;
 const pr = this.labPrec(b);
 const q = {}, dq = {};
-for (const id of Object.keys(L.got || {})) q[id] = this.labQ(b, id);
+const dataq = {};
+for (const id of Object.keys(L.got || {})) { q[id] = Math.round(this.labQ(b, id) * 1000) / 1000; dataq[id] = this.dataQ(b, id); }
 for (const id of Object.keys(L.data || {})) dq[id] = this.dataQOf(L.data[id]);
 const gotT = {};
 for (const [id, t] of Object.entries(L.got || {})) gotT[id] = typeof t === "number" ? t : 0;
 const nx = this.labNext(b);
 const D = L.deliver;
-return { gotT, fabric: c.fabric || "eth", fabName: this.fab(c.fabric).name, scale: Math.round((c.scale || 1) * 100) / 100, units: c.units || 0, maxUnit: c.maxUnit || 0, trainAt: c.trainAt || "garage", boost: c.boost || 1, shard: nx ? this.labShard(nx, c) : false, nxRate: nx ? Math.round(this.labRate(nx, c) * 100) / 100 : 0, deliver: D ? { tpl: D.tpl, pay: D.pay, x: D.x, y: D.y, npc: D.npc || "", spot: D.spot || "", until: D.until } : null, fin: L.fin ? { shell: L.fin.shell, ev: L.fin.ev || 0 } : null, cur: L.cur || "", ft: !!L.ft, lr: L.lr || "std", lrPick: L.lrPick || "std", spike: !!L.spike, spikes: L.spikes || 0, ckpt: this.ckptLoss(b), q, dq, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: t ? this.jobPay(b, c, o, t) : o.pay, base: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16", mode: J.mode || "std" } : null };
+return { gotT, fabric: c.fabric || "eth", fabName: this.fab(c.fabric).name, scale: Math.round((c.scale || 1) * 100) / 100, units: c.units || 0, maxUnit: c.maxUnit || 0, trainAt: c.trainAt || "garage", boost: c.boost || 1, shard: nx ? this.labShard(nx, c, b) : false, nxRate: nx ? Math.round(this.labRate(nx, c, b) * 100) / 100 : 0, dataq, rec: Object.assign({}, L.rec || {}), recipes: nx && nx.recipes ? nx.recipes.map((r) => Object.assign({ id: r.id, need: Math.round(r.params * ((this.econ.lab && this.econ.lab.bytesPerParam) || 16) / 1e9), paid: !!(L.recPaid && L.recPaid[nx.id] === r.id) }, this.recipeStats(nx, r), { shard: c.units > 1 && r.params * ((this.econ.lab && this.econ.lab.bytesPerParam) || 16) / 1e9 > (c.maxUnit || 0) })) : null, call: L.call ? this.callView(L.call) : null, deliver: D ? { tpl: D.tpl, pay: D.pay, x: D.x, y: D.y, npc: D.npc || "", spot: D.spot || "", until: D.until } : null, fin: L.fin ? { shell: L.fin.shell, ev: L.fin.ev || 0 } : null, cur: L.cur || "", ft: !!L.ft, lr: L.lr || "std", lrPick: L.lrPick || "std", spike: !!L.spike, spikes: L.spikes || 0, ckpt: this.ckptLoss(b), q, dq, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? this.serveOf(b, best) : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: t ? this.jobPay(b, c, o, t) : o.pay, base: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16", mode: J.mode || "std" } : null };
 }
 // Advance the current run. Returns true while the rig is busy training (so it earns no rent).
 labStep(p, c, secs, offline) {
@@ -6502,15 +6525,22 @@ if (L.job) return this.jobStep(p, c, secs, offline);
 if (!L.cur) return false;
 const m = this.labModel(L.cur);
 if (!m) { L.cur = ""; return false; }
-const need = this.labNeedGb(m);
+const need = this.labNeedGb(m, b);
 let why = "";
+if (L.call && !L.ft) {
+// a decision mid-run: training waits for you (or picks the safe default after callAuto s)
+const cl = this.callDef(L.call.id);
+if (!cl) L.call = null;
+else if (offline || Date.now() - (L.call.t || 0) > ((this.econ.lab && this.econ.lab.callAuto) || 60) * 1000) this.labCall(p, { pick: cl.def, auto: 1 }, offline);
+else { if (L.why !== "decide: " + cl.title) p.privDirty = true; L.why = "decide: " + cl.title; return true; }
+}
 if (m.finale) why = "";
 else if (!(c.eflops > 0)) why = "rig offline";
 else if (c.vram < need) why = `needs ${need} GB VRAM, you have ${c.vram} GB`;
 if (!why && L.spike) why = "loss spiked to NaN: roll back to a checkpoint";
 L.why = why;
 if (why) return true;
-L.frac = Math.min(1, (L.frac || 0) + (secs * (offline ? this.econ.sim.offlineRate : 1)) / (this.labSecs(m, c) * (L.ft ? this.ftFrac() : 1) / this.lrOf(L.lr).speed));
+L.frac = Math.min(1, (L.frac || 0) + (secs * (offline ? this.econ.sim.offlineRate : 1)) / (this.labSecs(m, c, b) * (L.ft ? this.ftFrac() : 1) / this.lrOf(L.lr).speed));
 if (L.spikeAt && L.frac >= L.spikeAt) {
 // the run diverged: progress halts until the player rolls back to a checkpoint
 L.frac = L.spikeAt; L.spikeAt = 0; L.spike = true; L.spikes = (L.spikes || 0) + 1;
@@ -6524,8 +6554,53 @@ this.send(p, { t: "msg", k: "herald", text: `${ai}'s loss just shot to NaN at ${
 return true;
 }
 if (m.finale && L.fin && !L.ft) this.finEvents(p, offline);
+if (!m.finale && !L.ft && this.callStart(p, m, offline)) return true;
 if (L.frac >= 1) this.labDone(p, m, offline);
 return true;
+}
+// ---- decisions mid-run: real problems real labs hit (duplicated data, a dying GPU, a leaked
+// test set, the learning-rate schedule). Training pauses until you pick. ----
+callDef(id) { return (((this.econ.lab && this.econ.lab.calls) || []).find((c) => c.id === id)) || null; }
+callView(cv) { const c = this.callDef(cv.id); if (!c) return null; return { id: c.id, title: c.title, text: c.text, learn: c.learn, def: c.def, until: (cv.t || 0) + ((this.econ.lab && this.econ.lab.callAuto) || 60) * 1000, opts: c.opts.map((o) => ({ id: o.id, name: o.name, sub: o.sub || "", cash: o.cash || 0 })) }; }
+callStart(p, m, offline) {
+const b = p.hero.biz, L = b.lab;
+if (L.call) return true;
+if (!Array.isArray(L.callsDone)) L.callsDone = [];
+const cl = ((this.econ.lab && this.econ.lab.calls) || []).find((c) => c.model === m.id && L.frac >= c.at && !L.callsDone.includes(c.id));
+if (!cl) return false;
+L.callsDone.push(cl.id);
+if (offline) { this.labCall(p, { pick: cl.def, auto: 1 }, true); return false; }
+L.frac = Math.min(L.frac, cl.at);
+L.call = { id: cl.id, t: Date.now() };
+L.why = "decide: " + cl.title;
+p.privDirty = true;
+this.sfx(p, "DECISION!", "fumble");
+const ai = (b.ai && b.ai.name) || "Your AI";
+this.send(p, { t: "msg", k: "herald", text: `${ai}'s ${m.name} run needs you at ${Math.round(cl.at * 100)}%: ${cl.text} Your call, boss. Phone > AI > Lab.` });
+return true;
+}
+labCall(p, m, offline) {
+const h = p.hero, b = h.biz, L = b.lab;
+if (!L.call) return;
+const cl = this.callDef(L.call.id);
+if (!cl) { L.call = null; return; }
+const o = cl.opts.find((x) => x.id === String(m.pick || "")) || (m.auto ? cl.opts.find((x) => x.id === cl.def) : null);
+if (!o) return;
+if (o.cash && h.gold < o.cash) return this.send(p, { t: "aierr", text: `That costs $${o.cash.toLocaleString()}. You have $${Math.floor(h.gold).toLocaleString()}.` });
+if (o.cash) h.gold -= o.cash;
+if (o.gold) h.gold += o.gold;
+if (o.q) L.cq = Math.round(((L.cq || 0) + o.q) * 1000) / 1000;
+if (o.frac) L.frac = Math.max(0, Math.min(0.99, (L.frac || 0) + o.frac));
+if (o.rep) L.rep = Math.max(0, Math.min(100, (L.rep || 0) + o.rep));
+if (o.spike && Math.random() < o.spike) L.spikeAt = Math.min(0.97, (L.frac || 0) + 0.03 + Math.random() * 0.08);
+if (o.heat && !offline) this.addHeat(p, o.heat, "a faked benchmark");
+L.call = null; L.why = "";
+L.calls = (L.calls || 0) + 1;
+p.privDirty = true;
+this.touch(p);
+if (offline) return;
+this.game(p, `${m.auto ? `You didn't answer, so it's "${o.name}": ` : ""}${o.text}`);
+if (cl.learn) this.send(p, { t: "msg", k: "herald", text: `Real-world footnote: ${cl.learn}` });
 }
 // The finale run's script: real things that happen to real frontier runs.
 finEvents(p, offline) {
@@ -6568,20 +6643,22 @@ labDone(p, m, offline) {
 const h = p.hero, b = h.biz;
 if (b.lab.ft) {
 b.lab.ft = false; b.lab.cur = ""; b.lab.frac = 0; b.lab.why = "";
-const was = this.labQ(b, m.id);
+const was = this.dataQ(b, m.id), qWas = this.labQ(b, m.id);
 b.lab.q[m.id] = 1;
 this.recent(p, `fine-tuned ${m.name} on clean data`);
 p.privDirty = true;
 this.touch(p);
 if (offline) return;
 this.sfx(p, `${m.name.toUpperCase()} CLEANED UP`, "level");
-const bn = m.bench ? ` ${m.bench.name}: ${this.benchStr(m, was)} → ${this.benchStr(m, 1)}.` : "";
+const bn = m.bench ? ` ${m.bench.name}: ${this.benchStr(m, qWas)} → ${this.benchStr(m, this.labQ(b, m.id))}.` : "";
 this.send(p, { t: "msg", k: "herald", text: `Fine-tuned ${m.name} on licensed data. Data quality ${Math.round(was * 100)}% → 100%.${bn} It hallucinates less now. Mostly.` });
 return;
 }
 b.lab.got[m.id] = Date.now();
 b.lab.spike = false; b.lab.spikeAt = 0;
 b.lab.q[m.id] = this.dataQOf(b.lab.data[m.id]);
+// run quality: the recipe's score (Chinchilla) plus what you decided mid-run
+{ const r = this.labRecipe(b, m); if (!b.lab.rq || typeof b.lab.rq !== "object") b.lab.rq = {}; const rq = (r ? this.recipeStats(m, r).q : 1) + (b.lab.cq || 0); if (Math.abs(rq - 1) > 1e-6) b.lab.rq[m.id] = Math.round(rq * 1000) / 1000; else delete b.lab.rq[m.id]; b.lab.cq = 0; b.lab.call = null; }
 b.lab.cur = "";
 b.lab.frac = 0;
 b.lab.why = "";
@@ -6594,18 +6671,35 @@ this.touch(p);
 if (offline) return;
 this.sfx(p, `${m.name.toUpperCase()} TRAINED!`, "level");
 if (m.finale) return this.finale(p, m);
-this.send(p, { t: "trained", id: m.id, name: m.name, year: m.year, reward: m.reward || 0, serve: m.serve, does: m.does, fact: m.fact, q: b.lab.q[m.id], bench: m.bench ? `${m.bench.name} ${this.benchStr(m, b.lab.q[m.id])} (the paper got ${this.benchStr(m, 1)})` : "" });
+const qq = this.labQ(b, m.id), dq = this.dataQ(b, m.id), sv = this.serveOf(b, m), rc = this.labRecipe(b, m);
+this.send(p, { t: "trained", id: m.id, name: m.name, year: m.year, reward: m.reward || 0, serve: sv, does: m.does, fact: m.fact, q: qq, bench: m.bench ? `${m.bench.name} ${this.benchStr(m, qq)} (the paper got ${this.benchStr(m, 1)})` : "" });
 const ai = (b.ai && b.ai.name) || "Your AI";
-this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${m.serve}x rent.${m.bench ? ` ${m.bench.name}: ${this.benchStr(m, b.lab.q[m.id])}${b.lab.q[m.id] < 1 ? ` (the paper got ${this.benchStr(m, 1)}; that's what ${Math.round(b.lab.q[m.id] * 100)}%-clean data buys you)` : ", right on the paper's number"}.` : ""}` });
+const why = [];
+if (dq < 1) why.push(`${Math.round(dq * 100)}%-clean data`);
+if (rc && rc.id !== m.recipeDef) why.push(`the ${rc.name.toLowerCase()} recipe`);
+if ((b.lab.rq && b.lab.rq[m.id] || 1) !== 1 && !rc) why.push("your calls mid-run");
+const vs = qq > 1.005 ? `, beating the paper's ${this.benchStr(m, 1)} (that's your calls mid-run)` : qq < 0.995 ? ` (the paper got ${this.benchStr(m, 1)}; that's what ${why.join(" and ") || "your calls mid-run"} buys you)` : ", right on the paper's number";
+this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}${rc ? ` (${rc.name}: ${worldParams(rc.params)} parameters)` : ""}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${sv}x rent.${m.bench ? ` ${m.bench.name}: ${this.benchStr(m, qq)}${vs}.` : ""}` });
 }
 labOp(p, m) {
 const b = p.hero.biz;
 const L = b.lab;
-if (m.op === "stop") { if (L.cur) { const md = this.labModel(L.cur); L.cur = ""; L.frac = 0; L.why = ""; L.ft = false; L.spike = false; L.spikeAt = 0; this.game(p, `Training stopped${md ? `: ${md.name}` : ""}. Progress lost. The rig goes back to renting.`); } p.privDirty = true; return; }
+if (m.op === "stop") { if (L.cur) { const md = this.labModel(L.cur); L.cur = ""; L.frac = 0; L.why = ""; L.ft = false; L.spike = false; L.spikeAt = 0; L.call = null; L.cq = 0; this.game(p, `Training stopped${md ? `: ${md.name}` : ""}. Progress lost. The rig goes back to renting.`); } p.privDirty = true; return; }
 if (m.op === "data") return this.labData(p, m);
 if (m.op === "prec") { const P = (this.econ.lab && this.econ.lab.prec) || {}; if (P[m.prec]) { L.prec = m.prec; this.game(p, `Serving precision: ${P[m.prec].name}. ${P[m.prec].tip}`); } p.privDirty = true; return; }
 if (m.op === "clean") return this.labClean(p, m);
 if (m.op === "rollback") return this.labRollback(p);
+if (m.op === "call") return this.labCall(p, m, false);
+if (m.op === "recipe") {
+const md = this.labModel(String(m.id || ""));
+if (!md || !md.recipes || L.got[md.id] || L.cur === md.id) return;
+const r = md.recipes.find((x) => x.id === String(m.r || ""));
+if (!r) return;
+if (!L.rec || typeof L.rec !== "object") L.rec = {};
+L.rec[md.id] = r.id;
+p.privDirty = true;
+return;
+}
 if (m.op === "lr") { const LR = (this.econ.lab && this.econ.lab.lr) || {}; if (LR[m.lr]) L.lrPick = m.lr; p.privDirty = true; return; }
 if (m.op === "take") return this.jobTake(p, m);
 if (m.op === "quit") { if (L.job) { const t = this.jobTpl(L.job.tpl); L.job = null; this.game(p, `Contract dropped${t ? `: ${t.client} is NOT leaving a review` : ""}. The rig goes back to renting.`); } p.privDirty = true; return; }
@@ -6619,19 +6713,28 @@ if (L.cur) return this.send(p, { t: "aierr", text: "Already training. One run at
 const c = this.gridCalc(b);
 if (md.finale) return this.finStart(p, md);
 if (!(c.eflops > 0)) return this.send(p, { t: "aierr", text: "No compute online. Get a rack online in your garage first." });
-const need = this.labNeedGb(md);
-if (c.vram < need) return this.send(p, { t: "aierr", text: `${md.name} needs about ${need} GB of VRAM to train (16 bytes per parameter). Your online racks have ${c.vram} GB.` });
+const need = this.labNeedGb(md, b);
+const rc = this.labRecipe(b, md);
+if (c.vram < need) return this.send(p, { t: "aierr", text: `${md.name}${rc ? ` (${rc.name}, ${worldParams(rc.params)} parameters)` : ""} needs about ${need.toLocaleString()} GB of VRAM to train (16 bytes per parameter). Your online racks have ${c.vram.toLocaleString()} GB.${rc ? " Pick a smaller recipe or add servers." : ""}` });
 if (md.dataset && !L.data[md.id]) return this.send(p, { t: "aierr", text: `${md.name} needs data first: ${md.dataset.name} (${md.dataset.size}). License it, scrape it or burn a Leaked Data.` });
 if (L.job) return this.send(p, { t: "aierr", text: "The rig is busy with a contract. Finish it or quit it first." });
-L.cur = md.id; L.frac = 0; L.why = ""; L.spike = false; L.spikeAt = 0;
+if (rc && rc.cash && !(L.recPaid && L.recPaid[md.id] === rc.id)) {
+if (p.hero.gold < rc.cash) return this.send(p, { t: "aierr", text: `The ${rc.name} recipe needs ${worldParams(rc.tokens)} tokens, more than ${md.dataset ? md.dataset.name : "your data"} has. The extra data costs $${rc.cash.toLocaleString()}. You have $${Math.floor(p.hero.gold).toLocaleString()}.` });
+p.hero.gold -= rc.cash;
+if (!L.recPaid || typeof L.recPaid !== "object") L.recPaid = {};
+L.recPaid[md.id] = rc.id;
+this.game(p, `Bought ${worldParams(rc.tokens - 1.4e12)} extra tokens of data for $${rc.cash.toLocaleString()}. Small models are hungry.`);
+}
+L.cur = md.id; L.frac = 0; L.why = ""; L.spike = false; L.spikeAt = 0; L.call = null; L.callsDone = []; L.cq = 0;
 // learning rate: only deep nets (AlexNet on) are touchy enough to diverge
 const lrOn = this.modelIdx(md.id) >= this.modelIdx((this.econ.lab && this.econ.lab.lrFrom) || "alexnet");
 L.lr = lrOn && L.lrPick ? L.lrPick : "std";
 const lr = this.lrOf(L.lr);
 if (lrOn && Math.random() < (lr.spike || 0)) L.spikeAt = 0.25 + Math.random() * 0.55;
-const secs = this.labSecs(md, c) / lr.speed;
-const sh = this.labShard(md, c);
-this.game(p, `Training ${md.name} (${md.year})${lrOn ? ` at the ${lr.name.toLowerCase()} learning rate (${lr.val})` : ""}: about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your ${c.trainAt === "garage" ? "garage rig" : this.locOf(c.trainAt).name}.${c.units > 1 ? ` ${c.units} servers on ${this.fab(c.fabric).name} scale at ${Math.round(c.scale * 100)}%.` : ""}${sh ? ` It doesn't fit on one server, so it's sharded across them${c.fabric === "eth" ? ": over Ethernet that's brutally slow, InfiniBand fixes it" : ""}.` : ""} Rent pauses while it trains.`);
+const secs = this.labSecs(md, c, b) / lr.speed;
+const sh = this.labShard(md, c, b);
+if (rc) this.send(p, { t: "msg", k: "herald", text: rc.id === "gopher" ? `Going big: ${worldParams(rc.params)} parameters on only ${worldParams(rc.tokens)} tokens. Hold my beer, I've seen this movie. It's called 2021.` : rc.id === "llama" ? `A ${worldParams(rc.params)} model on ${worldParams(rc.tokens)} tokens. Small, overfed, cheap to run. Meta would be proud. Meta would also sue.` : `${worldParams(rc.params)} parameters, ${worldParams(rc.tokens)} tokens: twenty tokens a parameter, by the book. Nerd.` });
+this.game(p, `Training ${md.name} (${md.year})${rc ? ` [${rc.name}: ${worldParams(rc.params)} params × ${worldParams(rc.tokens)} tokens]` : ""}${lrOn ? ` at the ${lr.name.toLowerCase()} learning rate (${lr.val})` : ""}: about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your ${c.trainAt === "garage" ? "garage rig" : this.locOf(c.trainAt).name}.${c.units > 1 ? ` ${c.units} servers on ${this.fab(c.fabric).name} scale at ${Math.round(c.scale * 100)}%.` : ""}${sh ? ` It doesn't fit on one server, so it's sharded across them${c.fabric === "eth" ? ": over Ethernet that's brutally slow, InfiniBand fixes it" : ""}.` : ""} Rent pauses while it trains.`);
 p.privDirty = true;
 this.touch(p);
 }
@@ -6663,7 +6766,9 @@ this.touch(p);
 }
 // ---- quality: dirty data makes a worse model; fine-tuning on licensed data fixes it ----
 dataQOf(d) { return d && typeof d === "object" && d.q > 0 ? d.q : 1; }
-labQ(b, id) { const v = b.lab && b.lab.q && b.lab.q[id]; return v > 0 ? v : 1; }
+dataQ(b, id) { const v = b.lab && b.lab.q && b.lab.q[id]; return v > 0 ? v : 1; }
+// how good the trained model is: its data quality times its run quality (recipe and mid-run calls)
+labQ(b, id) { const rq = b.lab && b.lab.rq && b.lab.rq[id]; return Math.min(1.06, this.dataQ(b, id) * (rq > 0 ? rq : 1)); }
 ftFrac() { return (this.econ.lab && this.econ.lab.ftFrac) || 0.2; }
 // The model's benchmark score at this data quality: chance level + (paper score - chance) x quality.
 benchStr(m, q) { const B = m.bench; if (!B) return ""; const v = B.floor + (B.val - B.floor) * q; return (v >= 95 || v < 10 ? v.toFixed(2) : v.toFixed(1)) + (B.unit || ""); }
@@ -6671,19 +6776,19 @@ labClean(p, m) {
 const h = p.hero, b = h.biz, L = b.lab;
 const md = this.labModel(String(m.id || ""));
 if (!md || !L.got[md.id]) return;
-if (this.labQ(b, md.id) >= 1) return this.send(p, { t: "aierr", text: `${md.name} already trained on clean data.` });
+if (this.dataQ(b, md.id) >= 1) return this.send(p, { t: "aierr", text: `${md.name} already trained on clean data.` });
 if (L.cur || L.job) return this.send(p, { t: "aierr", text: "The rig is busy. One run at a time." });
 const ds = md.dataset;
 const cost = ds ? ds.cash : 0;
 if (h.gold < cost) return this.send(p, { t: "aierr", text: `Licensing clean ${ds.name} costs $${cost}. You have $${h.gold}.` });
 const c = this.gridCalc(b);
 if (!(c.eflops > 0)) return this.send(p, { t: "aierr", text: "No compute online. Get a rack online in your garage first." });
-const need = this.labNeedGb(md);
+const need = this.labNeedGb(md, b);
 if (c.vram < need) return this.send(p, { t: "aierr", text: `Fine-tuning ${md.name} still needs about ${need} GB of VRAM. Your online racks have ${c.vram} GB.` });
 h.gold -= cost;
 L.data[md.id] = { t: Date.now(), q: 1 };
 L.cur = md.id; L.frac = 0; L.why = ""; L.ft = true; L.lr = "std"; L.spike = false; L.spikeAt = 0;
-this.game(p, `Licensed clean ${ds ? ds.name : "data"} for $${cost} and started fine-tuning ${md.name}: about ${Math.round(this.labSecs(md, c) * this.ftFrac())} s. Rent pauses while it trains.`);
+this.game(p, `Licensed clean ${ds ? ds.name : "data"} for $${cost} and started fine-tuning ${md.name}: about ${Math.round(this.labSecs(md, c, b) * this.ftFrac())} s. Rent pauses while it trains.`);
 p.privDirty = true;
 this.touch(p);
 }
@@ -6716,9 +6821,9 @@ if (!md) return "gone";
 if (this.bestIdx(b) < this.modelIdx(t.tier)) return `needs a trained ${md.name}`;
 if (!(c.eflops > 0)) return "rig offline";
 const pr = this.precOf(b), small = pr.bytes > 0.5 ? " (or quantize smaller)" : "";
-const gb = (md.params * pr.bytes) / 1e9;
+const mp = this.labParams(b, md), gb = (mp * pr.bytes) / 1e9;
 if (c.vram < gb) return `needs ${Math.round(gb * 10) / 10} GB VRAM to serve ${md.name} in ${pr.name}, you have ${c.vram}${small}`;
-if (t.tps) { const tps = ((c.bw || 0) * 1e9) / (md.params * pr.bytes); if (tps < t.tps) return `too slow: ${Math.round(tps)} tokens/s in ${pr.name}, needs ${t.tps} (more memory bandwidth${small})`; }
+if (t.tps) { const tps = ((c.bw || 0) * 1e9) / (mp * pr.bytes); if (tps < t.tps) return `too slow: ${Math.round(tps)} tokens/s in ${pr.name}, needs ${t.tps} (more memory bandwidth${small})`; }
 if (!idleOk && (b.lab.cur || b.lab.job)) return "rig busy";
 return "";
 }
@@ -7108,7 +7213,7 @@ return (this.events || []).map((e) => ({ kind: e.kind, d: e.d || "", dn: e.d ? t
 async aiOp(p, m) {
 const h = p.hero;
 const b = h.biz;
-if (["train", "stop", "data", "take", "quit", "prec", "clean", "lr", "rollback"].includes(m.op)) return this.labOp(p, m);
+if (["train", "stop", "data", "take", "quit", "prec", "clean", "lr", "rollback", "recipe", "call"].includes(m.op)) return this.labOp(p, m);
 if (m.op === "prestige") return this.prestige(p);
 if (m.op === "name") {
 const name = worldClean(m.name, 16).replace(/[^A-Za-z0-9 _.-]/g, "").trim();
@@ -7535,7 +7640,7 @@ const name = e.name || (this.loot.monsters[e.kind] || {}).name || "drone";
 if (op === "talk") {
 const dc = this.encDc(p), bonus = this.encBonus(p), d = worldD20(), tot = d + bonus;
 const ok = d === 20 || (d !== 1 && tot >= dc);
-this.send(p, { t: "roll", text: `Persuasion: d20 ${d} +${bonus} = ${tot} vs DC ${dc}`, ok, d });
+this.send(p, { t: "roll", text: `Talk roll ${d}${bonus ? ` +${bonus}` : ""} = ${tot}, needed ${dc}`, ok, d });
 if (ok) { this.xp(p, "hustle", 20); return this.encEnd(p, "talk", -15, worldPick([`"Citizen, your story about being a 'GPU sommelier' checks out." The ${name} logs you as harmless and leaves.`, `You tell the ${name} you're doing a TED talk on compliance. It's flattered. It leaves.`, `You read the ${name} its own terms of service. It gets bored before you do.`])); }
 return this.encBust(p, d === 1 ? `Natural 1. You called the ${name} "officer" and then "mom". Busted.` : `The ${name} doesn't buy it. "Your face matches 14 open tickets." Busted.`);
 }
@@ -7681,7 +7786,9 @@ const stop = U.air ? 0 : 1;
 let moved = false;
 // a hover-car is faster than you only if you're in a car too; on foot it matches your sprint, so
 // breaking line of sight around a corner actually works
-const spd = !p.veh && U.footSpeed ? U.footSpeed : U.speed;
+// a fresh unit is still launching (drones spinning up, cars pulling out) for `launch` seconds: it
+// moves at launchSpeed, so a player who reads the alert and runs has a real head start
+const C2 = this.econ.chase, spd = now - (m.born || 0) < (C2.launch || 0) * 1000 ? Math.min(C2.launchSpeed || 1, U.speed) : !p.veh && U.footSpeed ? U.footSpeed : U.speed;
 for (let i = 0; i < spd; i++) {
 if (worldCheb(m.x, m.y, tx, ty) <= stop) break;
 if (U.fly) {
@@ -8271,7 +8378,7 @@ casRaceCard(p) {
 const R = this.econ.casino.race, b = p.hero.biz;
 const names = R.names.slice();
 const bm = b && b.lab ? this.labBest(b) : null;
-const L0 = bm ? Math.log10(bm.params) : 8;
+const L0 = bm ? Math.log10(this.labParams(b, bm)) : 8;
 const PX = R.prec || { fp16: 0 }, pks = Object.keys(PX), DQ = R.dq || [["licensed", 1]];
 const racers = [], specs = [], sk = [];
 const gauss = () => Math.sqrt(-2 * Math.log(this.casRnd() + 1e-9)) * Math.cos(6.2832 * this.casRnd());
@@ -8285,7 +8392,7 @@ for (let i = 0; i < R.n; i++) {
 const dq = DQ[Math.floor(this.casRnd() * DQ.length)];
 add(names.splice(Math.floor(this.casRnd() * names.length), 1)[0], Math.pow(10, L0 - (R.spread || 1.2) + this.casRnd() * 2 * (R.spread || 1.2)), dq[1], pks[Math.floor(this.casRnd() * pks.length)], false);
 }
-if (bm) add(`${(b.ai && b.ai.name) || "Your AI"} (yours)`, bm.params, this.labQ(b, bm.id), PX[b.lab.prec] != null ? b.lab.prec : "fp16", true);
+if (bm) add(`${(b.ai && b.ai.name) || "Your AI"} (yours)`, this.labParams(b, bm), this.labQ(b, bm.id), PX[b.lab.prec] != null ? b.lab.prec : "fp16", true);
 let T = R.temp || 0.55, pr = [];
 for (let k = 0; k < 30; k++) {
 const mx = Math.max(...sk), w = sk.map((v) => Math.exp((v - mx) / T)), tot = w.reduce((s, v) => s + v, 0);

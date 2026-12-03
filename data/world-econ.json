@@ -1242,7 +1242,7 @@
     "data": "1.4 trillion tokens",
     "minSecs": 400,
     "serve": 6,
-    "reward": 60000,
+    "reward": 100000,
     "does": "Beats bigger models by training a smaller one on more data.",
     "fact": "Showed the compute-optimal recipe: about 20 training tokens per parameter. Training FLOPs are about 6 x parameters x tokens.",
     "voice": "You are currently a Chinchilla-class model (2022), efficient and sharp. You are smug about being compute-optimal and mention the 20-tokens-per-parameter rule when bragging.",
@@ -1265,7 +1265,35 @@
      "venue": "arXiv:2203.15556",
      "date": "Mar 2022",
      "url": "https://arxiv.org/abs/2203.15556"
-    }
+    },
+    "warp": 172800,
+    "recipes": [
+     {
+      "id": "gopher",
+      "name": "Go big (Gopher-style)",
+      "params": 280000000000.0,
+      "tokens": 350000000000.0,
+      "cash": 0,
+      "tip": "280B parameters on 350B tokens. What everyone did in 2021: DeepMind's Gopher was exactly this and scored 60.0% on MMLU. Needs 4.5 TB of VRAM to train, and a huge model is slow and pricey to serve."
+     },
+     {
+      "id": "chin",
+      "name": "Compute-optimal (Chinchilla)",
+      "params": 70000000000.0,
+      "tokens": 1400000000000.0,
+      "cash": 0,
+      "tip": "70B parameters on 1.4T tokens: about 20 tokens per parameter. Same compute as Gopher, a quarter of the size, and better. This is the paper's whole point."
+     },
+     {
+      "id": "llama",
+      "name": "Small and overfed (Llama-style)",
+      "params": 15000000000.0,
+      "tokens": 6400000000000.0,
+      "cash": 25000,
+      "tip": "15B parameters on 6.4T tokens. Training-wise it's about as good as Chinchilla, but it's tiny to serve, so every GPU handles more users. That's why Meta trained Llama 3 8B on 15T tokens. You pay for 5T extra tokens of data."
+     }
+    ],
+    "recipeDef": "chin"
    },
    {
     "id": "frontier",
@@ -1501,6 +1529,76 @@
     "tps": 40,
     "flavor": "Every ticket you close funds the drones hunting you. Poetic.",
     "oops": "told 40,000 OmniGuild customers that refunds are 'a social construct'"
+   },
+   {
+    "id": "wedding",
+    "tier": "gpt3",
+    "client": "A groom who forgot",
+    "title": "Write 300 personalized wedding speeches by Saturday",
+    "units": 9000000,
+    "unit": "tokens",
+    "flopPer": 350000000000,
+    "secs": 110,
+    "pay": 14000,
+    "flavor": "Every speech mentions 'the time at the lake'. Nobody knows what happened at the lake.",
+    "oops": "wrote a best-man speech that accidentally confessed to the lake thing"
+   },
+   {
+    "id": "lawfirm",
+    "tier": "gpt3",
+    "client": "Sue, Grabbit & Runne LLP",
+    "title": "Draft 2,000 legal briefs",
+    "units": 30000000,
+    "unit": "tokens",
+    "flopPer": 350000000000,
+    "secs": 130,
+    "pay": 19000,
+    "heat": 5,
+    "flavor": "Lawyers bill $900 an hour to paste your output. Everyone wins except justice.",
+    "oops": "cited six court cases that do not exist. A real judge noticed. This has happened in real life"
+   },
+   {
+    "id": "tutor",
+    "tier": "chinchilla",
+    "client": "Undercity Night School",
+    "title": "Tutor 4,000 students through finals week",
+    "units": 400000000,
+    "unit": "tokens",
+    "flopPer": 140000000000,
+    "secs": 140,
+    "pay": 40000,
+    "tps": 30,
+    "flavor": "Half of them want the answers. The other half want a friend. Both are paying.",
+    "oops": "taught 4,000 students that the mitochondria is 'the CEO of the cell'. Grades went up somehow"
+   },
+   {
+    "id": "mags",
+    "tier": "chinchilla",
+    "client": "Mags the Landlord",
+    "title": "Answer every tenant complaint in the building for a month",
+    "units": 250000000,
+    "unit": "tokens",
+    "flopPer": 140000000000,
+    "secs": 140,
+    "pay": 38000,
+    "tps": 25,
+    "flavor": "Rent's due. Feelings aren't. Your AI has to say that 60,000 times, but nicer.",
+    "oops": "promised every tenant a working elevator. The building doesn't have an elevator",
+    "meet": "mags"
+   },
+   {
+    "id": "dronefw",
+    "tier": "chinchilla",
+    "client": "A disgruntled OmniGuild engineer",
+    "title": "Rewrite the Compliance drones' patrol firmware",
+    "units": 150000000,
+    "unit": "tokens",
+    "flopPer": 140000000000,
+    "secs": 160,
+    "pay": 52000,
+    "heat": 15,
+    "flavor": "Your AI gets to decide where the drones look. It's choosing not to look at your garage.",
+    "oops": "made every drone in the Undercity patrol in a perfect circle around a hot dog stand"
    }
   ],
   "jobsAbout": "Clients pay for what your trained models can do. Serving needs the weights in VRAM: 2 bytes per parameter in FP16, 1 in INT8, half a byte in INT4, far less than the 16 B/param training needs. Chatbots are memory-bound: tokens/sec = memory bandwidth / model bytes, so smaller weights decode faster. Every job can fail: a model trained on dirty data, or squeezed to 4 bits, hallucinates more. Failures pay nothing and cost you client rating; rating scales what new clients offer.",
@@ -1627,7 +1725,127 @@
     "title": "The Llama 3 Herd of Models: 405B parameters, 16,384 H100s, 3.8×10²⁵ FLOPs",
     "url": "https://arxiv.org/abs/2407.21783"
    }
-  ]
+  ],
+  "scaling": {
+   "E": 1.69,
+   "A": 406.4,
+   "B": 410.7,
+   "alpha": 0.34,
+   "beta": 0.28,
+   "perLoss": 165,
+   "serveK": 0.15,
+   "about": "Chinchilla's fitted scaling law (Hoffmann et al. 2022, approach 3): loss = E + A / N^alpha + B / D^beta, with N parameters and D training tokens. Every recipe has the same compute (6ND, about 5.8 x 10^23 FLOPs). The MMLU estimate moves perLoss points per unit of loss from the paper's 67.6%, calibrated so the Gopher recipe lands on Gopher's real 60.0%. Serving pays (70B / N)^serveK more per GPU for a smaller model (more users per GPU), times the quality ratio."
+  },
+  "calls": [
+   {
+    "id": "dedup",
+    "model": "gpt3",
+    "at": 0.3,
+    "title": "Duplicate data",
+    "text": "The data pipeline just found the Navy Seal copypasta 41,000 times, plus 9% of the crawl twice. Models memorize what they see over and over.",
+    "def": "keep",
+    "learn": "Deduplicating training data makes models regurgitate memorized text about 10x less and train a bit better (Lee et al. 2022, 'Deduplicating Training Data Makes Language Models Better').",
+    "opts": [
+     {
+      "id": "dedup",
+      "name": "Dedupe it",
+      "sub": "$3,000 · +3% quality",
+      "cash": 3000,
+      "q": 0.03,
+      "text": "Deduped. 27 billion tokens of the same forum post gone. The model gets a little smarter and stops quoting the copypasta. Mostly."
+     },
+     {
+      "id": "keep",
+      "name": "Ship it as is",
+      "sub": "free · −3% quality",
+      "q": -0.03,
+      "text": "Kept the duplicates. Your AI can now recite the Navy Seal copypasta from memory, unprompted, to clients."
+     }
+    ]
+   },
+   {
+    "id": "ecc",
+    "model": "gpt3",
+    "at": 0.65,
+    "title": "A GPU is dying",
+    "text": "One A100's memory is throwing ECC errors. It hasn't crashed yet. It's thinking about it.",
+    "def": "ride",
+    "learn": "Big runs drain flaky nodes before they crash: Meta's Llama 3 run had 419 unexpected interruptions in 54 days, and about 17% of them were GPU memory (HBM) failures.",
+    "opts": [
+     {
+      "id": "drain",
+      "name": "Drain the node",
+      "sub": "−2% progress · safe",
+      "frac": -0.02,
+      "text": "Drained the node, restored from the last checkpoint. Lost 2% and nothing else. Boring. Correct."
+     },
+     {
+      "id": "ride",
+      "name": "Ride it out",
+      "sub": "free · 40% it crashes the run",
+      "spike": 0.4,
+      "text": "You let the dying GPU keep working. Fingers crossed. Statistically, fingers are not a cooling solution."
+     }
+    ]
+   },
+   {
+    "id": "contam",
+    "model": "chinchilla",
+    "at": 0.3,
+    "title": "Suspiciously good evals",
+    "text": "MMLU at the checkpoint just jumped 11 points overnight. The Intern 'found' a zip of the test questions and it's in the training mix.",
+    "def": "clean",
+    "learn": "Benchmark contamination: when test questions leak into training data, scores go up and mean nothing. Labs scan their data for test-set overlap and report it.",
+    "opts": [
+     {
+      "id": "clean",
+      "name": "Scrub the test set",
+      "sub": "−3% progress · honest score",
+      "frac": -0.03,
+      "rep": 5,
+      "text": "Scrubbed every MMLU question out of the data and restarted from a clean checkpoint. Your score will be real. The Intern is disappointed in you."
+     },
+     {
+      "id": "keep",
+      "name": "Keep the zip",
+      "sub": "+$20,000 from 'investors' · clients notice",
+      "gold": 20000,
+      "rep": -25,
+      "heat": 8,
+      "text": "You kept the zip and tweeted the score. Investors wired $20,000. Three clients ran their own tests and are now calling you a fraud. They're right."
+     }
+    ]
+   },
+   {
+    "id": "cosine",
+    "model": "chinchilla",
+    "at": 0.7,
+    "title": "The loss is flattening",
+    "text": "The curve's gone flat. You could cool the learning rate down for the last stretch, or keep it hot and finish sooner.",
+    "def": "decay",
+    "learn": "Labs decay the learning rate toward zero at the end of a run (a cosine schedule): small, careful steps at the bottom squeeze out the last gains. Chinchilla itself found matching the decay to the run length mattered.",
+    "opts": [
+     {
+      "id": "decay",
+      "name": "Cosine decay",
+      "sub": "+5% run time · +3% quality",
+      "frac": -0.05,
+      "q": 0.03,
+      "text": "Learning rate eased down a cosine. The loss slides another notch. Your AI thanks you in a tone you've never heard before."
+     },
+     {
+      "id": "hot",
+      "name": "Keep it hot",
+      "sub": "+6% progress now · −2% quality",
+      "frac": 0.06,
+      "q": -0.02,
+      "text": "Kept the learning rate high and sprinted for the finish. It'll land, just a little rougher. Like you."
+     }
+    ]
+   }
+  ],
+  "callsAbout": "Decisions mid-run (real problems real labs hit). Training pauses until you pick; after callAuto seconds the safe default is picked for you. Effects: cash (paid now), gold (paid now), q (model quality, added), frac (run progress), spike (chance the loss spikes later), rep (client rating), heat.",
+  "callAuto": 60
  },
  "net": {
   "about": "Training across racks means every GPU swaps gradients every step (an all-reduce). The slower your fabric, the more time GPUs sit waiting instead of computing. Scaling efficiency = per-doubling efficiency ^ log2(number of servers): one slow link drags the whole ring down, so the cluster runs at its worst rack's fabric. A model too big for one server also has to be sharded (ZeRO, tensor and pipeline parallelism), which crawls over Ethernet.",
@@ -1656,7 +1874,7 @@
  },
  "finale": {
   "model": "frontier",
-  "lease": 300000,
+  "lease": 200000,
   "gpus": 16384,
   "gpu": "H100 SXM",
   "tf": 989,
@@ -1825,11 +2043,13 @@
   "dcMax": 18
  },
  "chase": {
-  "about": "Cop chase at high Heat (GTA-style). Crossing `start` Heat launches a server-run pursuit. Every `tierUp` seconds they keep eyes on you it escalates: drones, then a patrol hover-car, a SWAT van, a searchlight chopper. Break line of sight (buildings, junk, distance), hide (dumpsters, alleys, canal culverts, your garage if they didn't see you go in), outrun them in a car, ditch the car, or have your AI jam them. Unseen for `lose` seconds (hidden: `hideLose`) and you're clear: Heat drops by escapeHeat and cools fast for `chill` s. Caught = the drone-encounter choice, escalated by tier. No new pursuit for `cool` s after one ends. Balance (round 5): on foot the hover-car moves at footSpeed (your sprint, 3 tiles/tick) instead of speed, so it shadows you but can't simply run you down in the open; in a car it's speed. Each star adds enc.dc to the talk DC, and enc.dcMax caps it (18: about a 15% talk at 4 stars, more with Hustle).",
+  "about": "Cop chase at high Heat (GTA-style). Crossing `start` Heat launches a server-run pursuit. Every `tierUp` seconds they keep eyes on you it escalates: drones, then a patrol hover-car, a SWAT van, a searchlight chopper. Break line of sight (buildings, junk, distance), hide (dumpsters, alleys, canal culverts, your garage if they didn't see you go in), outrun them in a car, ditch the car, or have your AI jam them. Unseen for `lose` seconds (hidden: `hideLose`) and you're clear: Heat drops by escapeHeat and cools fast for `chill` s. Caught = the drone-encounter choice, escalated by tier. No new pursuit for `cool` s after one ends. Balance (round 5): on foot the hover-car moves at footSpeed (your sprint, 3 tiles/tick) instead of speed, so it shadows you but can't simply run you down in the open; in a car it's speed. Each star adds enc.dc to the talk DC, and enc.dcMax caps it (18: about a 15% talk at 4 stars, more with Hustle). Round 6: a new unit spends its first `launch` seconds at launchSpeed (1 tile a tick) and nobody can grab you for `grace` seconds, because live play showed a drone reaching a player before they had read the alert.",
   "start": 80,
   "hot": 95,
   "cool": 240,
-  "grace": 3,
+  "grace": 5,
+  "launch": 5,
+  "launchSpeed": 1,
   "dispatch": 6,
   "spawn": [
    11,
@@ -2207,8 +2427,18 @@
    "data": [
     "frontier"
    ],
-   "gold": 320000,
+   "gold": 220000,
    "note": "Chinchilla trained, frontier data bought, $320,000. Lease the cluster in Phone > AI Lab. (Test run: no leaderboard.)"
+  },
+  "chinchilla": {
+   "to": "gpt3",
+   "gold": 60000,
+   "parts": {
+    "gpu-datacenter": 40,
+    "net-switch": 2,
+    "cool-ac": 6
+   },
+   "note": "GPT-3 trained, $60,000 and 40 A100s. Lease the warehouse, build 5 8-GPU servers on InfiniBand, pick a Chinchilla recipe."
   }
  }
 }

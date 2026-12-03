@@ -4968,7 +4968,7 @@ return;
 case "roll": {
 addLog("roll", `${m.ok ? "✔" : "✘"} ${esc(m.text)}`);
 { const me = players.get(myId); const an = me && me.info.anim; if (!m.ok && /^Haggle/.test(m.text)) chatter("haggleFail", 0.9, true); else if (!m.ok) chatter(an === "cook" || /burn/.test(m.text) ? "burn" : "miss", 0.2); }
-floaty(players.get(myId), m.text.replace(/ vs .*/, "").replace("d20 ", "d20 "), m.ok ? "ok" : "no");
+floaty(players.get(myId), m.text.replace(/ vs .*|, needed .*/, ""), m.ok ? "ok" : "no");
 return;
 }
 case "got": {
@@ -5077,8 +5077,11 @@ const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 function fmtSci(n) { const e = Math.floor(Math.log10(n)); const m = n / Math.pow(10, e); return `${+m.toFixed(1)}×10${String(e).split("").map((c) => SUP[+c]).join("")}`; }
 function fmtDur(s) { if (!isFinite(s)) return "never"; if (s < 90) return Math.round(s) + " s"; if (s < 5400) return Math.round(s / 60) + " min"; if (s < 172800) return +(s / 3600).toFixed(1) + " h"; if (s < 3e7) return Math.round(s / 86400) + " days"; return fmtN(Math.round(s / 3.15e7)) + " years"; }
 function fmtW(units) { const w = Math.round(units * 100); return w >= 1000 ? +(w / 1000).toFixed(1) + " kW" : w + " W"; }
-function labNeedGb(m) { return Math.round((m.params * (ECON.lab.bytesPerParam || 16)) / 1e9 * 100) / 100; }
-function labSecs(m, L) { const nx = ECON.lab.models.find((x) => !(L.got || []).includes(x.id)); const tf = nx && nx.id === m.id && L.nxRate > 0 ? L.nxRate : L.eflops || 0; const rate = tf * 1e12 * (ECON.sim.warp || 3600); return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity; }
+// Chinchilla's recipe picks the parameter count (and so the VRAM and serving speed)
+function recipeOf(m) { if (!m || !m.recipes) return null; const L = bizOf() && bizOf().lab, id = (L && L.rec && L.rec[m.id]) || m.recipeDef; return m.recipes.find((r) => r.id === id) || m.recipes[0]; }
+function paramsOf(m) { const r = recipeOf(m); return r ? r.params : m.params; }
+function labNeedGb(m) { return Math.round((paramsOf(m) * (ECON.lab.bytesPerParam || 16)) / 1e9 * 100) / 100; }
+function labSecs(m, L) { const nx = ECON.lab.models.find((x) => !(L.got || []).includes(x.id)); const tf = nx && nx.id === m.id && L.nxRate > 0 ? L.nxRate : L.eflops || 0; const rate = tf * 1e12 * (m.warp || ECON.sim.warp || 3600); return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity; }
 function lrOf(id) { const LR = (ECON.lab && ECON.lab.lr) || {}; return LR[id] || LR.std || { name: "Standard", speed: 1, spike: 0 }; }
 function lrOn(m) { const M = ECON.lab.models, i = M.findIndex((x) => x.id === (ECON.lab.lrFrom || "alexnet")); return i >= 0 && M.indexOf(m) >= i; }
 // The training loss curve: what ML people actually stare at during a run. Shape is illustrative
@@ -5131,6 +5134,23 @@ const secs = labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) / lrOf(L.lr).
 const run = el("div", "w-lab-run" + (L.spike ? " spiked" : ""));
 const lrTxt = !L.ft && lrOn(m) ? ` · LR ${esc(lrOf(L.lr).val || "")} (${esc(lrOf(L.lr).name)})` : "";
 run.innerHTML = `<b>${L.ft ? "Fine-tuning" : "Training"} ${esc(m.name)} (${m.year})</b><canvas class="w-loss" width="300" height="64" aria-label="Training loss curve"></canvas><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">${L.spike ? "" : "Paused: "}${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} left at ${L.eflops} useful TF.</span>`} ${L.ft ? "Clean, licensed data this time." : `Data: ${esc(m.data)}${lrTxt}.`}</small>`;
+if (L.call) {
+const C = L.call, left = Math.max(0, Math.round((C.until - Date.now() - clockOff) / 1000));
+const cd = el("div", "w-call");
+cd.innerHTML = `<b>⚖️ ${esc(C.title)}</b><small>${esc(C.text)}</small>`;
+const row = el("div", "w-call-row");
+for (const o of C.opts) {
+const bt = el("button", "w-btn sm" + (o.id === C.def ? "" : " warn"), "");
+bt.type = "button";
+bt.innerHTML = `${esc(o.name)}<small>${esc(o.sub)}</small>`;
+bt.disabled = o.cash > 0 && hero.gold < o.cash;
+bt.onclick = () => send({ t: "ai", op: "call", pick: o.id });
+row.appendChild(bt);
+}
+cd.appendChild(row);
+cd.appendChild(el("small", "w-prec-tip", `Training waits for you. In ${left} s the safe call (${(C.opts.find((o) => o.id === C.def) || {}).name || "default"}) gets made for you.`));
+run.appendChild(cd);
+}
 if (L.spike) {
 const rb = el("button", "w-btn sm", `Roll back to checkpoint (−${Math.round((L.ckpt || 0.3) * 100)}%) + lower LR`);
 rb.type = "button";
@@ -5200,8 +5220,8 @@ const busy = !!(L.cur || L.job);
 const c = el("div", "w-lab-m w-job" + (o.why ? " later" : " next"));
 const total = t2.units * t2.flopPer;
 const bytes = (cur && cur.bytes) || 2;
-const gb = (md.params * bytes) / 1e9;
-const tps = L.bw > 0 ? Math.round((L.bw * 1e9) / (md.params * bytes)) : 0;
+const gb = (paramsOf(md) * bytes) / 1e9;
+const tps = L.bw > 0 ? Math.round((L.bw * 1e9) / (paramsOf(md) * bytes)) : 0;
 const mins = Math.max(0, Math.round((o.until - now) / 60000));
 const f = o.fail || 0;
 c.innerHTML = `<b>${o.why ? "🔒" : "💼"} ${esc(t2.title)} <em>${esc(t2.client)}</em></b><small class="w-lab-fact">${esc(t2.flavor)}</small><div class="w-job-nums"><span${o.base && o.pay > o.base ? ` title="The client's budget was ${money(o.base)}, but your rig rents for more than that while it works. They pay 1.5x the rent you give up, or you'd just idle."` : ""}>💵 <b>${money(o.pay)}</b>${o.base && o.pay > o.base ? " <small>(rent-matched)</small>" : ""}</span><span>⏱ ${fmtDur(o.secs || t2.secs)}</span>${o.why ? "" : `<span class="${failCls(f)}" title="Chance your AI hallucinates and the client pays nothing. Dirty training data and aggressive quantization raise it; a newer model on an old job lowers it.">🎲 ${f}% fail</span>`}${t2.heat > 0 ? `<span class="bad">🔥 +${t2.heat} Heat</span>` : t2.heat < 0 ? `<span class="good">🧊 ${t2.heat} Heat</span>` : ""}<span>⌛ ${mins} min</span></div><small>Needs <b>${esc(md.name)}</b> · ${fmtN(t2.units)} ${esc(t2.unit)} × ${fmtSci(t2.flopPer)} = ${fmtSci(total)} FLOPs · ${gb < 0.1 ? "<0.1" : +gb.toFixed(1)} GB to serve${t2.tps ? ` · live chat: ≥${t2.tps} tok/s (you: ${tps})` : ""}${o.why ? ` · <span class="bad">${esc(o.why)}</span>` : ""}</small>`;
@@ -5209,6 +5229,30 @@ if (!o.why) c.appendChild(jobModes(o, t2, busy));
 box.appendChild(c);
 }
 const ab = el("details", "w-lab-how"); ab.innerHTML = `<summary>How contracts work</summary><p>${esc((ECON.lab && ECON.lab.jobsAbout) || "")}</p><p>A new client calls about every 90 seconds. Renting is the idle income; contracts are where the money is.</p>`; box.appendChild(ab);
+}
+// Chinchilla's lesson as a choice: the same compute, spent three ways. Numbers come from the
+// paper's fitted scaling law (server: recipeStats).
+function recipePick(m, L) {
+const wrap = el("div", "w-recipe");
+const cur = (L.rec && L.rec[m.id]) || m.recipeDef;
+wrap.appendChild(el("small", "w-recipe-h", `Same compute (6 × params × tokens ≈ ${fmtSci(m.flop)} FLOPs), three ways to spend it:`));
+const row = el("div", "w-recipe-row");
+for (const rs of L.recipes) {
+const r = m.recipes.find((x) => x.id === rs.id);
+if (!r) continue;
+const fits = L.vram >= rs.need;
+const bt = el("button", "w-recipe-b" + (cur === r.id ? " on" : "") + (fits ? "" : " nofit"), "");
+bt.type = "button";
+bt.setAttribute("aria-pressed", cur === r.id ? "true" : "false");
+bt.innerHTML = `<b>${esc(r.name)}</b><span>${fmtN(r.params)} params × ${fmtN(r.tokens)} tokens</span><span>MMLU ≈ <b>${rs.mmlu}%</b> · serves ×${rs.serve}</span><span class="${fits ? "" : "bad"}">${rs.need.toLocaleString()} GB to train${fits ? "" : " (too big)"}${rs.shard && fits ? " · sharded" : ""}</span>${r.cash && !rs.paid ? `<span class="meh">+${money(r.cash)} extra data</span>` : ""}`;
+bt.title = r.tip;
+bt.onclick = () => { if (cur === r.id) return; send({ t: "ai", op: "recipe", id: m.id, r: r.id }); const BL = bizOf() && bizOf().lab; if (BL) { BL.rec = Object.assign({}, BL.rec || {}, { [m.id]: r.id }); renderPhone(); } };
+row.appendChild(bt);
+}
+wrap.appendChild(row);
+const sel = m.recipes.find((x) => x.id === cur);
+if (sel) wrap.appendChild(el("p", "w-prec-tip", sel.tip));
+return wrap;
 }
 function renderLadder(box, b, L, M) {
 const nextIdx = M.findIndex((m) => !L.got.includes(m.id));
@@ -5218,8 +5262,8 @@ const need = m.finale ? 0 : labNeedGb(m), secs = labSecs(m, L);
 const card = el("div", "w-lab-m" + (done ? " done" : isNext ? " next" : " later") + (cur ? " cur" : ""));
 const meta = `${fmtN(m.params)} params · ${fmtSci(m.flop)} FLOPs · ${m.finale ? "leased H100 cluster" : `${need < 1 ? "<1" : need} GB VRAM`}`;
 if (done) {
-const q = qOf(L, m.id), dirty = q < 1;
-card.innerHTML = `<b>✓ ${esc(m.name)} <em>${m.year}</em>${dirty ? ` <span class="w-q-tag">data ${Math.round(q * 100)}%</span>` : ""}</b><small>${esc(m.does)} Serves at ×${m.serve}.</small>${m.bench ? `<small>📊 ${esc(m.bench.name)}: <b>${benchStr(m, q)}</b>${dirty ? ` <span class="bad">(paper: ${benchStr(m, 1)})</span>` : ` <span class="good">(matches the paper)</span>`} <span class="w-lab-src">${esc(m.bench.src)}</span></small>` : ""}`;
+const q = qOf(L, m.id), dq = (L.dataq && L.dataq[m.id]) || 1, dirty = dq < 1, rc = recipeOf(m);
+card.innerHTML = `<b>✓ ${esc(m.name)} <em>${m.year}</em>${dirty ? ` <span class="w-q-tag">data ${Math.round(dq * 100)}%</span>` : ""}${rc ? ` <span class="w-q-tag">${esc(rc.name)} · ${fmtN(rc.params)}</span>` : ""}</b><small>${esc(m.does)} Serves at ×${m.id === L.best ? L.serve : m.serve}.</small>${m.bench ? `<small>📊 ${esc(m.bench.name)}: <b>${benchStr(m, q)}</b>${q < 0.995 ? ` <span class="bad">(paper: ${benchStr(m, 1)})</span>` : q > 1.005 ? ` <span class="good">(beats the paper's ${benchStr(m, 1)})</span>` : ` <span class="good">(matches the paper)</span>`} <span class="w-lab-src">${esc(m.bench.src)}</span></small>` : ""}`;
 if (dirty && m.dataset) {
 const ft = el("button", "w-btn sm", `Fine-tune on licensed data · ${money(m.dataset.cash)}`);
 ft.type = "button";
@@ -5248,6 +5292,7 @@ dr.appendChild(row);
 }
 card.appendChild(dr);
 }
+if (isNext && !cur && m.recipes && L.recipes) card.appendChild(recipePick(m, L));
 if (isNext && !cur && lrOn(m) && ECON.lab.lr) {
 const pick = L.lrPick || "std";
 const pr = el("div", "w-prec w-lr");
@@ -5579,7 +5624,7 @@ if (e.chase) return renderChase(box);
 const chance = Math.max(5, Math.min(95, Math.round(((21 - (e.dc - e.bonus)) / 20) * 100)));
 box.appendChild(el("p", "w-enc-text", e.err || `${e.esc ? `${"★".repeat(e.esc)} CAUGHT AFTER A PURSUIT: harder to talk, pricier to bribe. ` : ""}A spotlight pins you. "CITIZEN. HEAT INDEX ${e.heat}. STATE YOUR BUSINESS." You're carrying ${e.stash ? `${e.stash} unit${e.stash === 1 ? "" : "s"} of product` : "nothing illegal (for once)"}.`));
 const opts = [
-["talk", "🗣 Talk", `Persuasion d20 +${e.bonus} vs DC ${e.dc} (~${chance}%). Fail and you're busted.`, false],
+["talk", "🗣 Talk", `Talk your way out: about ${chance}% to work${e.bonus ? ` (Hustle +${e.bonus})` : ""}. Fail and you're busted.`, false],
 ["bribe", `💸 Bribe ${money(e.bribe)}`, "Always works. Compliance has a tip jar.", hero.gold < e.bribe],
 ["ditch", "🕳 Ditch the stash", e.stash ? `Lose all ${e.stash} units, walk away clean. Big Heat drop.` : "Nothing to ditch.", !e.stash],
 ["run", "🏃 Run", `A short chase: hit ${e.need} turns in a row.`, false],
@@ -5763,7 +5808,16 @@ else { snd.fx("error"); showToast(m.text); }
 // ---------- The Overfit Casino: slots, blackjack, roulette, Benchmark Betting ----------
 // Every outcome comes from the server; this only animates it. In-game cash only.
 let CAS = { tab: "slots", bet: 5, busy: false, st: null, race: null, bj: null, rl: "red", num: "17", last: null, next: null };
-const CAS_TABS = [["slots", "🎰 Slots"], ["bj", "🃏 Blackjack"], ["rl", "🎡 Roulette"], ["race", "🏁 Benchmark"]];
+const CAS_TABS = [["slots", "🎰 Token Slots"], ["bj", "🃏 Context 21"], ["rl", "🌡️ Hot Wheel"], ["race", "🏁 Benchmark"]];
+// Round 6: the three classic games, reskinned as the thing your AI does all day. Same math, same edges.
+// Slots: three reels each sample a token; a sequence's probability is the product of its tokens'.
+const SLOT_WORD = { bug: "bug", chip: "chip", coin: "KaiCoin", drone: "drone", neuron: "neuron", gpu: "GPU", herald: "Herald" };
+const SLOT_QUIP = { herald: "The model said the Herald's name three times. He appears. He's thrilled.", gpu: "Three GPUs. For one beautiful moment you are Nvidia's quarterly earnings.", neuron: "Three neurons. Technically that's a brain. Technically.", drone: "Three drones. Compliance would like to know your location.", coin: "KaiCoin KaiCoin KaiCoin: the most coherent thing crypto has ever said.", chip: "Chip chip chip. The model has discovered rhythm.", bug: "Three bugs. You've shipped to production." };
+function slotP(icons) { const S = ECON.casino.slots.syms, tot = Object.values(S).reduce((a, v) => a + v.w, 0), k = Object.keys(S); let p = 1; for (const ic of icons) { const id = k.find((x) => S[x].icon === ic); p *= id ? S[id].w / tot : 1 / k.length; } return p; }
+function slotLine(icons) { const S = ECON.casino.slots.syms, k = Object.keys(S), w = icons.map((ic) => SLOT_WORD[k.find((x) => S[x].icon === ic)] || "?"); const p = slotP(icons); const same = w[0] === w[1] && w[1] === w[2] ? k.find((x) => S[x].icon === icons[0]) : ""; return `Sampled: “${w.join(" ")}” · p = 1 in ${Math.round(1 / p).toLocaleString()}${same && SLOT_QUIP[same] ? `. ${SLOT_QUIP[same]}` : ""}`; }
+// Roulette at infinite temperature: every one of the 38 tokens is equally likely (that's the joke).
+const RL_TOK = ["<eos>", " the", " banana", " Paris", " literally", " synergy", " 🙂", " moist", " quantum", " As an AI", " delve", " gpu", " vibes", " ERROR", " cat", " ¯\\_(ツ)_/¯", " yes", " no", " maybe", " sudo", " lol", " Kevin", " rent", " tapestry", " 42", " certainly", " uwu", " blockchain", " NaN", " hallucinate", " Grubbins", " pls", " legally", " sorry", " void", " meow", " ugh", "<unk>"];
+function rlTok(n) { return RL_TOK[n === "00" ? 37 : +n] || "?"; }
 const RL_BETS = [["red", "Red"], ["black", "Black"], ["odd", "Odd"], ["even", "Even"], ["low", "1–18"], ["high", "19–36"], ["d1", "1st 12"], ["d2", "2nd 12"], ["d3", "3rd 12"]];
 const RL_REDS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 function casBetOk() { const st = CAS.st; return st ? Math.max(st.min, Math.min(st.max, Math.floor(CAS.bet) || st.min)) : CAS.bet; }
@@ -5804,38 +5858,40 @@ const reels = el("div", "w-reels");
 const ic = (CAS.slots && CAS.slots.icons) || ["🧙", "🎞️", "🧠"];
 for (let i = 0; i < 3; i++) reels.appendChild(el("div", "w-reel", ic[i]));
 pane.appendChild(reels);
-const b = el("button", "w-btn w-cas-go", busy ? "Spinning…" : "SPIN");
+const b = el("button", "w-btn w-cas-go", busy ? "Sampling…" : "SPIN: SAMPLE 3 TOKENS");
 b.type = "button"; b.disabled = busy;
 b.onclick = () => casSend({ t: "cas", op: "slots", bet: bet() });
 pane.appendChild(b);
 const S = ECON.casino.slots, pt = el("details", "w-paytable");
+pane.appendChild(el("p", "w-note", "Each reel samples the next token from the model's distribution. A sequence's probability is the product of its tokens' probabilities, which is why exact long strings are rare (and why the jackpot is 1 in 19,683)."));
 pt.innerHTML = `<summary>Paytable (× your bet)</summary>` + Object.keys(S.three).map((k) => `<span>${S.syms[k].icon}${S.syms[k].icon}${S.syms[k].icon} ×${S.three[k]}</span>`).join("") + Object.keys(S.two).filter((k) => S.two[k]).map((k) => `<span>any two ${S.syms[k].icon} ×${S.two[k]}</span>`).join("") + `<span>one ${S.syms.herald.icon} ×${S.anyHerald} (money back)</span>`;
 pane.appendChild(pt);
 } else if (CAS.tab === "bj") {
 const B = CAS.bj;
 const hand = (label, cards, tot) => { const r = el("div", "w-bj-row"); r.appendChild(el("span", "w-bj-lab", `${label}${tot != null ? " · " + tot : ""}`)); const cs = el("div", "w-cards"); for (const c of cards || []) { const red = /[♥♦]/.test(c); cs.appendChild(el("span", "w-card" + (c === "??" ? " back" : red ? " red" : ""), c === "??" ? "" : c)); } r.appendChild(cs); return r; };
-pane.appendChild(hand("Dealer Unit 7", B ? B.d : [], B ? B.dt : null));
-pane.appendChild(hand("You", B ? B.p : [], B ? B.pt : null));
+pane.appendChild(hand("Dealer Unit 7's context", B ? B.d : [], B ? B.dt : null));
+pane.appendChild(hand("Your context", B ? B.p : [], B ? B.pt : null));
 const row = el("div", "w-bj-btns");
 const add = (label, act, dis) => { const b = el("button", "w-btn sm" + (act === "deal" ? "" : " ghost"), label); b.type = "button"; b.disabled = busy || dis; b.onclick = () => casSend(act === "deal" ? { t: "cas", op: "bj", act, bet: bet() } : { t: "cas", op: "bj", act }); row.appendChild(b); };
 if (!B || B.done) add("Deal", "deal");
-else { add("Hit", "hit"); add("Stand", "stand"); add("Double", "double", B.p.length !== 2 || hero.gold < B.bet); }
+else { add("Hit (+token)", "hit"); add("Stand (send it)", "stand"); add("Double", "double", B.p.length !== 2 || hero.gold < B.bet); }
 pane.appendChild(row);
-pane.appendChild(el("p", "w-note", "Blackjack pays 6:5. Dealer hits soft 17. Double on any two cards. No splits (the dealer's union forbids it)."));
+pane.appendChild(el("p", "w-note", "Blackjack with a 21-token context window: every card adds tokens, go over 21 and the context overflows (like a chatbot that forgets the start of your conversation). A natural 21 is the perfect prompt and pays 6:5. Dealer hits soft 17. Double on any two cards. No splits (the dealer's union forbids it)."));
 } else if (CAS.tab === "rl") {
 const wheel = el("div", "w-wheel", (CAS.rlShow && CAS.rlShow.n) || "00");
 if (CAS.rlShow) wheel.classList.add(CAS.rlShow.c);
 pane.appendChild(wheel);
 const grid = el("div", "w-rl-grid");
 for (const [k, label] of RL_BETS) { const b = el("button", "w-btn sm" + (CAS.rl === k ? "" : " ghost") + (k === "red" ? " rl-red" : k === "black" ? " rl-blk" : ""), label); b.type = "button"; b.onclick = () => { CAS.rl = k; renderCasino(); }; grid.appendChild(b); }
-const nb = el("button", "w-btn sm" + (CAS.rl === "n" ? "" : " ghost"), "Number:"); nb.type = "button"; nb.onclick = () => { CAS.rl = "n"; renderCasino(); }; grid.appendChild(nb);
+const nb = el("button", "w-btn sm" + (CAS.rl === "n" ? "" : " ghost"), "Token #:"); nb.type = "button"; nb.onclick = () => { CAS.rl = "n"; renderCasino(); }; grid.appendChild(nb);
 const ni = el("input", "w-cas-in"); ni.value = CAS.num; ni.maxLength = 2; ni.onchange = () => { CAS.num = /^(00|[0-9]|[12][0-9]|3[0-6])$/.test(ni.value.trim()) ? ni.value.trim() : "17"; ni.value = CAS.num; CAS.rl = "n"; }; grid.appendChild(ni);
 pane.appendChild(grid);
-const b = el("button", "w-btn w-cas-go", busy ? "Spinning…" : "SPIN THE WHEEL");
+const b = el("button", "w-btn w-cas-go", busy ? "Sampling…" : "SAMPLE A TOKEN");
 b.type = "button"; b.disabled = busy;
 b.onclick = () => casSend({ t: "cas", op: "rl", bet: bet(), on: CAS.rl, num: CAS.rl === "n" ? CAS.num : "" });
 pane.appendChild(b);
-pane.appendChild(el("p", "w-note", "Double-zero wheel: 0 and 00 lose every outside bet. Even money 1:1, dozens 2:1, a single number 35:1."));
+if (CAS.rlShow) pane.appendChild(el("p", "w-cas-tok", `Token #${CAS.rlShow.n} sampled: “${rlTok(CAS.rlShow.n)}”`));
+pane.appendChild(el("p", "w-note", "Sampling at infinite temperature: all 38 tokens are equally likely, so the model says “ moist” as often as “ the”. That's why temperature 2.0 chatbots sound like this wheel. Double zero: 0 (<eos>) and 00 (<unk>) lose every outside bet. Even money 1:1, dozens 2:1, a single token 35:1."));
 } else if (CAS.tab === "race") {
 const R = CAS.raceShow || CAS.race;
 if (R) {
@@ -5854,7 +5910,7 @@ if (CAS.raceShow && !busy) { const b = el("button", "w-btn sm", "Next race"); b.
 pane.appendChild(el("p", "w-note", `Odds come from the specs, like a tiny scaling law: more parameters, cleaner data and less quantization win more often, plus luck on the day.${R.mine >= 0 ? " Train a bigger model and yours gets better odds." : " Train a model and your AI can race too."} Paid as shown (stake included) with a 10% house margin; the cents are paid by a fair weighted coin.`));
 }
 const E2 = st.edges;
-box.appendChild(el("p", "w-note w-cas-edge", `House edge, posted: slots ${E2.slots}% · blackjack ≈${E2.bj}% · roulette ${E2.roulette}% · Benchmark ${E2.race}%+. The house wins on average. Wins are dirty money (+Heat). Daily cap on net winnings: ${money(st.cap)}.${st.nextLim ? ` Train your next model to raise the limit to ${money(st.nextLim)}.` : ""} In-game cash only.`));
+box.appendChild(el("p", "w-note w-cas-edge", `House edge, posted: Token Slots ${E2.slots}% · Context 21 ≈${E2.bj}% · Hot Wheel ${E2.roulette}% · Benchmark ${E2.race}%+. The house wins on average. Wins are dirty money (+Heat). Daily cap on net winnings: ${money(st.cap)}.${st.nextLim ? ` Train your next model to raise the limit to ${money(st.nextLim)}.` : ""} In-game cash only.`));
 openWin("The Overfit Casino", "casino", box);
 }
 function casResult(html, cls) { CAS.last = { html, cls }; const r = $("#w-cas-res"); if (r) { r.innerHTML = html; r.className = "w-cas-res " + cls; } }
@@ -5887,12 +5943,12 @@ const t0 = performance.now();
 const iv = setInterval(() => {
 const t = performance.now() - t0;
 reels.forEach((r, i) => { if (t < stops[i]) r.textContent = icons[Math.floor(Math.random() * icons.length)]; else if (!r.dataset.done) { r.dataset.done = "1"; r.textContent = m.icons[i]; r.classList.add("stop"); snd.fx("reel", { gap: 20 }); } });
-if (t > stops[2] + 60) { clearInterval(iv); CAS.busy = false; CAS.slots = m; renderCasino(); casOutcome(m); if (m.near && !m.ret) casResult(`So close. ${m.icons.join(" ")} Lost ${money(m.bet)}.`, "lose"); }
+if (t > stops[2] + 60) { clearInterval(iv); CAS.busy = false; CAS.slots = m; renderCasino(); casOutcome(m); if (m.near && !m.ret) casResult(`So close. ${m.icons.join(" ")} Lost ${money(m.bet)}.`, "lose"); casResult(`${CAS.last ? CAS.last.html : ""}<small class="w-cas-tok">${esc(slotLine(m.icons))}</small>`, CAS.last ? CAS.last.cls : ""); }
 }, 70);
 snd.fx("chip");
 return;
 }
-if (m.game === "blackjack") { CAS.bj = m.bj; CAS.busy = false; renderCasino(); snd.fx("card", { gap: 30 }); const label = { bust: "Bust.", push: "Push.", blackjack: "BLACKJACK! 6:5.", "dealer blackjack": "Dealer blackjack.", "dealer bust": "Dealer busts!", win: "You win.", lose: "Dealer wins." }[m.res] || m.res; casOutcome(m); casResult(`${label} ${CAS.last ? CAS.last.html : ""}`, CAS.last ? CAS.last.cls : ""); return; }
+if (m.game === "blackjack") { CAS.bj = m.bj; CAS.busy = false; renderCasino(); snd.fx("card", { gap: 30 }); const label = { bust: "Context overflow: you went over 21 and the model forgot what you were asking.", push: "Push: same score, same nonsense.", blackjack: "PERFECT PROMPT! 21 in two cards, 6:5.", "dealer blackjack": "Dealer Unit 7 nailed the perfect prompt.", "dealer bust": "Dealer Unit 7 overflowed its context and is now asking what game this is.", win: "Your prompt wins.", lose: "Dealer Unit 7's prompt wins." }[m.res] || m.res; casOutcome(m); casResult(`${label} ${CAS.last ? CAS.last.html : ""}`, CAS.last ? CAS.last.cls : ""); return; }
 if (m.game === "roulette") {
 CAS.busy = true; CAS.last = null; CAS.rlShow = null; renderCasino();
 const w = $(".w-wheel"), t0 = performance.now();
@@ -6791,6 +6847,7 @@ return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: fa
 // the phone to track it instead). Errands still show when the Lab has nothing to say.
 const lab = b && b.lab, LM = ECON && ECON.lab && ECON.lab.models;
 if (lab && lab.deliver) { const D = lab.deliver, left = Math.round((D.until - Date.now() - clockOff) / 60000); return { x: D.x, y: D.y, text: `📦 Deliver to ${D.spot}${left > 0 ? ` (${left} min)` : " (late: half pay)"}`, side: false, npc: D.npc && npcs.get(D.npc) ? D.npc : "" }; }
+if (lab && LM && lab.call && lab.cur) return { x: null, text: `⚖️ ${lab.call.title}: your call (tap)`, side: false, phone: "ai", sub: "lab" };
 if (lab && LM && lab.spike && lab.cur) return { x: null, text: "⚠ Loss spike! Tap to roll back to a checkpoint", side: false, phone: "ai", sub: "lab" };
 if (lab && LM && (lab.got || []).length) {
 if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "lab" }; }
@@ -6803,7 +6860,7 @@ if (nx && nx.finale && !lab.cur) return { x: null, text: `Final boss: lease ${((
 const jobsTxt = ready.length ? ` ${ready.length} contract${ready.length > 1 ? "s" : ""} ready to fund it.` : "";
 if (nx && !nx.finale && !lab.cur) {
 const need = labNeedGb(nx), nd = nx.dataset && !(lab.data || []).includes(nx.id);
-if (lab.vram >= need && !nd) return { x: null, text: `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" };
+if (lab.vram >= need && !nd) return { x: null, text: nx.recipes && !(lab.rec || {})[nx.id] ? `Next: ${nx.name}. Same compute, three recipes: pick one in Phone > AI Lab` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" };
 if (lab.vram >= need && nd && hero.gold >= (nx.dataset.cash || 0)) return { x: null, text: `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)`, side: false, phone: "ai", sub: "lab" };
 if (lab.vram < need && need <= 200 && ready.length) return { x: null, text: `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}).${jobsTxt}`, side: false, phone: "ai", sub: "jobs" };
 }
@@ -6928,7 +6985,7 @@ if (connected) chatter("wall", 0.45);
 // ---------- first-time tips ----------
 const TIPS = [
 ["Welcome to Octane", "You're a broke hustler with a garage. Goal: build an AI empire. The bar at the top always says what to do next, and the gold beam points the way."],
-["Hustle", "Buy product from suppliers (pink on the minimap). Sell to anyone with a green $ tag. Push for more with a d20 if you feel lucky."],
+["Hustle", "Buy product from suppliers (pink on the minimap). Sell to anyone with a green $ tag. Push for more if you feel lucky (Hustle helps)."],
 ["Heat", "Deals and a noisy garage raise your Heat (top-left meter). Too hot and OmniGuild Compliance drones hunt you. Hide in your garage to cool off."],
 ["Build", "Scavenge parts from junk piles, graves and crashed drones. In your Garage, a rack only runs with power, cooling and network."],
 ["Move", "Click or tap the ground to run. WASD works too, Q/E turn, M opens the map. Ask the Herald at his bar for anything. He grants wishes, with a twist."],
