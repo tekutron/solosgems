@@ -7676,7 +7676,7 @@ const TRL_VO = [
 [48.9, "Reach the frontier. Wake the gremlin."],
 [52.6, "Tap to move. Hold to run. Follow the tracker."],
 ];
-const TRL_LEN = 16 * TRL_B; // 60 s
+let TRL_LEN = 60; // set from the shot list below (32 bars = 60 s)
 // world tile -> scene position
 const tw = (x, y) => new THREE.Vector3(x + 0.5, terrainY(x + 0.5, y + 0.5), y + 0.5);
 const trlEase = (k) => k * k * (3 - 2 * k);
@@ -7823,7 +7823,7 @@ const TRL_SHOTS = [
 // 23. end card
 { bars: 2, rail: { at: [30, 50], yaw: [1.1, 1.4], pitch: [0.95, 1.0], dist: [30, 34] }, in() { trlHero.hide = true; trlCap(""); trlEnd(); if (OA && OA.on()) OA.beerSting(); }, at: [[0.17, () => { trlSub("Hold my beer."); if (trlLive()) OA.speak("heraldBeer", "Hold my beer.", { force: 1 }); }]] },
 ];
-{ let at = 0; for (const s of TRL_SHOTS) { s.t = at; s.d = s.bars * TRL_B; at += s.d; } }
+{ let at = 0; for (const s of TRL_SHOTS) { s.t = at; s.d = s.bars * TRL_B; at += s.d; } TRL_LEN = at; }
 function trlEnd() {
 trlCard(`<h1>OCTANE</h1><p>Build an AI from garbage. Get roasted the whole way.</p><div class="w-trl-acts"><button type="button" class="go" data-trl="play">Play now ▶</button><button type="button" data-trl="replay">↻ Replay</button></div>`, "end");
 }
