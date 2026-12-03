@@ -21,8 +21,10 @@ const store = {
 get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
 set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
 };
-function guestId() {
+// ?slot=2 (or any short code) plays a second guest hero in the same browser.
 const slot = (params.get("slot") || "").replace(/[^a-z0-9]/gi, "").slice(0, 4);
+const NAME_KEY = "herald-world-name" + (slot ? "-" + slot : "");
+function guestId() {
 const key = "herald-world-gid" + (slot ? "-" + slot : "");
 let id = store.get(key);
 if (!id || id.length < 16) {
@@ -1357,7 +1359,7 @@ if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
 }
 function connect() {
 const name = ($("#w-start-name").value || "").trim().slice(0, 16);
-store.set("herald-world-name", name);
+store.set(NAME_KEY, name);
 const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/world/ws?g=${guestId()}&n=${encodeURIComponent(name || "Wanderer")}`;
 ws = new WebSocket(url);
 ws.onopen = () => { retry = 0; };
@@ -1512,7 +1514,7 @@ $("#w-online").textContent = `${online} here`;
 // ---------- boot ----------
 async function boot() {
 const nameIn = $("#w-start-name");
-nameIn.value = store.get("herald-world-name") || "";
+nameIn.value = store.get(NAME_KEY) || "";
 try {
 const [map, loot] = await Promise.all([fetch("/data/world-map.json").then((r) => r.json()), fetch("/data/world-loot.json").then((r) => r.json())]);
 MAP = map;
