@@ -5579,12 +5579,14 @@ const bag = h.inv.filter(Boolean).slice(0, 20).join(", ") || "nothing";
 const ctx = `Player: ${h.name}, Renown ${worldLevel(h.renown)}, ${h.gold} gold, bag: ${bag}. ${left > 0 ? `They have ${left} world-changing wishes left today.` : "They are OUT of wishes today: use \"actions\": [] and tell them to come back tomorrow."}`;
 try {
 const raw = await this.env.AI.run(BIG_MODEL, { messages: [{ role: "system", content: WORLD_WISH_SYSTEM + "\n\n" + ctx }, { role: "user", content: text }], max_tokens: 260, temperature: 0.8 });
-const s = String((raw && (raw.response || (raw.choices && raw.choices[0] && raw.choices[0].message && raw.choices[0].message.content))) || "");
+const rr = raw && (raw.response != null ? raw.response : raw.choices && raw.choices[0] && raw.choices[0].message && raw.choices[0].message.content);
+// Workers AI sometimes hands back the JSON already parsed.
+const s = rr && typeof rr === "object" ? JSON.stringify(rr) : String(rr || "");
 const j = s.indexOf("{"), k = s.lastIndexOf("}");
 if (j >= 0 && k > j) {
 try {
 const o = JSON.parse(s.slice(j, k + 1));
-say = worldAiText({ response: String(o.say || "") });
+say = worldAiText({ response: typeof o.say === "string" ? o.say : "" });
 if (Array.isArray(o.actions)) acts = o.actions.slice(0, 3);
 } catch (err) { say = worldAiText({ response: s.replace(/\{[\s\S]*\}/, "") }); }
 } else say = worldAiText({ response: s });
