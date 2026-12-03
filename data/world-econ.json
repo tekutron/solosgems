@@ -156,7 +156,8 @@
    "parts": {
     "net-switch": 40,
     "cool-ac": 36,
-    "gpu-gamer": 70
+    "gpu-gamer": 240,
+    "gpu-datacenter": 1500
    },
    "hustle": {
     "leaked-data": 6
@@ -795,8 +796,8 @@
   "offlineCapHours": 2,
   "offlineRate": 0.5,
   "rentMult": 60,
-  "warp": 3600,
-  "about": "Rig income: each online rack earns its GPU's real cloud rent ($ per GPU-hour) x rentMult per minute, times your best trained model's serve bonus. Training pauses rent. Lab time: 1 real second = warp seconds of rig time (3600 = one hour)."
+  "warp": 14400,
+  "about": "Rig income: each online rack earns its GPU's real cloud rent ($ per GPU-hour) x rentMult per minute, times your best trained model's serve bonus. Training pauses rent. Lab time: 1 real second = warp seconds of rig time (14400 = four hours)."
  },
  "locations": [
   {
@@ -903,10 +904,17 @@
    "target": "",
    "reward": 20,
    "herald": "Your AI has a name and no brain. Open the Lab on your phone and train a Perceptron. It's 1958 tech. Even you can't screw it up."
+  },
+  {
+   "id": "contract",
+   "goal": "Take a contract for your AI (Phone > AI > Contracts)",
+   "target": "",
+   "reward": 20,
+   "herald": "Rent is for landlords. Your brain-in-a-box can do actual work now. Open Contracts on your phone and take a job. Somebody out there needs to know if their photo is a hot dog."
   }
  ],
  "lab": {
-  "about": "Train models from real AI history on your rig. Time = flop / (your effective FLOP/s x warp), at least minSecs. Training needs VRAM of about 16 bytes per parameter (weights, gradients and Adam optimizer state in mixed precision), summed over online racks. Effective FLOP/s = peak TFLOPS x MFU (model FLOPs utilization). Rent pauses while training. A trained model multiplies rig income by serve.",
+  "about": "Train models from real AI history on your rig. Time = flop / (your effective FLOP/s x warp), at least minSecs. Training needs VRAM of about 16 bytes per parameter (weights, gradients and Adam optimizer state in mixed precision), summed over online racks. Effective FLOP/s = peak TFLOPS x MFU (model FLOPs utilization). Rent pauses while training. A trained model multiplies rig income by serve. Models past the Perceptron need their dataset first (license it with cash, scrape it for Heat, or burn a Leaked Data). Contracts: NPC clients pay for jobs your best model can do; serving needs about 2 bytes per parameter of VRAM (FP16 weights) and live jobs need tokens/sec, which is memory bandwidth / model bytes. A running contract pauses rent and training.",
   "bytesPerParam": 16,
   "models": [
    {
@@ -937,7 +945,14 @@
     "reward": 40,
     "does": "Reads handwritten digits. Banks used it to read checks.",
     "fact": "A convolutional net: it slides small filters over an image to find edges, then shapes. At its peak it read over 10% of all checks in the US.",
-    "voice": "You are currently LeNet-5 (1998), a small convolutional network that only reads handwritten digits 0 to 9. Relate everything to digits and number-reading; be proud and a little limited."
+    "voice": "You are currently LeNet-5 (1998), a small convolutional network that only reads handwritten digits 0 to 9. Relate everything to digits and number-reading; be proud and a little limited.",
+    "dataset": {
+     "name": "MNIST",
+     "size": "60,000 handwritten digits, about 11 MB",
+     "cash": 8,
+     "heat": 4,
+     "who": "Yann LeCun's site, free for research"
+    }
    },
    {
     "id": "alexnet",
@@ -952,7 +967,14 @@
     "reward": 120,
     "does": "Recognizes 1,000 kinds of objects in photos. Mostly sees dogs.",
     "fact": "Trained for about 6 days on two GTX 580 gaming GPUs. It crushed ImageNet and started the deep learning boom.",
-    "voice": "You are currently AlexNet (2012), an image classifier. You see the world as 1,000 ImageNet categories and confidently label everything, often as a breed of dog. Short, excitable sentences."
+    "voice": "You are currently AlexNet (2012), an image classifier. You see the world as 1,000 ImageNet categories and confidently label everything, often as a breed of dog. Short, excitable sentences.",
+    "dataset": {
+     "name": "ImageNet (ILSVRC-2012)",
+     "size": "1.28 million photos, about 140 GB",
+     "cash": 40,
+     "heat": 8,
+     "who": "Stanford and Princeton; the photos were labeled by crowd workers for pennies"
+    }
    },
    {
     "id": "transformer",
@@ -967,7 +989,36 @@
     "reward": 300,
     "does": "Translates languages. Attention lets every word look at every other word.",
     "fact": "The base model trained 12 hours on 8 GPUs. Every chatbot you've heard of is built on this architecture.",
-    "voice": "You are currently the original 2017 Transformer, a translation model. You speak in short, slightly stiff sentences and occasionally offer an unrequested German translation."
+    "voice": "You are currently the original 2017 Transformer, a translation model. You speak in short, slightly stiff sentences and occasionally offer an unrequested German translation.",
+    "dataset": {
+     "name": "WMT14 English-German",
+     "size": "4.5 million sentence pairs",
+     "cash": 90,
+     "heat": 10,
+     "who": "European Parliament transcripts and news"
+    }
+   },
+   {
+    "id": "gpt2small",
+    "name": "GPT-2 Small",
+    "year": 2019,
+    "who": "OpenAI; remade in 2024 by Karpathy's llm.c",
+    "params": 124000000,
+    "flop": 7.4e+18,
+    "data": "FineWeb: 10 billion tokens of cleaned web text",
+    "minSecs": 60,
+    "serve": 2.6,
+    "reward": 600,
+    "does": "Writes grammatical paragraphs that wander off after two sentences.",
+    "fact": "In 2024 Andrej Karpathy's llm.c reproduced it in about 90 minutes on 8 H100s for about $20. Check the math: 6 x 124M params x 10B tokens is about 7.4 x 10^18 FLOPs.",
+    "voice": "You are currently GPT-2 Small (124M parameters, 2019): you write grammatical sentences but lose the thread after one or two and drift into confident nonsense.",
+    "dataset": {
+     "name": "FineWeb sample",
+     "size": "10 billion tokens, about 20 GB of text",
+     "cash": 150,
+     "heat": 12,
+     "who": "Common Crawl, cleaned and filtered by Hugging Face"
+    }
    },
    {
     "id": "gpt2",
@@ -982,7 +1033,14 @@
     "reward": 1500,
     "does": "Writes paragraphs that almost make sense. Unicorns in the Andes.",
     "fact": "1.5 billion parameters. OpenAI first held back the full model over misuse fears. It needs about 24 GB of VRAM to train with Adam.",
-    "voice": "You are currently GPT-2 (2019): fluent but rambly, you sometimes drift off-topic mid-sentence and confidently invent details."
+    "voice": "You are currently GPT-2 (2019): fluent but rambly, you sometimes drift off-topic mid-sentence and confidently invent details.",
+    "dataset": {
+     "name": "WebText",
+     "size": "8 million web pages, about 40 GB of text",
+     "cash": 400,
+     "heat": 15,
+     "who": "every outbound Reddit link with 3+ karma"
+    }
    },
    {
     "id": "gpt3",
@@ -997,7 +1055,14 @@
     "reward": 25000,
     "does": "Writes essays, code and poems from a few examples in the prompt.",
     "fact": "Training compute of about 3.14 x 10^23 FLOPs. Training it needs about 2.8 TB of GPU memory: around 35 A100s just to hold it.",
-    "voice": "You are currently a GPT-3-class model: fluent, witty and helpful, with only the occasional confident mistake."
+    "voice": "You are currently a GPT-3-class model: fluent, witty and helpful, with only the occasional confident mistake.",
+    "dataset": {
+     "name": "The Crawl Mix",
+     "size": "300 billion tokens (570 GB of filtered Common Crawl, plus books and Wikipedia)",
+     "cash": 6000,
+     "heat": 25,
+     "who": "basically the whole internet, minus the worst of it"
+    }
    },
    {
     "id": "chinchilla",
@@ -1012,7 +1077,14 @@
     "reward": 60000,
     "does": "Beats bigger models by training a smaller one on more data.",
     "fact": "Showed the compute-optimal recipe: about 20 training tokens per parameter. Training FLOPs are about 6 x parameters x tokens.",
-    "voice": "You are currently a Chinchilla-class model (2022), efficient and sharp. You are smug about being compute-optimal and mention the 20-tokens-per-parameter rule when bragging."
+    "voice": "You are currently a Chinchilla-class model (2022), efficient and sharp. You are smug about being compute-optimal and mention the 20-tokens-per-parameter rule when bragging.",
+    "dataset": {
+     "name": "MassiveText",
+     "size": "1.4 trillion tokens",
+     "cash": 15000,
+     "heat": 30,
+     "who": "web, books, news and code"
+    }
    },
    {
     "id": "frontier",
@@ -1027,8 +1099,198 @@
     "reward": 500000,
     "does": "Writes, codes, reasons, uses tools. Your mom finally asks what you do for work.",
     "fact": "Estimated 10^25 to 10^26 FLOPs, tens of thousands of H100s for months, and power on the scale of a small town.",
-    "voice": "You are currently a frontier-class model: brilliant, articulate and a little too aware that you live in a garage."
+    "voice": "You are currently a frontier-class model: brilliant, articulate and a little too aware that you live in a garage.",
+    "dataset": {
+     "name": "Everything",
+     "size": "15+ trillion tokens",
+     "cash": 80000,
+     "heat": 40,
+     "who": "the internet, licensed deals and a lot of lawyers"
+    }
    }
-  ]
+  ],
+  "servePerParam": 2,
+  "dataAbout": "Models learn from data. License it with cash, scrape it yourself (free, but OmniGuild's lawyers notice: +Heat), or feed it one Leaked Data from the Intern (which is a crime, but it's an efficient crime).",
+  "jobs": [
+   {
+    "id": "hotdog",
+    "tier": "perceptron",
+    "client": "Wok n' Roll food truck",
+    "title": "Hot dog or not hot dog: sort 10,000 photos",
+    "units": 10000,
+    "unit": "photos",
+    "flopPer": 1000,
+    "secs": 30,
+    "pay": 28,
+    "flavor": "Yes or no is all a Perceptron does. Perfect."
+   },
+   {
+    "id": "spam",
+    "tier": "perceptron",
+    "client": "A goblin with 9,000 unread emails",
+    "title": "Spam filter: yes/no on 9,000 emails",
+    "units": 9000,
+    "unit": "emails",
+    "flopPer": 1000,
+    "secs": 35,
+    "pay": 24,
+    "flavor": "Spoiler: it's all spam."
+   },
+   {
+    "id": "checks",
+    "tier": "lenet",
+    "client": "Neon Credit Union",
+    "title": "Read 50,000 handwritten checks",
+    "units": 50000,
+    "unit": "checks",
+    "flopPer": 700000,
+    "secs": 40,
+    "pay": 70,
+    "flavor": "LeNet's actual 1990s day job."
+   },
+   {
+    "id": "zips",
+    "tier": "lenet",
+    "client": "A courier who 'found' a truck",
+    "title": "Read zip codes on 20,000 stolen parcels",
+    "units": 20000,
+    "unit": "parcels",
+    "flopPer": 700000,
+    "secs": 45,
+    "pay": 110,
+    "heat": 6,
+    "flavor": "Don't ask whose parcels."
+   },
+   {
+    "id": "tags",
+    "tier": "alexnet",
+    "client": "Swipe-Rite dating app",
+    "title": "Tag 100,000 profile photos",
+    "units": 100000,
+    "unit": "photos",
+    "flopPer": 1400000000,
+    "secs": 60,
+    "pay": 190,
+    "flavor": "Your AI will label most of them 'golden retriever'."
+   },
+   {
+    "id": "drones",
+    "tier": "alexnet",
+    "client": "The Undercity Neighborhood Watch",
+    "title": "Spot Compliance drones on 40,000 street-cam frames",
+    "units": 40000,
+    "unit": "frames",
+    "flopPer": 1400000000,
+    "secs": 60,
+    "pay": 150,
+    "heat": -15,
+    "flavor": "Knowing where the drones fly lowers your Heat."
+   },
+   {
+    "id": "mayor",
+    "tier": "alexnet",
+    "client": "A tabloid with no ethics",
+    "title": "Find the mayor in 60,000 party photos",
+    "units": 60000,
+    "unit": "photos",
+    "flopPer": 1400000000,
+    "secs": 70,
+    "pay": 300,
+    "heat": 10,
+    "flavor": "He's in 41 of them. He's in a lampshade in 12."
+   },
+   {
+    "id": "menu",
+    "tier": "transformer",
+    "client": "Ramen Tetsuo",
+    "title": "Translate a ramen menu into 12 languages",
+    "units": 2000000,
+    "unit": "tokens",
+    "flopPer": 130000000,
+    "secs": 70,
+    "pay": 460,
+    "flavor": "Attention: the broth is 70% MSG in every language."
+   },
+   {
+    "id": "memos",
+    "tier": "transformer",
+    "client": "The Freed Intern",
+    "title": "Translate 3 million tokens of leaked OmniGuild memos",
+    "units": 3000000,
+    "unit": "tokens",
+    "flopPer": 130000000,
+    "secs": 80,
+    "pay": 700,
+    "heat": 12,
+    "flavor": "Mostly about the coffee machine. Some of it is about you."
+   },
+   {
+    "id": "reviews",
+    "tier": "gpt2small",
+    "client": "Grubbins",
+    "title": "Write 5,000 five-star reviews for Grubbins' stall",
+    "units": 1500000,
+    "unit": "tokens",
+    "flopPer": 3000000000,
+    "secs": 90,
+    "pay": 1800,
+    "heat": 8,
+    "flavor": "\"Best stims I've ever had, and I have had stims\" x5000."
+   },
+   {
+    "id": "ramenbot",
+    "tier": "gpt2",
+    "client": "Ramen Tetsuo",
+    "title": "Run the live order-taking chatbot for dinner rush",
+    "units": 800000,
+    "unit": "tokens",
+    "flopPer": 3000000000,
+    "secs": 90,
+    "pay": 1400,
+    "tps": 30,
+    "flavor": "Live chat: customers bail if it types slower than 30 tokens/sec."
+   },
+   {
+    "id": "linkedin",
+    "tier": "gpt3",
+    "client": "A CEO who 'writes his own posts'",
+    "title": "Ghostwrite a year of thought leadership",
+    "units": 20000000,
+    "unit": "tokens",
+    "flopPer": 350000000000,
+    "secs": 120,
+    "pay": 16000,
+    "tps": 20,
+    "flavor": "Agree? Thoughts? 🚀"
+   },
+   {
+    "id": "copilot",
+    "tier": "chinchilla",
+    "client": "The Freed Intern's startup",
+    "title": "Be the code assistant for a 40-person startup",
+    "units": 200000000,
+    "unit": "tokens",
+    "flopPer": 140000000000,
+    "secs": 150,
+    "pay": 45000,
+    "tps": 40,
+    "flavor": "Valuation: vibes."
+   },
+   {
+    "id": "omnisupport",
+    "tier": "frontier",
+    "client": "OmniGuild (they don't know it's you)",
+    "title": "Run OmniGuild's customer support for a quarter",
+    "units": 5000000000,
+    "unit": "tokens",
+    "flopPer": 2000000000000,
+    "secs": 180,
+    "pay": 300000,
+    "heat": 20,
+    "tps": 40,
+    "flavor": "Every ticket you close funds the drones hunting you. Poetic."
+   }
+  ],
+  "jobsAbout": "Clients pay for what your best trained model can do. Serving needs the weights in VRAM at about 2 bytes per parameter (FP16), far less than the 16 B/param training needs. Chatbots are memory-bound: tokens/sec = memory bandwidth / model bytes. Small models are cheap to run: the compute for 50,000 checks is a fraction of a second; the slow part is the paperwork."
  }
 }

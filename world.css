@@ -545,3 +545,15 @@ button, input { font: inherit; }
 .w-ph-aihead small b { font: 800 11px/1.35 Inter, sans-serif; letter-spacing: 0; text-shadow: none; -webkit-text-stroke: 0; }
 @media (min-width: 761px) { #w-bar .w-tabs:not(.w-more-pop) { margin-left: auto; } }
 @media (max-width: 760px) { .w-vitals { flex: 1 1 100%; } }
+/* round 2: tap the tracker; contracts and datasets in the Lab */
+#w-track.tap { pointer-events: auto; cursor: pointer; }
+#w-track.tap:hover { filter: brightness(1.15); }
+#w-track.tap::after { content: "▸"; color: #ffd23f; font-size: 12px; margin-left: -2px; }
+.w-job .w-btn { margin-top: 6px; }
+.w-job.next { border-color: #3dff8a; box-shadow: 0 0 10px rgba(61, 255, 138, .22); }
+.w-job-run { border-color: #3dff8a; background: rgba(61, 255, 138, .08); }
+.w-lab-data { margin-top: 5px; padding: 5px 6px; border-radius: 8px; background: rgba(255, 79, 216, .08); border: 1px dashed rgba(255, 79, 216, .5); }
+.w-lab-data.ok { background: rgba(61, 255, 138, .06); border-color: rgba(61, 255, 138, .4); }
+.w-lab-dbtns { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.w-lab-dbtns .w-btn { margin-top: 0; }
+.w-lab-how p { margin: 6px 0 0; line-height: 1.45; }
