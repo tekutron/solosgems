@@ -876,3 +876,4 @@ button, input { font: inherit; }
 .w-call-row .w-btn small { display: block; font-size: 9px; font-weight: 600; opacity: .85; }
 .w-cas-tok { display: block; margin-top: 3px; font: 600 11px/1.35 "JetBrains Mono", ui-monospace, monospace; color: #9fe8ff; }
 p.w-cas-tok { text-align: center; margin: 4px 0; font-size: 13px; }
+@media (max-width: 480px) { .w-cas-tabs { grid-template-columns: repeat(2, 1fr); } }
