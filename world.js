@@ -7119,8 +7119,10 @@ const L = Math.hypot(dx, dz);
 if (L < 0.5) return;
 const near = L <= 9;
 dx /= L; dz /= L;
-const [x, y] = near ? hit.tile : aimRay(me, dx, dz, me.info.veh ? 14 : 9), key = x + "," + y;
-if (x === me.tx && y === me.ty) return;
+let [x, y] = near ? hit.tile : aimRay(me, dx, dz, me.info.veh ? 14 : 9);
+// boxed in on the straight line (junk, a corner)? let the server path you around to the pointer
+if (x === me.tx && y === me.ty) [x, y] = hit.tile;
+const key = x + "," + y;
 if (key === drag.key) return;
 drag.key = key;
 chaseAuto = false;
