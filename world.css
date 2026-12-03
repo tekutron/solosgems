@@ -557,3 +557,9 @@ button, input { font: inherit; }
 .w-lab-dbtns { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 .w-lab-dbtns .w-btn { margin-top: 0; }
 .w-lab-how p { margin: 6px 0 0; line-height: 1.45; }
+/* round 2: the RPG leftovers step back. Energy only fed Strike/Dodge (now keys only) and Renown was a D&D level. */
+.w-meter.en, #w-renown { display: none; }
+.w-vitals { padding-right: 0; justify-content: center; }
+.w-meter.hp { height: 14px; }
+.w-meter.hp span { line-height: 12px; font-size: 10px; }
+@media (max-width: 760px) { .w-vitals { padding-right: 0; } }

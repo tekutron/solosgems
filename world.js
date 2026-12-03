@@ -2599,10 +2599,17 @@ if (e.hpbar) { if (real > e.hpUntil) { e.hpbar.remove(); e.hpbar = null; } else 
 for (const e of mons.values()) {
 if (e.hpbar) { if (real > e.hpUntil || e.dead) { e.hpbar.remove(); e.hpbar = null; } else place(e.hpbar, e.pos, 1.45); }
 }
-for (const e of npcs.values()) {
-const far = Math.hypot(e.obj.position.x - cam.x, e.obj.position.z - cam.z) > 30;
+// NPC name tags: nearest first, and a tag that would sit on top of a nearer one hides
+// (no more "MoxJunkCarCourier" pileups); the hovered or tracked one always shows.
+const tagList = [];
+for (const e of npcs.values()) tagList.push([Math.hypot(e.obj.position.x - cam.x, e.obj.position.z - cam.z), e]);
+tagList.sort((u, v) => u[0] - v[0]);
+const tagBoxes = [];
+for (const [dist, e] of tagList) {
+const far = dist > 30;
 if (e.hidden || far || (battle && e !== battle.foe)) { e.tag.style.display = "none"; if (e.bubble) e.bubble.style.display = "none"; continue; }
-place(e.tag, e.obj.position, e.tagH || 1.85);
+const ts = place(e.tag, e.obj.position, e.tagH || 1.85);
+if (ts) { const w = Math.max(40, (e.tag.textContent || "").length * 7.5); if (tagBoxes.some((q) => Math.abs(q[0] - ts.x) < (q[2] + w) / 2 && Math.abs(q[1] - ts.y) < 16)) e.tag.style.display = "none"; else tagBoxes.push([ts.x, ts.y, w]); }
 if (e.bubble) { if (real > e.bubbleUntil) { e.bubble.remove(); e.bubble = null; } else place(e.bubble, e.obj.position, (e.tagH || 1.85) + 0.5); }
 }
 $("#w-compass").style.transform = `rotate(${cam.yaw}rad)`;
@@ -3610,7 +3617,7 @@ shakeCam(0.4);
 }
 bLog(esc(m.text));
 narrate(m.text);
-if (m.points) { showToast(`+${m.points} skill tree points! Open the Tree tab.`); pingTab("tree"); }
+
 }, 2600);
 queueB(() => endBattleUi(), 10);
 }
@@ -3775,7 +3782,7 @@ allTags();
 if (winMode === "supply" && lastSupply) openSupply(lastSupply);
 if (garageOpen) renderGarageUi();
 if (((hero.main && hero.main.step) || 0) !== world.step) applyWorldState();
-if (prev && (hero.tp || 0) > (prev.tp || 0)) { pingTab("tree"); showToast(`+${hero.tp - (prev.tp || 0)} skill tree point! Open the Tree tab.`); }
+
 if (prev && JSON.stringify(prev.equip) !== JSON.stringify(hero.equip)) chatter("equip", 0.5);
 if (prev && prev.gold !== hero.gold && Math.abs(hero.gold - prev.gold) > 0) pingTab("inv");
 const me = players.get(myId);
