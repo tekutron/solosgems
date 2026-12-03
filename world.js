@@ -16,7 +16,7 @@ const MODS = [["atk", "Attack"], ["dmg", "Damage"], ["def", "Defense"], ["fish",
 
 let MAP = null, LOOT = null, ITEMS = {};
 let ws = null, myId = 0, hero = null, tickMs = 600, xpTable = [0, 0], online = 0;
-let account = null, wantClose = false, retry = 0, connected = false;
+let account = null, saveQuit = false, wantClose = false, retry = 0, connected = false;
 const params = new URLSearchParams(location.search);
 
 // ---------- storage helpers (a private window may block these) ----------
@@ -5017,6 +5017,7 @@ districtBanner(m.name, m.c);
 if (m.intro) narrate(m.intro);
 return;
 case "kicked": wantClose = true; game(m.why); return;
+case "saved": if (saveQuit) { wantClose = true; try { ws.close(1000, "quit"); } catch (e) {} location.reload(); } else game("Saved."); return;
 case "pong": return;
 }
 }
@@ -7951,6 +7952,21 @@ if (e.key !== "Tab") { e.stopImmediatePropagation(); if (e.key !== "Enter" && e.
 }, true);
 for (const id of ["#w-look-trl", "#w-start-trl"]) { const b = $(id); if (b) b.addEventListener("click", () => trlStart(id === "#w-look-trl" ? "builder" : "start")); }
 $("#w-trl-again").addEventListener("click", () => { $("#w-settings").hidden = true; trlStart("menu"); });
+// Save & quit: the server writes the hero now, then we go back to the start screen.
+// (It also autosaves every few seconds and when the tab closes.)
+$("#w-savequit").addEventListener("click", () => {
+if (!connected) return location.reload();
+saveQuit = true;
+$("#w-savequit").textContent = "Saving...";
+send({ t: "save" });
+setTimeout(() => location.reload(), 2500); // saved or not, the tab-close save still runs
+});
+$("#w-logout").addEventListener("click", async () => {
+if (connected) send({ t: "save" });
+try { await fetch("/api/account/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {}
+wantClose = true;
+location.reload();
+});
 if (params.has("dbg")) window.__w.trl = { start: (c) => trlStart(c || "menu"), seek: (t) => { TRL.t = t; TRL.vo = TRL_VO.findIndex((v) => v[0] >= t); if (TRL.vo < 0) TRL.vo = TRL_VO.length; }, pause: (v) => { TRL.paused = !!v; }, get t() { return TRL.t; }, get shot() { return TRL.shot; }, get on() { return TRL.on; } };
 
 // ---------- ambient life: pedestrians and steam ----------
@@ -8427,6 +8443,7 @@ try {
 const r = await fetch("/api/account/me", { credentials: "same-origin" });
 const j = await r.json();
 account = j && j.user;
+$("#w-logout").hidden = !account;
 } catch (e) {}
 let needAcct = false;
 const who = $("#w-start-who");

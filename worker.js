@@ -4503,6 +4503,10 @@ this.send(p, { t: "nopath" });
 }
 return;
 }
+case "save":
+this.save(p);
+this.send(p, { t: "saved" });
+return;
 case "stop":
 this.stopAct(p);
 p.path = [];
