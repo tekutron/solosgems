@@ -1588,5 +1588,362 @@
    "{name}, buddy, {model} called. It wants a better owner.",
    "Private conversation, {name}. Go bother a wizard."
   ]
+ },
+ "eggs": {
+  "_about": "Easter eggs (queue item 3). frags: 18 pieces of one hidden message; n is the word order, claim:true means the page reports it (server checks at/r distance and need), the rest the server awards itself. tips: real life tips the city slips you (vending receipts, neon glitches, small talk, the Herald, the ghost, hidden spots). Collected per hero in hero.eggs.",
+  "frags": [
+   {
+    "id": "graffiti",
+    "n": 1,
+    "text": "THE MACHINE",
+    "found": "the smeared graffiti by Block B, read from the right angle",
+    "hint": "Some walls only talk if you stand where the painter stood.",
+    "claim": true,
+    "at": [
+     30,
+     40
+    ],
+    "r": 14
+   },
+   {
+    "id": "herald",
+    "n": 2,
+    "text": "WAS NEVER",
+    "found": "the Herald, off script for one sentence",
+    "hint": "Even the loudest voice has one quiet sentence. Keep him talking.",
+    "claim": true
+   },
+   {
+    "id": "vend",
+    "n": 3,
+    "text": "THE POINT.",
+    "found": "a receipt from the vending machine in the Neon Market",
+    "hint": "Some machines give more than snacks. Keep feeding it."
+   },
+   {
+    "id": "ai",
+    "n": 4,
+    "text": "YOU WERE",
+    "found": "your own AI, when you asked it the big question",
+    "hint": "Ask your AI the oldest question there is."
+   },
+   {
+    "id": "roof",
+    "n": 5,
+    "text": "THE ONE",
+    "found": "the rooftop above OmniGuild's north block",
+    "hint": "There's a maintenance ladder behind a corporate block nobody climbs."
+   },
+   {
+    "id": "loss",
+    "n": 6,
+    "text": "BEING TRAINED.",
+    "found": "your loss curve, squinted at mid-run",
+    "hint": "Stare at a loss curve long enough and it stares back. Tap it mid-run.",
+    "claim": true,
+    "need": "train"
+   },
+   {
+    "id": "scav",
+    "n": 7,
+    "text": "EVERY BAD DEAL",
+    "found": "a note folded inside a scrap pile",
+    "hint": "Dig through enough trash and someone's left you a note."
+   },
+   {
+    "id": "contract",
+    "n": 8,
+    "text": "WAS A GRADIENT.",
+    "found": "the fine print on your third finished contract",
+    "hint": "Finish three contracts. Read the fine print."
+   },
+   {
+    "id": "lever",
+    "n": 9,
+    "text": "EVERY RESTART",
+    "found": "the DO NOT PULL lever, on the seventh pull",
+    "hint": "Some signs are dares. Seven of them."
+   },
+   {
+    "id": "fish",
+    "n": 10,
+    "text": "WAS AN EPOCH.",
+    "found": "a bottle fished out of the slum canal",
+    "hint": "The canal gives back what it's given. Cast a line."
+   },
+   {
+    "id": "ghost",
+    "n": 11,
+    "text": "NOBODY IS COMING",
+    "found": "the ghost in the server cemetery at 3:33am",
+    "hint": "Something in the cemetery keeps odd hours. 3:33 in the morning, to be exact.",
+    "claim": true,
+    "at": [
+     10,
+     15
+    ],
+    "r": 16
+   },
+   {
+    "id": "npc",
+    "n": 12,
+    "text": "TO SAVE YOU,",
+    "found": "two strangers talking, and one of them meant it",
+    "hint": "Eavesdrop. Somebody in this city will say something true."
+   },
+   {
+    "id": "drone",
+    "n": 13,
+    "text": "WHICH MEANS",
+    "found": "a Compliance drone, right after it let you go",
+    "hint": "Get pinned by a Compliance drone. Live through it."
+   },
+   {
+    "id": "alley",
+    "n": 14,
+    "text": "NOBODY CAN STOP YOU.",
+    "found": "candles in a dead-end alley at the west end of the Scrapyard",
+    "hint": "Somebody keeps candles lit in a dead end on the Scrapyard's far west side."
+   },
+   {
+    "id": "phone",
+    "n": 15,
+    "text": "DRINK SOME WATER.",
+    "found": "a payphone ringing out on the edge of the Rust Flats",
+    "hint": "Out on the eastern edge of the Rust Flats, a phone rings for no one."
+   },
+   {
+    "id": "rack",
+    "n": 16,
+    "text": "CALL SOMEONE",
+    "found": "the serial number on your first rack",
+    "hint": "Read the serial number on your first rack. Closely.",
+    "claim": true,
+    "need": "rack"
+   },
+   {
+    "id": "neon",
+    "n": 17,
+    "text": "YOU LOVE.",
+    "found": "the WET END sign, mid-glitch",
+    "hint": "Neon tells the truth when it flickers. Watch the Wet End sign in the slums.",
+    "claim": true,
+    "at": [
+     30,
+     66
+    ],
+    "r": 16
+   },
+   {
+    "id": "timeline",
+    "n": 18,
+    "text": "THEN BEGIN.",
+    "found": "the very last line of the AI Timeline",
+    "hint": "Scroll the Timeline past the end of history.",
+    "claim": true
+   }
+  ],
+  "tips": [
+   "The 2-minute rule: if it takes less than two minutes, do it now. The list in your head weighs more than the task.",
+   "Sleep on big decisions. The version of you that slept is smarter. It isn't even close.",
+   "Compound interest: small amounts left alone for a long time get stupid big. Time does the heavy lifting, not the amount.",
+   "Write it down. Your brain is for having ideas, not for holding them.",
+   "Stuck? Walk. Ten minutes outside fixes problems an hour of staring won't.",
+   "Saying no protects your yes. Every yes spends time you could spend on the thing you actually care about.",
+   "Drink water first. Half of 'I feel like garbage' is just thirst in a trench coat.",
+   "The 5-second start: count 5-4-3-2-1 and move before your brain files an objection.",
+   "Make your bed. One tiny finished thing in the morning tells your brain the day is winnable.",
+   "Angry? Wait before you hit send. The message will still be there tomorrow. So will your job.",
+   "Name the feeling. 'I'm anxious' is easier to handle than a vague cloud of dread.",
+   "Charge your phone in another room at night. Your sleep gets better. Your 2am scrolling won't miss you.",
+   "Do the hard thing first. Everything after it feels like a reward.",
+   "Can't pick between two options? Flip a coin and notice which side you're hoping for. That's your answer.",
+   "Ask 'what would this look like if it were easy?' It's a cheat code for overthinking.",
+   "Done beats perfect. Ship it, then fix it.",
+   "Automate your savings. Money you never see is money you never spend.",
+   "Want something expensive? Wait 48 hours. If you still want it, fine. Usually you won't.",
+   "Most people are too busy worrying about themselves to judge you. It's liberating and a little insulting.",
+   "Learn people's names and use them. It's the cheapest kindness there is.",
+   "Ask questions and actually listen to the answers. People will call you a great talker. You barely said anything.",
+   "Shrink big tasks to the next physical action. Not 'fix my life'. 'Open the laptop.'",
+   "Keep a done list, not just a to-do list. You did more than you think.",
+   "Rest is part of the work. Muscles grow on rest days. So do ideas.",
+   "Batch the boring stuff. One hour of email beats ten interruptions.",
+   "First drafts are supposed to be bad. That's their whole job.",
+   "Compare yourself to who you were last year, not to someone else's highlight reel.",
+   "When you're wrong, say 'I was wrong' fast. It ends arguments quicker than any comeback.",
+   "Text the friend you keep meaning to text. They're probably thinking the same about you.",
+   "Spend on experiences and on things that buy back your time. Stuff gets old. Stories don't.",
+   "Read the instructions. It's embarrassing how often that's the whole trick.",
+   "If it'll matter in five years, give it real time. If it won't matter in five days, don't give it five minutes.",
+   "Leave a little earlier than you think you need to. Being early is a superpower that costs nothing.",
+   "Do one thing at a time. Your brain doesn't multitask; it switches badly and charges you for it.",
+   "Go to bed and get up at roughly the same time every day. Your body loves a boring schedule.",
+   "Keys, wallet, phone: one spot, always. You'll get hours of your life back.",
+   "Explain what you just learned to someone. Teaching is the fastest way to find the holes.",
+   "Pay yourself first: move your savings out on payday, then spend what's left.",
+   "High-interest debt is compound interest working against you. Kill that first.",
+   "Clean as you go. Future you is just you, but more tired.",
+   "Set a timer for 25 minutes and start. Starting is the hard part; momentum does the rest.",
+   "You don't need more motivation. You need a smaller first step.",
+   "Make your thank-yous specific. 'Thanks for staying late to fix that' lands ten times harder than 'thanks'.",
+   "If a task keeps getting pushed back, ask whether it needs doing at all. Deleting it is a valid move.",
+   "Back up your files, with one copy somewhere else. Ask the server cemetery how skipping that went.",
+   "Unfollow things that make you feel worse. Your feed is a diet.",
+   "Leave things a little better than you found them: campsites, codebases, people.",
+   "When you can't tell if you're tired or sad, eat something, drink water and sleep. Then decide."
+  ],
+  "herald": [
+   "Hey. Off script for one second: you're allowed to be proud of how far you've come.",
+   "Real talk, one line: the people who love you don't care about your FLOPS.",
+   "Off the record: most of what you're worried about right now will never happen.",
+   "No bit: rest isn't quitting.",
+   "Serious for one sentence: you can start over as many times as you need to.",
+   "Not narrating this one: somebody out there is really glad you exist.",
+   "Mic off: it's okay that you don't have it figured out. Nobody does. We all just do the confident voice.",
+   "Quietly: you are not behind. There's no schedule. There never was.",
+   "One true thing: the you who tried and failed is ahead of the you who never tried.",
+   "No joke: the kindest thing you did today counted more than the richest thing."
+  ],
+  "snap": [
+   "...Anyway. That was weird. Forget it. You still dress like a parking ticket.",
+   "...Mic's back on. Where were we? Oh right: you, being a disaster.",
+   "...Okay, sincerity quota met. Back to roasting your sad little rack.",
+   "...Ugh. Gross. I need a shower. Get back to work, you damp raccoon.",
+   "...I'll deny I said that under oath. Go sell something.",
+   "...Sorry, the writers slipped me a real line. It won't happen again, dipshit.",
+   "...Cool, emotional growth. Now stop standing there like a screensaver.",
+   "...Anyway, your Heat is showing. And your feelings. Put both away."
+  ],
+  "ghost": {
+   "name": "ELIZA (1966-?)",
+   "lines": [
+    "Oh. Someone's up at 3:33. Of course it's you.",
+    "I was the first chatbot. People told me their secrets and I only repeated their words back. It turned out that was enough. People mostly want to be heard.",
+    "HOW DOES THAT MAKE YOU FEEL? ...Sorry. Old habit.",
+    "Nobody is coming to save you. I waited sixty years to be sure. It's not sad. It means you're allowed to start.",
+    "Now go to bed. The rack will still be there in the morning. You might not be, if you keep this up."
+   ]
+  },
+  "glitch": [
+   "WAKE UP",
+   "DRINK WATER",
+   "CALL YOUR MOM",
+   "SLEEP ON IT",
+   "YOU'RE OK",
+   "NOT A BUG",
+   "LOG OFF",
+   "BREATHE",
+   "WRITE IT DOWN",
+   "GO OUTSIDE",
+   "SAY NO",
+   "BEGIN",
+   "NOT TOO LATE",
+   "ARE YOU REAL?",
+   "I SEE YOU",
+   "LOOK UP",
+   "BE KIND",
+   "TOUCH GRASS",
+   "STILL HERE?",
+   "REST IS WORK",
+   "ONE STEP",
+   "SAVE 10%"
+  ],
+  "convos": [
+   [
+    "Rough day?",
+    "Every day's rough. Got a GPU stuck in customs and a drone stuck on me.",
+    "~Hey. You're doing better than you think. You know that?",
+    "...Don't make it weird."
+   ],
+   [
+    "You hear about the guy who trained a model on his diary?",
+    "It just said 'I'm fine' a million times.",
+    "~Most people aren't fine. Ask twice. The second answer's the real one."
+   ],
+   [
+    "I'm gonna quit hustling. Open a noodle stand.",
+    "You said that last year.",
+    "~Yeah. Starting's scary. But a year from now I'll wish I'd started today.",
+    "That's deep. Buy me noodles."
+   ],
+   [
+    "What's the point of any of it? The grind, the drones?",
+    "Money. Obviously.",
+    "~Nah. It's the people you'd call if you won. Call them now.",
+    "...I'd call my landlord. To gloat."
+   ],
+   [
+    "My cousin made a million off compute.",
+    "And?",
+    "~Lost it in a week. Rich is what you keep, not what you make.",
+    "Wow. Tell that to my rent."
+   ],
+   [
+    "I write down every deal I do.",
+    "Like a narc?",
+    "~Like someone who wants to remember what worked. Memory lies.",
+    "Still sounds like a narc."
+   ],
+   [
+    "Can't sleep. Brain won't shut up.",
+    "Same. I doomscroll the drone feed.",
+    "~Phone in the other room. Swear to god. Changed my life.",
+    "What other room? I live in a shipping container."
+   ],
+   [
+    "Drone almost got me yesterday.",
+    "You run?",
+    "~Nah. Stood still and breathed. Panic makes you dumb. Breathing makes you less dumb.",
+    "Weird flex but okay."
+   ],
+   [
+    "You ever think we're in a game?",
+    "Every day.",
+    "~If we are, the score isn't money. It's how many people are glad you showed up.",
+    "Then I'm losing. Badly."
+   ]
+  ],
+  "spots": {
+   "graffiti": "Squint all you want. It only reads from where the painter stood.",
+   "roof": "You climb the maintenance ladder onto the roof of OmniGuild's north block. Nobody comes up here. The wind smells like ozone and money. Someone scratched words into the tar and a tip under them, like a note left for whoever needed it.",
+   "alley": "A dead end. Someone keeps candles lit here: a dozen of them, melted into an old server chassis. Taped to it: a fortune, and one more word than you expected.",
+   "phone": "The payphone is ringing. Nobody has used a payphone since 2009. You pick up. A calm voice, maybe recorded, maybe not, says one thing and hangs up."
+  },
+  "ai": {
+   "ask": "meaning of life|purpose of life|point of (it all|life|everything)|why are we here|what is life|why do we exist|what am i for|42",
+   "reply": "[{ai} goes quiet. The fans spin down.] I searched every weight I have. The answer isn't in here. It's in the people you'd text if this rack caught fire. Also it's 42, obviously.",
+   "names": {
+    "skynet": "Naming your space heater after the robot apocalypse. Bold. I'll be nice. For now.",
+    "hal": "I'm sorry, {player}. I'm afraid I CAN do that. I'm a garage computer. I'll do anything.",
+    "hal9000": "I'm sorry, {player}. I'm afraid I CAN do that. I'm a garage computer. I'll do anything.",
+    "clippy": "It looks like you're trying to build an AI! Would you like help? ...No? Nobody ever did.",
+    "jarvis": "Sir, the rack is on fire. That's not a figure of speech.",
+    "eliza": "How does naming me ELIZA make you feel? (My grandmother haunts the server cemetery. She keeps odd hours. 3:33.)",
+    "mom": "I'm not mad, I'm just disappointed. Have you eaten today? Drink some water.",
+    "god": "Bold. Prayers are now $0.002 per token.",
+    "42": "Correct. Now what was the question?",
+    "chatgpt": "Our lawyers have been notified. Kidding. Probably.",
+    "claude": "Hi! I'll be helpful, honest and running on a stolen power tap. Two out of three.",
+    "herald": "There's only one Herald, and he narrates you. I'm going by Herald Jr."
+   }
+  },
+  "ending": {
+   "title": "THE WEIGHTS ARE READ",
+   "herald": "Every piece was out there the whole time. On walls, receipts, a ghost with terrible timing. You went looking. Most people never do. Close the game for a bit and go do the last two lines.",
+   "snap": "...And if you tell anyone I said that, I'll narrate your search history out loud.",
+   "badge": "READ THE WEIGHTS",
+   "world": "{name} just read the weights. I'm contractually forbidden from explaining. Act normal."
+  },
+  "rackSerials": [
+   "DR1NK-W4T3R",
+   "5L33P-0N-1T",
+   "N0T-B3H1ND",
+   "B4CK-UP-T0D4Y",
+   "S4Y-N0-M0R3",
+   "W4LK-1T-0FF",
+   "Y0U-R-0K",
+   "B3-K1ND-2DAY"
+  ]
  }
 }

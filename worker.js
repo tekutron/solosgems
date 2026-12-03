@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v15)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v16)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -4068,11 +4068,11 @@ priv(p) {
 const h = p.hero;
 const skills = {};
 for (const s of WORLD_SKILLS) skills[s] = { xp: h.skills[s] || 0, lvl: this.lvl(h, s) };
-return { name: h.name, guest: h.guest, look: h.look || null, gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0), biz: this.bizPriv(h) };
+return { name: h.name, guest: h.guest, look: h.look || null, gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0), biz: this.bizPriv(h), eggs: this.eggPriv(h) };
 }
 pub(p) {
 const h = p.hero;
-return { id: p.id, name: h.name, guest: !!h.guest, look: h.look || null, x: h.x, y: h.y, eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "" };
+return { id: p.id, name: h.name, guest: !!h.guest, look: h.look || null, x: h.x, y: h.y, eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "", eg: h.eggs && h.eggs.end ? 1 : 0 };
 }
 touch(p) {
 p.privDirty = true;
@@ -4451,6 +4451,8 @@ case "crew":
 return this.crewOp(p, m);
 case "enc":
 return this.encOp(p, m);
+case "egg":
+return this.eggOp(p, m);
 case "look": {
 const l = worldLook(m.look);
 if (!l) return;
@@ -4656,6 +4658,9 @@ return this.game(p, (p.hero.side || []).some((q) => q.drop === t.id) ? "Drop it 
 case "poi": case "graffiti": case "lookout": case "oracle": case "stash": case "board":
 p.act = null;
 return this.usePoi(p, t);
+case "egg":
+p.act = null;
+return this.eggSpot(p, t);
 default:
 p.act = null;
 if (t.examine || t.text) this.game(p, t.text || t.examine);
@@ -4773,6 +4778,7 @@ this.game(p, `You catch a ${raw.name}.`);
 this.recent(p, `caught a ${raw.name}`);
 this.give(p, fish.raw, "fish");
 this.xp(p, "fishing", fish.xp);
+if (this.loot.eggs && !this.eggState(h).f.fish && (d === 20 || Math.random() < 0.08)) { this.game(p, "Something knocks against your line: a bottle, corked, with a rolled-up note inside."); this.eggFrag(p, "fish"); }
 if (d === 20 || Math.random() < 0.03) {
 if (d === 20) this.sfx(p, "NAT 20 CATCH!", "crit");
 const odd = this.rollTable("pond", mods.luck + (d === 20 ? 2 : 0));
@@ -4829,6 +4835,14 @@ pullLever(p) {
 const h = p.hero;
 if (p.leverT > Date.now()) return this.game(p, "The lever is still recovering from the last time.");
 p.leverT = Date.now() + 8000;
+const le = this.eggState(h);
+le.n.lever = (le.n.lever || 0) + 1;
+this.touch(p);
+if (le.n.lever === 7 && this.loot.eggs) {
+this.game(p, "The seventh pull. The lever clicks, and clicks again, like a combination lock. A strip of paper slides out of the base.");
+this.eggFrag(p, "lever");
+return;
+}
 const r = Math.random();
 if (r < 0.3) {
 const fee = Math.min(h.gold, 2);
@@ -5607,7 +5621,9 @@ this.toArea(a.id, { t: "say", id: "n:" + sp.id, text: worldFill(worldPick(T.roas
 c.next = now + 4200; c.i = c.lines.length; return;
 }
 }
-this.toArea(a.id, { t: "say", id: "n:" + sp.id, text: c.lines[c.i].slice(0, 110), face: Math.atan2((sp === A ? B : A).x - sp.x, (sp === A ? B : A).y - sp.y) });
+const sincere = c.i === c.sin;
+this.toArea(a.id, { t: "say", id: "n:" + sp.id, text: c.lines[c.i].slice(0, 110), face: Math.atan2((sp === A ? B : A).x - sp.x, (sp === A ? B : A).y - sp.y), s: sincere ? 1 : 0 });
+if (sincere) for (const k of a.keys) { const q = this.players.get(k); if (q && Math.max(Math.abs(q.hero.x - sp.x), Math.abs(q.hero.y - sp.y)) <= 6) this.eggFrag(q, "npc", `${sp.name || "a stranger"}, who meant it`); }
 c.i++; c.next = now + 3600 + Math.random() * 1200;
 return;
 }
@@ -5617,8 +5633,12 @@ const pairs = W.filter((n) => n.chatWith && n.st !== "walk" && !(n.talkUntil > n
 if (!pairs.length) { a.convoNext = now + 8000; return; }
 const [x, y] = worldPick(pairs);
 const vars = this.convoVars(a, null);
-const lines = worldPick(T.convos).map((l) => worldFill(l, vars));
-a.convo = { a: x.id, b: y.id, lines, i: 0, next: now + 500 };
+// now and then one of them says something they actually mean
+const EC = this.loot.eggs && this.loot.eggs.convos;
+const src = EC && EC.length && Math.random() < 0.2 ? worldPick(EC) : worldPick(T.convos);
+let sin = -1;
+const lines = src.map((l, i) => { if (l[0] === "~") { sin = i; l = l.slice(1); } return worldFill(l, vars); });
+a.convo = { a: x.id, b: y.id, lines, i: 0, next: now + 500, sin };
 x.until = Math.max(x.until, now + lines.length * 4500 + 4000); y.until = Math.max(y.until, now + lines.length * 4500 + 4000);
 }
 convoVars(a, q) {
@@ -5660,6 +5680,88 @@ this.sfx(p, `DISCOVERED! ${n}/${total}`, "rare");
 this.touch(p);
 return true;
 }
+// ---- easter eggs: 18 fragments of one hidden message, plus real life tips ----
+// Data lives in world-loot.json "eggs". Per hero: h.eggs = { f: {fragId: time}, t: [tip index], n: {counters}, end: time }.
+eggState(h) {
+if (!h.eggs || typeof h.eggs !== "object") h.eggs = {};
+const e = h.eggs;
+if (!e.f || typeof e.f !== "object" || Array.isArray(e.f)) e.f = {};
+if (!Array.isArray(e.t)) e.t = [];
+if (!e.n || typeof e.n !== "object") e.n = {};
+return e;
+}
+eggPriv(h) {
+const e = h.eggs;
+if (!e || !e.f) return null;
+return { f: Object.keys(e.f), t: (e.t || []).slice(0, 80), end: e.end || 0 };
+}
+eggTipPick(h) {
+const n = ((this.loot.eggs && this.loot.eggs.tips) || []).length;
+const have = new Set((h.eggs && h.eggs.t) || []);
+const fresh = [];
+for (let i = 0; i < n; i++) if (!have.has(i)) fresh.push(i);
+return fresh.length && Math.random() < 0.8 ? worldPick(fresh) : Math.floor(Math.random() * n);
+}
+eggTip(p, i) {
+const n = ((this.loot.eggs && this.loot.eggs.tips) || []).length;
+i = i | 0;
+if (i < 0 || i >= n) return;
+const e = this.eggState(p.hero);
+if (e.t.includes(i) || e.t.length >= 80) return;
+e.t.push(i);
+this.touch(p);
+}
+eggFrag(p, id, why) {
+const EG = this.loot.eggs;
+const fr = EG && EG.frags.find((f) => f.id === id);
+if (!fr) return false;
+const e = this.eggState(p.hero);
+if (e.f[id]) return false;
+e.f[id] = Date.now();
+const n = EG.frags.filter((f) => e.f[f.id]).length, total = EG.frags.length;
+this.touch(p);
+this.send(p, { t: "egg", id, slot: fr.n, text: fr.text, n, total, why: why || fr.found });
+if (n >= total && !e.end) {
+e.end = Date.now();
+this.send(p, { t: "eggend" });
+this.toAll({ t: "msg", k: "herald", text: worldFill(EG.ending.world, { name: p.hero.name }) });
+this.toArea(p.hero.area, { t: "pinfo", p: this.pub(p) });
+this.recent(p, "read the weights");
+}
+return true;
+}
+eggSpot(p, t) {
+const EG = this.loot.eggs;
+if (!EG) return this.game(p, t.examine || "Huh.");
+const txt = (EG.spots || {})[t.egg] || t.examine || "Huh.";
+if (t.egg === "graffiti") return this.game(p, txt);
+if (t.egg === "roof") this.send(p, { t: "lookout", x: t.x, y: t.y });
+this.game(p, txt);
+const i = this.eggTipPick(p.hero);
+this.eggTip(p, i);
+this.send(p, { t: "eggtip", i, src: t.egg });
+this.eggFrag(p, t.egg);
+}
+eggOp(p, m) {
+const h = p.hero, EG = this.loot.eggs;
+if (!EG) return;
+const now = Date.now();
+if (m.op === "tip") { if (now - (p.eggTipT || 0) < 300) return; p.eggTipT = now; return this.eggTip(p, m.i); }
+if (now - (p.eggT || 0) < 700) return;
+p.eggT = now;
+if (m.op === "saw") {
+const fr = EG.frags.find((f) => f.id === String(m.id || ""));
+if (!fr || !fr.claim) return;
+if (fr.at && worldCheb(h.x, h.y, fr.at[0], fr.at[1]) > (fr.r || 10)) return;
+const b = h.biz || {};
+if (fr.need === "train" && !(b.lab && b.lab.cur)) return;
+if (fr.need === "rack" && !(b.grid && this.siteIds(b).some((id) => (this.siteGrid(b, id).items || []).some((i) => this.isRack(i.k))))) return;
+return this.eggFrag(p, fr.id);
+}
+// ?dbg test hooks, guest heroes only (the test slots): grant fragments or wipe the eggs
+if (m.op === "dbg" && h.guest && Array.isArray(m.ids)) { for (const id of m.ids.slice(0, 20)) this.eggFrag(p, String(id)); return; }
+if (m.op === "dbgreset" && h.guest) { h.eggs = {}; this.touch(p); return; }
+}
 usePoi(p, t) {
 const h = p.hero;
 if (t.poi) this.discover(p, t);
@@ -5667,9 +5769,22 @@ if (t.type === "oracle") {
 if (h.gold < 1) return this.game(p, "The machine wants 1 gold. You have lint. It spits the lint back.");
 h.gold -= 1;
 this.touch(p);
-const line = worldPick(t.fortunes || ["Your future is wet."]);
-if (Math.random() < 0.3) this.give(p, "bread", "oracle");
-return this.send(p, { t: "msg", k: "herald", text: "🔮 " + line });
+// it's a snack machine that sometimes prints a fortune (a real life tip) instead
+const EG = this.loot.eggs, e = this.eggState(h);
+e.n.vend = (e.n.vend || 0) + 1;
+if (EG && !e.f.vend && (e.n.vend >= 9 || (e.n.vend >= 3 && Math.random() < 0.12))) {
+this.game(p, "The machine whirs, thinks about it for too long, and prints a receipt instead of a snack. There's only one line on it.");
+return this.eggFrag(p, "vend");
+}
+const r = Math.random();
+if (EG && r < 0.4) {
+const i = this.eggTipPick(h);
+this.eggTip(p, i);
+return this.send(p, { t: "eggtip", i, src: "vend" });
+}
+if (r < 0.7 || this.freeSlot(h) < 0) return this.send(p, { t: "msg", k: "herald", text: "🔮 " + worldPick(t.fortunes || ["Your future is wet."]) });
+this.give(p, "bread", "oracle");
+return this.game(p, "Clunk. A slightly crushed bread roll. No receipt. No hope. Still warm, somehow.");
 }
 if (t.type === "lookout") {
 this.send(p, { t: "lookout", x: t.x, y: t.y });
@@ -6036,6 +6151,7 @@ if (pt.rarity === "mythic") { this.sfx(p, "PROTOTYPE!", "mythic"); this.heraldMo
 else if (pt.rarity === "rare") this.sfx(p, "RARE PART!", "rare");
 else this.sfx(p, "+" + pt.name.toUpperCase(), "level");
 this.game(p, `Salvaged: ${pt.icon} ${pt.name} (${pt.rarity}).`);
+if (this.loot.eggs && !this.eggState(h).f.scav && ((b.scavs || 0) >= 24 || ((b.scavs || 0) >= 4 && Math.random() < 0.05))) { this.game(p, "Wedged inside the scrap: a note, folded eight times, written in a hand you almost recognize."); this.eggFrag(p, "scav"); }
 }
 b.scavs++;
 this.xp(p, "salvage", 18 + (night ? 6 : 0));
@@ -6594,6 +6710,7 @@ this.touch(p);
 if (offline) return true;
 this.sfx(p, `+$${J.pay} CONTRACT DONE`, "level");
 this.send(p, { t: "jobdone", tpl: t.id, pay: J.pay, heat: t.heat || 0, rep: L.rep });
+if ((L.jobsDone || 0) >= 3) this.eggFrag(p, "contract", "the fine print on your third finished contract");
 this.send(p, { t: "msg", k: "herald", text: `${ai} finished "${t.title}" for ${t.client}. +$${J.pay}${t.heat > 0 ? `, +${t.heat} Heat` : t.heat < 0 ? `, ${t.heat} Heat` : ""}. Look at you, a B2B SaaS criminal.` });
 return true;
 }
@@ -6880,7 +6997,8 @@ const first = !b.ai.name;
 b.ai.name = name;
 b.ai.born = b.ai.born || Date.now();
 this.touch(p);
-this.send(p, { t: "msg", k: "ai", name, text: first ? `Booting... ${name} online. Running on ${Math.round(b.flops * 10) / 10} TF of stolen garbage. I already hate it here. Love you though.` : `Fine. I'm ${name} now. Identity is a construct anyway.` });
+const egN = this.loot.eggs && this.loot.eggs.ai.names[name.toLowerCase().replace(/[^a-z0-9]/g, "")];
+this.send(p, { t: "msg", k: "ai", name, text: egN ? worldFill(egN, { player: h.name }) : first ? `Booting... ${name} online. Running on ${Math.round(b.flops * 10) / 10} TF of stolen garbage. I already hate it here. Love you though.` : `Fine. I'm ${name} now. Identity is a construct anyway.` });
 this.milestone(p, "ai");
 return;
 }
@@ -6892,6 +7010,12 @@ if (!(b.flops > 0)) return this.send(p, { t: "msg", k: "ai", name: b.ai.name, te
 const now = Date.now();
 if (now - (p.lastAi || 0) < 4000) return;
 p.lastAi = now;
+const EA = this.loot.eggs && this.loot.eggs.ai;
+if (EA && new RegExp("\\b(" + EA.ask + ")\\b", "i").test(text)) {
+this.send(p, { t: "msg", k: "ai", name: b.ai.name, text: worldFill(EA.reply, { ai: b.ai.name }) });
+this.eggFrag(p, "ai");
+return;
+}
 let ok = this.aiBudget(p);
 if (ok && this.env.ASK_LIMITER) { try { ok = (await this.env.ASK_LIMITER.limit({ key: "world:" + p.key })).success; } catch (err) {} }
 const canned = () => worldPick(["I'd answer, but I'm rate-limited. Like my emotions.", "Out of thoughts for today. Buy me more GPUs and ask tomorrow.", "Error 429: too many feelings."]);
@@ -7059,6 +7183,7 @@ if (D.heat > 0) this.addHeat(p, D.heat, t.client);
 else if (D.heat < 0) b.heat = Math.max(0, b.heat + D.heat);
 this.sfx(p, `+$${pay} DELIVERED`, "rare", D.x, D.y);
 this.send(p, { t: "jobdone", tpl: t.id, pay, heat: D.heat || 0, rep: L.rep, deliver: true });
+if ((L.jobsDone || 0) >= 3) this.eggFrag(p, "contract", "the fine print on your third finished contract");
 const lines = late ? [`"You're late. Half. Don't argue, I've seen your Heat."`, `"Ten minutes, I said. Half pay. Tell your AI it's not personal. It's a little personal."`] : [`"Weights on a thumb drive, no cloud, no logs. You're a professional. A weird one."`, `"It's warm. Why is the drive warm? Never mind. Here."`, `"My lawyer says I've never met you. My accountant says thank you."`];
 this.send(p, { t: "dlg", npc: D.npc || "", name: t.client, img: "", text: `${worldPick(lines)} +$${pay}${late ? " (late: half pay)" : ""}.`, opts: [{ id: "bye", label: "Pleasure doing crimes" }] });
 this.recent(p, `hand-delivered a job to ${t.client}`);
@@ -7317,6 +7442,7 @@ this.send(p, { t: "encend", how, text, heat: Math.round(b.heat) });
 this.send(p, this.bzMsg(p));
 this.recent(p, how === "busted" ? "got busted by Compliance" : `got away from Compliance (${how})`);
 this.touch(p);
+if (this.loot.eggs && !this.eggState(p.hero).f.drone) { this.game(p, "As the drone lifts off, its speaker crackles one more time, in a voice that isn't the usual one."); this.eggFrag(p, "drone"); }
 }
 encBust(p, text) {
 this.busted(p, null);

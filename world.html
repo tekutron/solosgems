@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=fe42352e">
+<link rel="stylesheet" href="world.css?v=4fa0aa75">
 </head>
 <body>
 <div id="w-root">
@@ -85,6 +85,7 @@
         <button type="button" data-ph="ai">AI Lab</button>
         <button type="button" data-ph="crew">Crew</button>
         <button type="button" data-ph="news">News</button>
+        <button type="button" data-ph="egg" class="w-ph-egg" hidden title="You found something">???</button>
       </div>
       <div id="w-phone"></div>
     </div>
@@ -182,6 +183,9 @@
   <div id="w-menu" hidden></div>
   <div id="w-tip" hidden></div>
   <div id="w-toast" hidden></div>
+  <div id="w-egg-pop" hidden aria-live="polite"></div>
+  <div id="w-egg-tip" hidden aria-live="polite"></div>
+  <section id="w-egg-end" hidden role="dialog" aria-modal="true" aria-label="The weights are read"></section>
 
   <section id="w-look" hidden role="dialog" aria-modal="true" aria-labelledby="w-look-title">
     <div class="w-look-card">
@@ -220,6 +224,6 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=152140ff" defer></script>
+<script src="world.js?v=7fd16627" defer></script>
 </body>
 </html>

@@ -2532,12 +2532,16 @@ door.position.set(cx + d[0] * 0.47, oy + H / 2 - 0.02, cz + d[1] * 0.47);
 door.rotation.y = d[2];
 scene.add(door);
 pickBox(o, 1, H * 0.8, 1);
+} else if (o.type === "egg" && o.egg === "graffiti") {
+eggGraffiti(o, cx, oy, cz);
+pickBox(o, 1.6, 1.8, 0.8).rotation.y = FACE[o.face || "s"] || 0;
 } else if (o.art) {
 const H = THING_H[o.art] || 1.6;
 const sp = artSprite(o.art, H);
 sp.position.set(cx, oy, cz);
 scene.add(sp);
 if (o.art === "vending" || o.art === "shrine") { const l = new THREE.PointLight(o.art === "vending" ? 0xb44dff : 0xa6ff2e, 1.3, 6); l.position.set(cx, oy + 1.6, cz + 0.7); scene.add(l); }
+if (o.art === "candles" || o.art === "payphone") { const l = new THREE.PointLight(o.art === "candles" ? 0xffa040 : 0xffd27a, 1.2, 5); l.position.set(cx, oy + (o.art === "candles" ? 0.6 : 2.0), cz + 0.5); scene.add(l); if (o.art === "candles") dyn.fires.push({ scale: { set() {} }, position: l.position, parent: null, userData: { light: l } }); }
 pickBox(o, 1, H * 0.8, 1);
 } else if (o.type === "graffiti") {
 graffitiWall(o, cx, oy, cz);
@@ -3278,7 +3282,7 @@ lerpEnt(e, info.x, info.y);
 e.info = Object.assign(e.info || {}, info);
 e.hp = info.hp;
 e.max = info.max;
-e.tag.innerHTML = `${esc(e.info.name)}${e.info.guest ? ' <span class="g">guest</span>' : ""}`;
+e.tag.innerHTML = `${esc(e.info.name)}${e.info.guest ? ' <span class="g">guest</span>' : ""}${e.info.eg ? '<span class="eg" title="Read the weights">👁</span>' : ""}`;
 dressPlayer(e);
 return e;
 }
@@ -3491,6 +3495,7 @@ if (g) return { tile: [Math.floor(g.point.x), Math.floor(g.point.z)], point: g.p
 return null;
 }
 function describe(u) {
+if (u.kind === "egg") return `<b>Talk:</b> ${esc((eggData() && eggData().ghost.name) || "???")}`;
 if (u.kind === "mon") { const m = mons.get(u.id); return m ? `<b>Attack:</b> ${esc(m.def.name)} <small>(lvl ${m.def.level})</small>` : ""; }
 if (u.kind === "npc") { const w = WANTS[u.id]; const pr = w && ECON && ECON.products[w[0]]; return u.o.supplier ? `<b>Buy from:</b> ${esc(u.o.name)}` : pr ? `<b>Sell:</b> ${esc(u.o.name)} <small>(wants ${w[1]} ${esc(pr.name)})</small>` : `<b>Talk:</b> ${esc(u.o.name)}`; }
 if (u.kind === "player") { const p = players.get(u.id); return p ? `<b>${esc(p.info.name)}</b> <small>(Renown ${p.info.lvl || 1})</small>` : ""; }
@@ -3505,7 +3510,7 @@ if (o.type === "scav") { const S = ECON && ECON.scav[o.src]; return `<b>${S ? S.
 if (o.type === "garage") return `<b>Enter:</b> your garage <small>(build racks)</small>`;
 if (o.type === "site") { const bs = bizOf() && (bizOf().sites || []).find((s) => s.id === o.site); return bs && !bs.lock ? `<b>Enter:</b> ${esc(o.name)} <small>(your cluster)</small>` : `<b>${esc(o.name)}</b> <small>${bs && bs.lock ? "padlocked: talk to Mags" : "for lease: talk to Mags"}</small>`; }
 if (o.type === "drop") return `<b>Dead drop:</b> ${esc(o.name.replace(/^Dead Drop: /, ""))}`;
-const V = { fish: "Fish", fire: "Cook", bank: "Bank", stall: "Trade", lever: "Pull", billboard: "Look", sign: "Read", oracle: "Ask (1 gold)", lookout: "Climb", stash: "Search", board: "Get a job", graffiti: "Read", poi: "Look" };
+const V = { fish: "Fish", fire: "Cook", bank: "Bank", stall: "Trade", lever: "Pull", billboard: "Look", sign: "Read", oracle: "Buy a snack (1 gold)", lookout: "Climb", stash: "Search", board: "Get a job", graffiti: "Read", poi: "Look", egg: o.egg === "roof" ? "Climb" : o.egg === "phone" ? "Answer" : o.egg === "graffiti" ? "Read" : "Look" };
 const name = o.type === "billboard" ? o.title : o.name;
 return `<b>${V[o.type] || "Look"}:</b> ${esc(name || "")}`;
 }
@@ -3537,7 +3542,9 @@ if (u.kind === "mon") { const m = mons.get(u.id); if (m) game(m.def.examine || `
 if (u.kind === "npc") { send({ t: "act", k: "npc", id: u.id }); showMarker(u.o.x, u.o.y, true); return; }
 if (u.kind === "player") { const p = players.get(u.id); if (p) { send({ t: "move", x: p.tx, y: p.ty }); showMarker(p.tx, p.ty); } return; }
 if (u.kind === "thing") { send({ t: "act", k: "thing", id: u.id }); showMarker(u.o.x, u.o.y, true); return; }
+if (u.kind === "egg") return eggGhostClick();
 const o = u.o;
+if (o.type === "egg" && o.egg === "graffiti" && eggGraffitiClick()) return;
 if (o.type === "billboard") return openBillboard(o);
 if (o.type === "sign") return game(o.text || o.examine);
 send({ t: "act", k: "obj", id: o.id });
@@ -3659,6 +3666,7 @@ const flick = Math.sin(t * 0.7 + s.seed) > 0.97 && Math.random() < 0.5;
 s.sign.material.opacity = s.dead ? 0.08 : flick ? 0.25 : 1;
 s.light.intensity = s.dead ? 0 : flick ? 0.3 : s.base;
 }
+try { eggFrame(real, t); } catch (e) { /* eggs are decoration: never stop the frame */ }
 for (const d of dyn.drones) {
 const u = d.userData;
 u.a += u.s * dt;
@@ -3880,7 +3888,7 @@ c.fillStyle = open ? "#9ff3ff" : "#ff3b5c";
 for (const [x, y] of g.tiles) c.fillRect(x * S, y * S, S, S);
 }
 for (const o of MAP.objects) {
-if (!seesThing(o)) continue;
+if (!seesThing(o) || o.type === "egg") continue;
 c.fillStyle = o.type === "fish" ? "#e0ffff" : o.type === "billboard" ? "#ffd23f" : "#3dff8a";
 c.fillRect(o.x * S, o.y * S, S, S);
 }
@@ -4072,7 +4080,7 @@ let narrTimer = 0;
 function narrate(text) {
 addLog("herald", `<b>Herald:</b> ${esc(text)}`);
 const n = $("#w-narr");
-n.classList.remove("ear");
+n.classList.remove("ear", "sincere");
 lastEar = performance.now();
 n.innerHTML = `<b>The Herald</b>${esc(text)}`;
 n.hidden = false;
@@ -4488,7 +4496,7 @@ lastEar = performance.now();
 addLog("ear", `<b>Herald:</b> ${esc(text)}`);
 const n = $("#w-narr");
 if (!n.hidden && !n.classList.contains("ear")) return; // a big Herald moment is showing
-n.classList.remove("ai");
+n.classList.remove("ai", "sincere");
 n.classList.add("ear");
 n.innerHTML = `<b>&#127911; Herald</b>${esc(text)}`;
 n.hidden = false;
@@ -4664,6 +4672,7 @@ const prev = hero;
 hero = m.hero;
 renderHud();
 allTags();
+eggTabSync();
 if (winMode === "supply" && lastSupply) openSupply(lastSupply);
 if (garageOpen) renderGarageUi();
 if (((hero.main && hero.main.step) || 0) !== world.step) applyWorldState();
@@ -4732,6 +4741,9 @@ if (m.k === "ear") { earLine(m.text, true); if (m.ai && Math.random() < 0.6) roa
 else if (m.k === "herald") narrate(m.text);
 else addLog(m.k === "quest" ? "quest" : "game", esc(m.text));
 return;
+case "egg": eggGot(m); return;
+case "eggtip": eggTipShow(m.i, m.src, true); return;
+case "eggend": setTimeout(eggEnding, 2600); return;
 case "chat": {
 const e = players.get(m.id);
 bubble(e, m.text);
@@ -4740,7 +4752,7 @@ return;
 }
 case "say": {
 const npc = npcs.get(String(m.id).replace(/^n:/, ""));
-if (npc) { bubble(npc, m.text, true); if (m.face != null && !npc.goal) npc.face = m.face; }
+if (npc) { bubble(npc, m.text, true); if (m.s && npc.bubble) npc.bubble.classList.add("sincere"); if (m.face != null && !npc.goal) npc.face = m.face; }
 return;
 }
 case "sfx": burst(m.x, m.y, m.text, m.kind); return;
@@ -4883,6 +4895,7 @@ if (L.spike) { g.lineTo(f * W + 3, 2); }
 g.stroke();
 g.fillStyle = L.spike ? "#ff4d6d" : "rgba(220,255,245,0.7)"; g.font = "10px monospace";
 g.fillText(L.spike ? "loss = NaN" : `loss ${loss(f).toFixed(2)}`, Math.min(W - 70, f * W + 6), L.spike ? 12 : Math.max(12, H - 4 - (H - 8) * Math.min(1, loss(f)) - 4));
+eggLoss(cv, g, W, H, L);
 }
 function labJob(id) { return ((ECON && ECON.lab && ECON.lab.jobs) || []).find((j) => j.id === id) || null; }
 function labModelOf(id) { return ((ECON && ECON.lab && ECON.lab.models) || []).find((m) => m.id === id) || null; }
@@ -5130,6 +5143,7 @@ else if (aiTab === "time") renderTimeline(box, b, L, M);
 else renderChat(box, b, best);
 }
 function renderPhone() {
+eggTabSync();
 document.querySelectorAll("#w-ph-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.ph === phTab));
 const box = $("#w-phone");
 const b = bizOf();
@@ -5190,6 +5204,8 @@ box.appendChild(wrap);
 renderLab(box, b);
 } else if (phTab === "crew") {
 renderCrew(box, b);
+} else if (phTab === "egg") {
+renderEggTab(box);
 } else {
 box.appendChild(el("div", "w-q-head", "Street news"));
 if (!NEWS.length) box.appendChild(el("p", "w-note", "Quiet out there. The Herald stirs up trouble every few minutes."));
@@ -5286,6 +5302,7 @@ const yours = got && m.bench ? `you: <b>${benchStr(m, qOf(L, m.id))}</b>` : "";
 d.innerHTML = `<span class="w-tl-date">${esc(P.date || String(m.year))}</span><div><b>${got ? "✓ " : ""}${esc(m.name)}</b> <small>${esc(m.who)}</small>${P.title ? `<small><a href="${esc(P.url)}" target="_blank" rel="noopener">${esc(P.title)}</a>${P.venue ? `, ${esc(P.venue)}` : ""}</small>` : ""}${m.bench ? `<small>📊 ${esc(m.bench.name)}: paper <b>${benchStr(m, 1)}</b>${yours ? ` · ${yours}` : ""}</small>` : ""}${got && at && start ? `<small class="good">You trained it ${fmtDur(Math.max(0, (at - start) / 1000))} into your run. It took the field ${Math.max(0, m.year - 1943)} years from the first neuron.</small>` : ""}</div>`;
 tl.appendChild(d);
 }
+eggTimeline(tl);
 box.appendChild(tl);
 const fin = b.fin;
 if (fin) box.appendChild(el("p", "w-note good", `🏁 Frontier model done in ${fmtDur(fin.secs)} of real time.`));
@@ -5504,7 +5521,9 @@ setInterval(() => {
 if (!connected || document.hidden || earMode === "off" || !hero) return;
 const now = performance.now();
 if (now - lastEar < nextYap) return;
-chatter(yapKind(), 1, true);
+const yk = yapKind();
+if (eggHeraldMaybe(false) || (yk === "tip" && eggLifeTip())) { nextYap = (earMode === "chatty" ? 6000 + Math.random() * 7000 : 11000 + Math.random() * 12000); return; }
+chatter(yk, 1, true);
 nextYap = (earMode === "chatty" ? 6000 + Math.random() * 7000 : 11000 + Math.random() * 12000);
 }, 3000);
 
@@ -5615,7 +5634,9 @@ const d = ECON.grid[it.k];
 const st = c.st[it.id];
 const p = el("div", "w-g-desc");
 if (isRackK(it.k)) {
-p.innerHTML = `<b>${d.icon} ${it.k === "node" ? "8-GPU Server" : "Rack"} #${it.id}</b> ${it.flops} TFLOPS peak${it.mfu ? ` · ${Math.round(it.mfu * 100)}% MFU` : ""}${it.vram ? ` · ${it.vram} GB VRAM` : ""} · ${it.watts ? it.watts + " W" : fmtW(it.power)}${it.rent ? ` · rents ${money(it.rent * (ECON.sim.rentMult || 60))}/min` : ""}${st ? ` · <span class="${st.temp > S.throttle ? "bad" : ""}">${st.temp}°C</span> · ${st.on ? `<span class="good">ONLINE ${st.f} TF</span>` : `<span class="bad">OFFLINE</span>`}` : ""}<small>${(it.parts || []).map((id) => ECON.parts[id] ? `${ECON.parts[id].icon} ${esc(ECON.parts[id].spec || ECON.parts[id].name)}` : id).join(" · ")}</small>${st && st.iss.length ? `<small class="bad">${st.iss.join(" · ")}</small>` : ""}`;
+p.innerHTML = `<b>${d.icon} ${it.k === "node" ? "8-GPU Server" : "Rack"} #${it.id}</b> ${it.flops} TFLOPS peak${it.mfu ? ` · ${Math.round(it.mfu * 100)}% MFU` : ""}${it.vram ? ` · ${it.vram} GB VRAM` : ""} · ${it.watts ? it.watts + " W" : fmtW(it.power)}${it.rent ? ` · rents ${money(it.rent * (ECON.sim.rentMult || 60))}/min` : ""}${st ? ` · <span class="${st.temp > S.throttle ? "bad" : ""}">${st.temp}°C</span> · ${st.on ? `<span class="good">ONLINE ${st.f} TF</span>` : `<span class="bad">OFFLINE</span>`}` : ""}<small>${(it.parts || []).map((id) => ECON.parts[id] ? `${ECON.parts[id].icon} ${esc(ECON.parts[id].spec || ECON.parts[id].name)}` : id).join(" · ")}</small>${st && st.iss.length ? `<small class="bad">${st.iss.join(" · ")}</small>` : ""}${eggSerial(it)}`;
+const sn = p.querySelector(".w-sn");
+if (sn) sn.onclick = () => eggSerialClick(it);
 } else {
 p.innerHTML = `<b>${d.icon} ${esc(d.name)}</b><small>${esc(d.desc)}</small>`;
 }
@@ -6118,6 +6139,30 @@ const notes = [["#fff3b0", 22, 36], ["#b0f0ff", 56, 40], ["#ffc0e0", 84, 34], ["
 for (const [c, nx, ny] of notes) { inkPoly(x, [[nx, ny], [nx + 22, ny], [nx + 22, ny + 24], [nx, ny + 24]], c, 2); x.fillStyle = "#333"; x.fillRect(nx + 4, ny + 8, 14, 2); x.fillRect(nx + 4, ny + 14, 10, 2); }
 x.fillStyle = "#ffd23f"; x.font = "bold 11px monospace"; x.fillText("JOBS", 48, 26);
 },
+candles: (x) => {
+inkPoly(x, [[22, 126], [22, 96], [106, 96], [106, 126]], "#2a2a34", 4);
+for (let i = 30; i < 100; i += 10) inkLine(x, [[i, 100], [i, 122]], 2, "#16161e");
+for (const [cx, h] of [[28, 22], [44, 30], [58, 18], [72, 34], [86, 24], [100, 16], [36, 12], [80, 12]]) { inkPoly(x, [[cx - 4, 96], [cx - 4, 96 - h], [cx + 4, 96 - h], [cx + 4, 96]], "#f1ead2", 2); glowLine(x, [[cx, 90 - h], [cx, 84 - h]], 4, "#ffb347"); }
+x.fillStyle = "#fff8d0"; x.fillRect(52, 104, 24, 14); x.fillStyle = "#333"; x.fillRect(55, 108, 18, 2); x.fillRect(55, 112, 12, 2);
+},
+payphone: (x) => {
+inkLine(x, [[64, 128], [64, 70]], 7, "#3a3a46");
+inkPoly(x, [[36, 72], [36, 10], [92, 10], [92, 72]], "#c9a227", 4);
+inkPoly(x, [[44, 64], [44, 30], [84, 30], [84, 64]], "#1b1b24", 3);
+for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { x.fillStyle = "#9a9aa8"; x.fillRect(52 + c * 9, 36 + r * 8, 6, 5); }
+inkPoly(x, [[40, 26], [40, 14], [54, 14], [54, 26]], "#111", 2);
+glowLine(x, [[38, 6], [90, 6]], 3, "#ffd23f");
+x.fillStyle = "#111"; x.font = "bold 9px monospace"; x.fillText("PHONE", 50, 22);
+},
+ghost: (x) => {
+const g = x.createRadialGradient(64, 54, 4, 64, 64, 60); g.addColorStop(0, "rgba(190,255,235,0.9)"); g.addColorStop(1, "rgba(190,255,235,0)");
+x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+x.fillStyle = "rgba(220,255,245,0.85)";
+x.beginPath(); x.arc(64, 30, 13, 0, Math.PI * 2); x.fill();
+x.beginPath(); x.moveTo(44, 48); x.quadraticCurveTo(64, 38, 84, 48); x.lineTo(90, 116); for (let i = 0; i < 6; i++) x.lineTo(90 - i * 8 - 4, i % 2 ? 118 : 106); x.lineTo(38, 116); x.closePath(); x.fill();
+x.fillStyle = "#0a2a24"; x.fillRect(57, 27, 4, 5); x.fillRect(67, 27, 4, 5);
+x.fillStyle = "rgba(10,42,36,0.8)"; x.font = "bold 8px monospace"; x.fillText("> HELLO", 46, 76);
+},
 vent: (x) => {
 inkPoly(x, [[30, 126], [34, 106], [94, 106], [98, 126]], "#4a4a58", 4);
 for (let i = 40; i < 92; i += 10) inkLine(x, [[i, 108], [i, 124]], 2, "#222");
@@ -6179,7 +6224,7 @@ inkLine(x, [[44, 92], [84, 118]], 5, "#ff2ec4"); inkLine(x, [[84, 92], [44, 118]
 },
 dronewreck: (x) => { ART_DRAW["scav-drone"](x); glowLine(x, [[60, 60], [66, 50], [60, 44]], 3, "#ff7a1a"); },
 };
-const THING_H = { garage: 3.2, whdoor: 2.4, "scav-ewaste": 1.7, "scav-grave": 1.9, "scav-drone": 1.7, "scav-scrap": 2.3, drop: 1.3, dronewreck: 1.8, car: 2.6, hoverbike: 2.2, couch: 1.6, statue: 2.4, piano: 1.8, cake: 1.2, rubberduck: 3.2, dumpsterfire: 1.8, neon: 2.4, vending: 2.2, chest: 1.1, pile: 1.2, wreck: 2.6, shrine: 2.4, ladder: 3.4, stash: 1.0, board: 2.0, vent: 1.0 };
+const THING_H = { garage: 3.2, whdoor: 2.4, "scav-ewaste": 1.7, "scav-grave": 1.9, "scav-drone": 1.7, "scav-scrap": 2.3, drop: 1.3, dronewreck: 1.8, car: 2.6, hoverbike: 2.2, couch: 1.6, statue: 2.4, piano: 1.8, cake: 1.2, rubberduck: 3.2, dumpsterfire: 1.8, neon: 2.4, vending: 2.2, chest: 1.1, pile: 1.2, wreck: 2.6, shrine: 2.4, ladder: 3.4, stash: 1.0, board: 2.0, vent: 1.0, candles: 1.0, payphone: 2.1 };
 function artSprite(kind, h) {
 const s = new THREE.Sprite(sharpen(new THREE.SpriteMaterial({ map: artTex(kind), alphaTest: 0.5 })));
 s.center.set(0.5, 0.03);
@@ -6648,6 +6693,10 @@ poof: () => { burst("bandpass", 1200, 0.8, 0.2, 0.3); tone("sine", 400, 0.08, 0.
 bonk: () => tone("square", 160, 0.06, 0.12, 90),
 sizzle: () => burst("highpass", 5000, 0.7, 0.08, 0.6),
 horn: () => { tone("square", 330, 0.08, 0.3); tone("square", 415, 0.06, 0.3); },
+// a low, slightly detuned bell with a sub drone: something found you
+egg: () => { if (!ok()) return; try { for (const [f, d] of [[220, 2.4], [221.5, 2.4], [330, 1.6], [55, 2.8]]) note(f === 55 ? "sine" : "triangle", f, at(0), d, f === 55 ? 0.12 : 0.06, { a: 0.02, lp: 1800 }); note("sine", 880, at(0.35), 1.2, 0.025, { vib: 5 }); } catch (e) { /* best-effort */ } },
+// an old payphone bell, two short trills
+ring: () => { if (!ok()) return; try { for (const t0 of [0, 0.5]) for (let k = 0; k < 6; k++) note("square", k % 2 ? 1180 : 1320, at(t0 + k * 0.05), 0.045, 0.02, { lp: 2600 }); } catch (e) { /* best-effort */ } },
 };
 })();
 $("#w-snd").addEventListener("click", () => { snd.wake(); snd.setVol(snd.vol > 0 ? 0 : 0.35); });
@@ -6853,6 +6902,357 @@ cam.dist = 40;
 cam.pitch = 0.95;
 lookoutUntil = performance.now() + 6000;
 }
+
+// ---------- easter eggs ----------
+// Eighteen fragments of one hidden message (the server keeps them per hero in
+// hero.eggs), real life tips the city slips you, and a few things that only
+// happen if you look closely. Data: LOOT.eggs. None of it interrupts play:
+// a pop, a receipt, a line in your ear. ?dbg exposes __w.egg for testing.
+const EGG = { squint: 0, ghost: null, ghostTalk: 0, ghostCheck: 0, sincereT: 0, glitchNext: 4000, graf: null, grafSince: 0, fake: null, popT: 0, tipT: 0, ringT: 0, bootT: performance.now() };
+function eggData() { return LOOT && LOOT.eggs; }
+function eggAt() { const me = players.get(myId); return me ? { x: me.tx, y: me.ty } : null; }
+function eggMine() { return (hero && hero.eggs) || null; }
+function eggHas(id) { const e = eggMine(); return !!(e && e.f.includes(id)); }
+function eggFragOf(id) { const D = eggData(); return D ? D.frags.find((f) => f.id === id) : null; }
+function eggClaim(id) { if (connected && !eggHas(id)) send({ t: "egg", op: "saw", id }); }
+function eggTipSeen(i) { const e = eggMine(); if (!e || !e.t.includes(i)) send({ t: "egg", op: "tip", i }); if (e && !e.t.includes(i)) e.t.push(i); }
+function eggPickTip(fresh) {
+const D = eggData(), e = eggMine(), have = new Set(e ? e.t : []);
+const pool = D.tips.map((_, i) => i).filter((i) => !fresh || !have.has(i));
+return (pool.length ? pool : D.tips.map((_, i) => i))[Math.floor(Math.random() * (pool.length || D.tips.length))];
+}
+function eggTabSync() {
+const b = document.querySelector('#w-ph-tabs [data-ph="egg"]');
+const e = eggMine();
+if (b) b.hidden = !(e && e.f.length);
+}
+function eggOpenTab() { phTab = "egg"; setTab("phone"); renderPhone(); }
+// a fragment landed: a glitchy pop, a low bell, and the ??? tab appears
+function eggGot(m) {
+if (hero) { if (!hero.eggs) hero.eggs = { f: [], t: [], end: 0 }; if (!hero.eggs.f.includes(m.id)) hero.eggs.f.push(m.id); }
+const n = $("#w-egg-pop");
+n.innerHTML = `<span class="k">FRAGMENT ${m.slot}/${m.total} · ${m.n} FOUND</span><span class="w">“${esc(m.text)}”</span><small>${esc(m.why || "")}</small>${m.n === 1 ? '<span class="new">Something new showed up on your phone: ???</span>' : ""}`;
+n.hidden = false;
+n.style.animation = "none"; void n.offsetWidth; n.style.animation = "";
+n.onclick = () => { n.hidden = true; eggOpenTab(); };
+clearTimeout(EGG.popT);
+EGG.popT = setTimeout(() => { n.hidden = true; }, 7500);
+addLog("game", `▓ Fragment ${m.slot}/${m.total}: “${esc(m.text)}” <small>(${esc(m.why || "")})</small>`);
+snd.egg();
+eggTabSync();
+if (activeTab === "phone") renderPhone();
+}
+// a real life tip, printed like a receipt (or scratched, taped, whispered)
+const EGG_HEAD = { vend: "VEND-O-MATIC · RECEIPT", roof: "SCRATCHED INTO THE TAR", alley: "TAPED TO THE CANDLES", phone: "THE VOICE ON THE LINE", ghost: "ELIZA SAYS", herald: "OFF THE RECORD", serial: "STAMPED ON THE CHASSIS" };
+function eggTipShow(i, src, fromServer) {
+const D = eggData(), tip = D && D.tips[i];
+if (!tip) return;
+if (fromServer) { const e = eggMine(); if (e && !e.t.includes(i)) e.t.push(i); } else eggTipSeen(i);
+const n = $("#w-egg-tip");
+n.innerHTML = `<span class="h">${EGG_HEAD[src] || "THE CITY SAYS"}</span>${esc(tip)}<span class="f">tip ${i + 1} of ${D.tips.length} · saved to your phone</span>`;
+n.hidden = false;
+n.style.animation = "none"; void n.offsetWidth; n.style.animation = "";
+n.onclick = () => { n.hidden = true; };
+clearTimeout(EGG.tipT);
+EGG.tipT = setTimeout(() => { n.hidden = true; }, 12000);
+addLog("game", `🧾 ${esc(tip)}`);
+if (src === "vend") snd.click();
+eggTabSync();
+}
+// the Herald drops the act for one sentence, then snaps right back
+function eggHeraldMaybe(force) {
+const D = eggData(), now = performance.now();
+if (!D || earMode === "off" || !hero) return false;
+if (!force && (now - EGG.bootT < 240000 || now - EGG.sincereT < 1200000 || Math.random() > 0.045)) return false;
+EGG.sincereT = now;
+const line = D.herald[Math.floor(Math.random() * D.herald.length)];
+earLine(line);
+const n = $("#w-narr");
+n.classList.add("sincere");
+n.innerHTML = `<b>Herald</b>${esc(line)}`;
+clearTimeout(narrTimer);
+narrTimer = setTimeout(() => { n.hidden = true; }, 7000);
+setTimeout(() => eggClaim("herald"), 1500);
+setTimeout(() => { earLine(D.snap[Math.floor(Math.random() * D.snap.length)]); roastSfx(1); }, 6200);
+return true;
+}
+// now and then a "tip" yap is a real-life one
+function eggLifeTip() {
+const D = eggData();
+if (!D || earMode === "off" || Math.random() > 0.14) return false;
+const i = eggPickTip(true);
+earLine("Real-life tip, free of charge: " + D.tips[i]);
+eggTipSeen(i);
+return true;
+}
+// ---- the angle graffiti: smeared paint unless you look at it head-on ----
+function eggGraffitiTex(text, clear) {
+const c = newCanvas(256, 128), x = c.getContext("2d");
+if (clear) {
+x.textAlign = "center"; x.textBaseline = "middle";
+x.font = "900 40px Impact, 'Arial Black', sans-serif";
+x.lineWidth = 7; x.strokeStyle = "#000"; x.strokeText(text, 128, 54);
+x.fillStyle = "#5ef2c4"; x.fillText(text, 128, 54);
+x.font = "700 13px monospace"; x.fillStyle = "#fff"; x.fillText("(you found one. there are 17 more.)", 128, 96);
+} else {
+// the same paint, sheared and smeared so it only reads from one spot
+x.save(); x.translate(128, 64); x.transform(1, 0.55, -1.6, 1, 0, 0); x.scale(1.9, 0.45);
+x.textAlign = "center"; x.textBaseline = "middle";
+x.font = "900 40px Impact, 'Arial Black', sans-serif";
+x.lineWidth = 7; x.strokeStyle = "#000"; x.strokeText(text, 0, 0);
+x.fillStyle = "#5ef2c4"; x.fillText(text, 0, 0);
+x.restore();
+x.fillStyle = "rgba(255,46,196,0.6)"; for (let i = 0; i < 9; i++) x.fillRect(20 + i * 25, 20 + ((i * 37) % 70), 18, 3);
+}
+return nearestTex(c);
+}
+function eggGraffiti(o, cx, oy, cz) {
+const f = eggFragOf("graffiti");
+const g = new THREE.Group();
+const wall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 0.25), new THREE.MeshLambertMaterial({ map: wallTexture(), emissive: 0x111111 }));
+wall.position.y = 0.95;
+g.add(wall);
+const mk = (clear) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.25), new THREE.MeshBasicMaterial({ map: eggGraffitiTex(f ? f.text : "LOOK CLOSER", clear), transparent: true, depthWrite: false, opacity: clear ? 0 : 1 })); m.position.set(0, 1.0, clear ? 0.15 : 0.14); g.add(m); return m; };
+const scram = mk(false), clear = mk(true);
+g.position.set(cx, oy, cz);
+const ry = FACE[o.face || "s"] || 0;
+g.rotation.y = ry;
+scene.add(g);
+EGG.graf = { o, scram, clear, pos: new THREE.Vector3(cx, oy + 1, cz), nx: Math.sin(ry), nz: Math.cos(ry), legible: false };
+}
+function eggGraffitiClick() {
+const G = EGG.graf;
+if (!G || !G.legible) return false;
+eggClaim("graffiti");
+game("You stand exactly where the painter stood. The smear snaps into words.");
+return true;
+}
+// ---- the loss curve has words in the noise ----
+function eggLoss(cv, g, W, H, L) {
+const f = eggFragOf("loss");
+if (!f || L.spike || !L.cur) return;
+const on = performance.now() < EGG.squint;
+g.save();
+g.font = on ? "bold 13px monospace" : "9px monospace";
+g.fillStyle = on ? "rgba(94,242,196,0.95)" : "rgba(94,242,196,0.07)";
+if (on) { g.shadowColor = "#5ef2c4"; g.shadowBlur = 8; }
+g.fillText(on ? f.text : f.text.toLowerCase().split("").join(" "), on ? W * 0.3 : W * 0.42, on ? H * 0.42 : H - 7);
+g.restore();
+cv.title = "Squint at it";
+cv.onclick = () => {
+EGG.squint = performance.now() + 5000;
+drawLoss(cv, L);
+setTimeout(() => drawLoss(cv, L), 5100);
+if (!eggHas("loss")) { game("You squint at the loss curve. The noise isn't noise."); eggClaim("loss"); }
+};
+}
+// ---- rack serial numbers ----
+function eggSerial(it) {
+const D = eggData();
+if (!D || !GRID) return "";
+const racks = GRID.items.filter((i) => isRackK(i.k)).map((i) => i.id);
+const first = racks.length && it.id === Math.min(...racks);
+const h = ((it.id * 2654435761) >>> 0).toString(16).toUpperCase().padStart(8, "0");
+const sn = first ? "C4LL-S0M30N3" : it.id % 3 === 0 ? D.rackSerials[(it.id / 3) % D.rackSerials.length] : `OCT-${h.slice(0, 4)}-${h.slice(4)}`;
+return `<small class="w-sn" title="Serial number">S/N ${sn}</small>`;
+}
+function eggSerialClick(it) {
+const racks = GRID.items.filter((i) => isRackK(i.k)).map((i) => i.id);
+if (racks.length && it.id === Math.min(...racks)) {
+game("You read the serial number twice. C4LL S0M30N3. That's not a serial number. That's advice.");
+eggClaim("rack");
+} else if (it.id % 3 === 0) {
+const D = eggData(), sn = D.rackSerials[(it.id / 3) % D.rackSerials.length];
+showToast(`S/N ${sn}. Someone at the factory had a day.`);
+} else showToast("Just a serial number. Probably.");
+}
+// ---- the Timeline has one entry past the end of history ----
+function eggTimeline(tl) {
+const f = eggFragOf("timeline");
+if (!f) return;
+const d = el("div", "w-tl-row egg" + (eggHas("timeline") ? " on" : ""));
+const show = () => { d.innerHTML = `<span class="w-tl-date">20??</span><div><b>${esc(f.text)}</b><small>You, reading this. Not a paper. Not a benchmark. The next line is yours.</small></div>`; };
+if (eggHas("timeline")) show();
+else d.innerHTML = `<span class="w-tl-date">20??</span><div><b>▓▓▓▓ ▓▓▓▓▓</b><small>[redacted]</small></div>`;
+d.onclick = () => { d.classList.add("on"); show(); eggClaim("timeline"); };
+tl.appendChild(d);
+}
+// ---- neon signs glitch: mostly nonsense, sometimes advice, once a fragment ----
+function eggGlitch(s, word, frag, real) {
+if (!s.glc) { s.glc = newCanvas(256, 64); s.glt = nearestTex(s.glc); s.orig = s.sign.material.map; }
+const x = s.glc.getContext("2d");
+x.clearRect(0, 0, 256, 64);
+let size = 38;
+x.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+while (x.measureText(word).width > 236 && size > 14) { size -= 2; x.font = `900 ${size}px "Arial Black", Impact, sans-serif`; }
+x.textAlign = "center"; x.textBaseline = "middle";
+for (const [dx, c] of [[-3, "#ff2ec4"], [3, "#22e8ff"], [0, "#ffffff"]]) { x.fillStyle = c; x.globalAlpha = c === "#ffffff" ? 1 : 0.8; x.fillText(word, 128 + dx, 34); }
+x.globalAlpha = 1;
+for (let i = 0; i < 5; i++) { const y = Math.random() * 64, h = 2 + Math.random() * 6; const img = x.getImageData(0, y, 256, h); x.putImageData(img, (Math.random() - 0.5) * 24, y); }
+s.glt.needsUpdate = true;
+s.sign.material.map = s.glt;
+s.sign.material.needsUpdate = true;
+s.gl = { until: real + (frag ? 2800 : 700 + Math.random() * 600) };
+if (frag) setTimeout(() => eggClaim("neon"), 900);
+}
+function eggFrame(real, t) {
+const D = eggData();
+if (!D || !camera) return;
+// neon glitches near the camera
+if (real > EGG.glitchNext) {
+EGG.glitchNext = real + 6000 + Math.random() * 12000;
+const near = dyn.neon.filter((s) => !s.dead && !s.gl && Math.hypot(s.sign.parent.position.x - cam.x, s.sign.parent.position.z - cam.z) < 24);
+if (near.length) {
+const s = near[Math.floor(Math.random() * near.length)];
+const frag = s.text === "WET END" && !eggHas("neon") && Math.random() < 0.4;
+eggGlitch(s, frag ? eggFragOf("neon").text : D.glitch[Math.floor(Math.random() * D.glitch.length)], frag, real);
+}
+}
+for (const s of dyn.neon) {
+if (!s.gl) continue;
+if (real > s.gl.until) { s.sign.material.map = s.orig; s.sign.material.needsUpdate = true; s.sign.position.x = 0; s.gl = null; continue; }
+s.sign.position.x = (Math.random() - 0.5) * 0.06;
+s.sign.material.opacity = Math.random() < 0.15 ? 0.3 : 1;
+}
+// the graffiti only reads head-on
+const G = EGG.graf;
+if (G) {
+const dx = camera.position.x - G.pos.x, dz = camera.position.z - G.pos.z, len = Math.hypot(dx, dz) || 1;
+const al = (dx * G.nx + dz * G.nz) / len;
+const k = Math.max(0, Math.min(1, (al - 0.955) / 0.03));
+G.clear.material.opacity = k;
+G.scram.material.opacity = 1 - k;
+G.legible = k > 0.8 && len < 34;
+const at = eggAt();
+if (G.legible && at) { if (!EGG.grafSince) EGG.grafSince = real; if (real - EGG.grafSince > 1500 && !eggHas("graffiti") && Math.hypot(at.x - G.o.x, at.y - G.o.y) < 13) { EGG.grafSince = 1e15; eggClaim("graffiti"); } }
+else if (EGG.grafSince < 1e15) EGG.grafSince = 0;
+}
+// the payphone rings for whoever is nearby
+const me = eggAt();
+if (me && real > EGG.ringT) {
+EGG.ringT = real + 3200;
+const ph = MAP.objects.find((o) => o.id === "egg-phone");
+if (ph && !eggHas("phone") && Math.hypot(me.x - ph.x, me.y - ph.y) < 12) { floatyAt(new THREE.Vector3(ph.x + 0.5, terrainY(ph.x + 0.5, ph.y + 0.5), ph.y + 0.5), 2.3, "☎ RING RING", ""); snd.ring(); }
+}
+// the 3:33 ghost
+if (real > EGG.ghostCheck) { EGG.ghostCheck = real + 1000; eggGhostSync(); }
+if (EGG.ghost) {
+const sp = EGG.ghost.sp;
+sp.position.y = EGG.ghost.y + 0.15 + Math.sin(t * 1.3) * 0.12;
+sp.material.opacity = 0.42 + Math.sin(t * 2.1) * 0.12 + (Math.random() < 0.03 ? -0.3 : 0);
+}
+}
+function eggClock() { const d = new Date(); if (EGG.fake) d.setHours(EGG.fake[0], EGG.fake[1], 30); return d; }
+function eggGhostSync() {
+const d = eggClock(), want = d.getHours() === 3 && d.getMinutes() === 33;
+const f = eggFragOf("ghost");
+if (want && !EGG.ghost && f) {
+const [gx, gy] = f.at;
+const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: artTex("ghost"), transparent: true, depthWrite: false, opacity: 0.5, blending: THREE.AdditiveBlending }));
+sp.center.set(0.5, 0.03);
+sp.scale.set(2.2, 2.2, 1);
+const y = terrainY(gx + 0.5, gy + 0.5);
+sp.position.set(gx + 0.5, y, gy + 0.5);
+scene.add(sp);
+const light = new THREE.PointLight(0x9fffe0, 1.4, 7);
+light.position.set(gx + 0.5, y + 1.4, gy + 0.5);
+scene.add(light);
+const pb = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshBasicMaterial({ visible: false }));
+pb.position.set(gx + 0.5, y + 1, gy + 0.5);
+pb.userData = { kind: "egg", id: "ghost" };
+scene.add(pb);
+pickables.push(pb);
+EGG.ghost = { sp, light, pb, x: gx, z: gy, y };
+} else if (!want && EGG.ghost) {
+const G = EGG.ghost;
+scene.remove(G.sp, G.light, G.pb);
+const i = pickables.indexOf(G.pb);
+if (i >= 0) pickables.splice(i, 1);
+EGG.ghost = null;
+}
+}
+function eggGhostClick() {
+const G = EGG.ghost, D = eggData(), me = eggAt();
+if (!G || !me) return;
+if (Math.hypot(me.x - G.x, me.y - G.z) > 4) { send({ t: "move", x: G.x + 1, y: G.z }); showMarker(G.x + 1, G.z); game("Something pale is standing among the dead servers. It waits for you to come closer."); return; }
+if (performance.now() - EGG.ghostTalk < 20000) return;
+EGG.ghostTalk = performance.now();
+snd.egg();
+const pos = new THREE.Vector3(G.x + 0.5, G.y, G.z + 0.5);
+D.ghost.lines.forEach((line, i) => setTimeout(() => {
+spawnAt(pos, 2.6, el("div", "w-bubble sincere", line), 4400);
+addLog("game", `<b>${esc(D.ghost.name)}:</b> ${esc(line)}`);
+if (i === 3) eggClaim("ghost");
+if (i === D.ghost.lines.length - 1) eggTipShow(34, "ghost");
+}, i * 4600));
+}
+// ---- the ??? tab ----
+function renderEggTab(box) {
+const D = eggData(), E = eggMine() || { f: [], t: [], end: 0 };
+if (!D) return;
+const got = new Set(E.f);
+const n = D.frags.filter((f) => got.has(f.id)).length;
+const wrap = el("div", "w-egg-box");
+wrap.appendChild(el("div", "w-q-head", `??? · ${n}/${D.frags.length} fragments`));
+wrap.appendChild(el("p", "w-note", n < D.frags.length ? "Pieces of something. They go in order. The city hides the rest." : "All of it. Read it slowly."));
+const msg = el("div", "w-egg-msg");
+msg.innerHTML = D.frags.map((f) => got.has(f.id) ? `<span>${esc(f.text)}</span>` : `<span class="no">${"▓".repeat(Math.max(3, Math.min(10, f.text.length)))}</span>`).join("");
+wrap.appendChild(msg);
+if (E.end) {
+const bd = el("div", "w-egg-badge", "👁 " + D.ending.badge);
+wrap.appendChild(bd);
+const rb = el("button", "w-btn sm", "Replay the ending");
+rb.type = "button";
+rb.onclick = eggEnding;
+wrap.appendChild(rb);
+}
+const ul = el("ul", "w-egg-list");
+for (const f of D.frags) {
+const li = el("li", got.has(f.id) ? "" : "no");
+li.innerHTML = got.has(f.id) ? `<i>${f.n}</i><div><b>${esc(f.text)}</b> <small>${esc(f.found)}</small></div>` : `<i>${f.n}</i><div>${esc(f.hint)}</div>`;
+ul.appendChild(li);
+}
+wrap.appendChild(ul);
+if (E.t.length) {
+wrap.appendChild(el("div", "w-q-head", `Things the city told you · ${E.t.length}/${D.tips.length}`));
+const ol = el("ul", "w-egg-tips");
+for (const i of E.t) if (D.tips[i]) ol.appendChild(el("li", "", D.tips[i]));
+wrap.appendChild(ol);
+}
+box.appendChild(wrap);
+}
+// ---- the secret ending ----
+function eggEnding() {
+const D = eggData();
+if (!D) return;
+const box = $("#w-egg-end");
+box.innerHTML = `<div class="t">${esc(D.ending.title)}</div><div class="m">${D.frags.map((f) => `<span>${esc(f.text)}</span>`).join(" ")}</div><div class="h">${esc(D.ending.herald)}</div><div class="h snap">${esc(D.ending.snap)}</div><div class="b"><span>👁 ${esc(D.ending.badge)}</span></div><button class="w-btn" type="button">Back to the city</button>`;
+box.hidden = false;
+snd.egg();
+const spans = [...box.querySelectorAll(".m span")], hs = [...box.querySelectorAll(".h")];
+const timers = [];
+spans.forEach((s, i) => timers.push(setTimeout(() => s.classList.add("on"), 600 + i * 650)));
+const tEnd = 600 + spans.length * 650;
+timers.push(setTimeout(() => hs[0].classList.add("on"), tEnd + 1200));
+timers.push(setTimeout(() => { hs[1].classList.add("on"); roastSfx(1); }, tEnd + 6000));
+timers.push(setTimeout(() => { box.querySelector(".b").classList.add("on"); snd.chime(); }, tEnd + 7500));
+const close = () => { timers.forEach(clearTimeout); box.hidden = true; document.removeEventListener("keydown", esc2); };
+const esc2 = (e) => { if (e.key === "Escape") close(); };
+document.addEventListener("keydown", esc2);
+box.querySelector("button").onclick = close;
+box.querySelector("button").focus();
+}
+if (params.has("dbg")) window.__w.egg = {
+clock: (hm) => { EGG.fake = hm ? hm.split(":").map(Number) : null; EGG.ghostCheck = 0; },
+herald: () => eggHeraldMaybe(true),
+lifeTip: () => { const r = Math.random; Math.random = () => 0; try { return eggLifeTip(); } finally { Math.random = r; } },
+glitch: (frag) => { const s = dyn.neon.find((x) => (frag ? x.text === "WET END" : true)); if (s) eggGlitch(s, frag ? eggFragOf("neon").text : "WAKE UP", !!frag, performance.now()); return s && s.text; },
+give: (ids) => send({ t: "egg", op: "dbg", ids }),
+reset: () => send({ t: "egg", op: "dbgreset" }),
+end: () => eggEnding(),
+tab: () => eggOpenTab(),
+get state() { return Object.assign({}, EGG, { mine: eggMine() }); },
+};
 
 async function boot() {
 document.title = GAME_NAME + " | Solos Gems";

@@ -842,6 +842,46 @@
    "art": "whdoor",
    "name": "Warehouse 9",
    "examine": "A dead logistics warehouse with a roll-up door, a loading dock and a sign: FOR LEASE, SERIOUS CRIMINALS ONLY. Mags the landlord is usually out front."
+  },
+  {
+   "id": "egg-graffiti",
+   "type": "egg",
+   "egg": "graffiti",
+   "x": 30,
+   "y": 40,
+   "face": "w",
+   "name": "Smeared Graffiti",
+   "examine": "Paint smeared across the bricks. It looks like words, if you stood somewhere else."
+  },
+  {
+   "id": "egg-roof",
+   "type": "egg",
+   "egg": "roof",
+   "x": 71,
+   "y": 11,
+   "art": "ladder",
+   "name": "Maintenance Ladder",
+   "examine": "A rusty ladder up the back of a corporate block. The sign says AUTHORIZED PERSONNEL. You feel authorized."
+  },
+  {
+   "id": "egg-alley",
+   "type": "egg",
+   "egg": "alley",
+   "x": 3,
+   "y": 71,
+   "art": "candles",
+   "name": "Candles",
+   "examine": "Somebody keeps candles burning in a dead end."
+  },
+  {
+   "id": "egg-phone",
+   "type": "egg",
+   "egg": "phone",
+   "x": 94,
+   "y": 38,
+   "art": "payphone",
+   "name": "Payphone (ringing)",
+   "examine": "A payphone. It's ringing. Nobody has used a payphone since 2009."
   }
  ],
  "npcs": [

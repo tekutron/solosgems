@@ -704,3 +704,54 @@ button, input { font: inherit; }
 .w-bubble.out { opacity: 0; }
 @keyframes bubin { from { opacity: 0; } }
 .w-sfxtag { font-style: italic; font-weight: 800; color: #ffd23f; white-space: nowrap; }
+
+/* ---- easter eggs: fragment pop, tip receipts, the ??? tab, the secret ending ---- */
+#w-egg-pop { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 12; background: rgba(6, 4, 14, .94); color: #e8fff6; border: 1px solid #5ef2c4; box-shadow: 0 0 22px rgba(94, 242, 196, .35); padding: 10px 16px 9px; font: 600 12px/1.35 Inter, sans-serif; text-align: center; max-width: min(440px, calc(100vw - 24px)); border-radius: 3px; cursor: pointer; animation: eggIn .5s steps(6) both; }
+#w-egg-pop .k { display: block; font: 700 10px/1 monospace; letter-spacing: 3px; color: #5ef2c4; opacity: .85; }
+#w-egg-pop .w { display: block; font: 400 26px/1.1 Bangers, Impact, sans-serif; letter-spacing: 2px; margin: 6px 0 4px; color: #fff; text-shadow: 2px 0 #ff2ec4, -2px 0 #22e8ff; }
+#w-egg-pop small { display: block; opacity: .7; font-size: 11px; }
+#w-egg-pop .new { display: block; margin-top: 5px; color: #ffd23f; font-size: 11px; }
+@keyframes eggIn { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
+#w-egg-tip { position: absolute; left: 14px; bottom: calc(var(--bar, 66px) + 150px); z-index: 11; width: min(270px, calc(100vw - 28px)); background: #fbf8ee; color: #1b1b1b; font: 500 12px/1.4 "Courier New", monospace; padding: 10px 12px 14px; box-shadow: 3px 3px 0 #000; border: 1px solid #000; cursor: pointer; transform-origin: top; animation: eggPrint .6s steps(8) both; -webkit-mask: linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 6px repeat-x; mask: linear-gradient(#000 0 0) top/100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/12px 6px repeat-x; }
+#w-egg-tip .h { display: block; text-align: center; font-weight: 800; letter-spacing: 2px; border-bottom: 1px dashed #555; padding-bottom: 4px; margin-bottom: 6px; font-size: 11px; }
+#w-egg-tip .f { display: block; text-align: center; margin-top: 6px; font-size: 10px; opacity: .65; }
+@keyframes eggPrint { 0% { transform: scaleY(0); } 100% { transform: scaleY(1); } }
+#w-narr.sincere { background: rgba(250, 250, 250, .97); color: #111; border-color: #111; box-shadow: 0 0 0 1px #fff, 0 0 30px rgba(255, 255, 255, .35); font-weight: 500; font-style: italic; }
+#w-narr.sincere b { color: #111; }
+.w-bubble.sincere { background: #fff; color: #111; border-color: #5ef2c4; box-shadow: 0 0 12px rgba(94, 242, 196, .6); font-style: italic; }
+.w-tag .eg { color: #5ef2c4; margin-left: 3px; }
+.w-ph-tabs .w-ph-egg { font-family: monospace; letter-spacing: 2px; color: #5ef2c4; }
+.w-egg-box { font-size: 12px; }
+.w-egg-msg { display: flex; flex-wrap: wrap; gap: 4px 6px; background: #07050f; border: 1px solid #2c2450; padding: 10px; margin: 6px 0 10px; font: 700 12px/1.3 monospace; letter-spacing: 1px; }
+.w-egg-msg span { color: #e8fff6; }
+.w-egg-msg span.no { color: #3a3360; }
+.w-egg-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.w-egg-list li { padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); display: flex; gap: 8px; }
+.w-egg-list li i { font-style: normal; font: 700 10px/1.6 monospace; color: #5ef2c4; min-width: 22px; }
+.w-egg-list li.no { opacity: .6; }
+.w-egg-list li.no i { color: #6d6890; }
+.w-egg-tips { margin: 0; padding-left: 18px; }
+.w-egg-tips li { margin: 0 0 6px; }
+.w-egg-badge { display: inline-block; border: 1px solid #5ef2c4; color: #5ef2c4; padding: 2px 8px; font: 700 11px monospace; letter-spacing: 2px; margin: 4px 0 8px; }
+.w-sn { font-family: monospace; letter-spacing: 1px; cursor: pointer; text-decoration: underline dotted; }
+.w-tl-row.egg { opacity: .35; cursor: pointer; }
+.w-tl-row.egg:hover, .w-tl-row.egg.on { opacity: 1; }
+.w-loss { cursor: zoom-in; }
+#w-egg-end { position: fixed; inset: 0; z-index: 40; background: #000; color: #e8fff6; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; text-align: center; overflow: auto; }
+#w-egg-end::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 3px); }
+#w-egg-end .t { font: 700 11px monospace; letter-spacing: 4px; color: #5ef2c4; margin-bottom: 18px; }
+#w-egg-end .m { max-width: 640px; font: 400 clamp(22px, 5vw, 38px)/1.25 Bangers, Impact, sans-serif; letter-spacing: 2px; }
+#w-egg-end .m span { opacity: 0; transition: opacity 1.2s; }
+#w-egg-end .m span.on { opacity: 1; }
+#w-egg-end .h { max-width: 520px; margin-top: 26px; font: italic 500 15px/1.5 Inter, sans-serif; opacity: 0; transition: opacity 1.5s; }
+#w-egg-end .h.on { opacity: 1; }
+#w-egg-end .h.snap { font-style: normal; color: #ffd23f; font-size: 13px; margin-top: 12px; }
+#w-egg-end .b { margin-top: 22px; opacity: 0; transition: opacity 1s; }
+#w-egg-end .b.on { opacity: 1; }
+#w-egg-end .b span { display: inline-block; border: 1px solid #5ef2c4; padding: 6px 12px; font: 700 12px monospace; letter-spacing: 3px; color: #5ef2c4; box-shadow: 0 0 18px rgba(94, 242, 196, .35); }
+#w-egg-end button { margin-top: 18px; }
+@media (max-width: 760px) {
+  #w-egg-tip { left: 8px; bottom: calc(var(--bar, 66px) + 190px); }
+  #w-egg-pop .w { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { #w-egg-pop, #w-egg-tip { animation-duration: .01s; } #w-egg-end .m span, #w-egg-end .h, #w-egg-end .b { transition-duration: .01s; } }
