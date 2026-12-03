@@ -3194,9 +3194,17 @@ g.fillStyle = bg; g.fillRect(0, 0, S, S);
 g.strokeStyle = "rgba(34,232,255,.18)";
 for (let y = 3; y < S; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
 g.imageSmoothingEnabled = false;
-// crop the top ~62% of the idle frame (figures stand at y=76 of 80)
-const cw = fw * 0.62, ch = fw * 0.62, cx = (fw - cw) / 2, cy = fw * 0.04;
-g.drawImage(src, cx, cy, cw, ch, 0, 4, S, S);
+// find the figure's bounding box in the idle frame, then crop a square on its head and shoulders
+let top = 0, l = fw, r = 0;
+try {
+const px = src.getContext("2d").getImageData(0, 0, fw, sh.fh).data;
+top = -1;
+for (let y = 0; y < sh.fh; y++) for (let x = 0; x < fw; x++) if (px[(y * fw + x) * 4 + 3] > 40) { if (top < 0) top = y; if (x < l) l = x; if (x > r) r = x; }
+if (top < 0) { top = 0; l = 0; r = fw; }
+} catch (e) { top = 0; l = 0; r = fw; }
+const side = Math.max(14, Math.min(fw, (sh.fh * 0.78 - top) * 0.62, (r - l + 1) * 1.1));
+const cx = Math.max(0, Math.min(fw - side, (l + r) / 2 - side / 2)), cy = Math.max(0, top - side * 0.08);
+g.drawImage(src, cx, cy, side, side, 0, 0, S, S);
 try { url = c.toDataURL(); } catch (e) { url = ""; }
 }
 PORTRAITS.set(id, url);

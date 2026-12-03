@@ -4574,21 +4574,25 @@ for (const a of this.areas.values()) for (const n of a.npcs.values()) if (n.buye
 for (const a of this.areas.values()) {
 const buyers = [...a.npcs.values()].filter((n) => n.buyer);
 for (const n of buyers) if (n.want && now - (n.wantT || 0) > 240000 && !(n.talkUntil > now) && Math.random() < 0.25) this.wantRoll(n);
-for (const k of a.keys) {
-const q = this.players.get(k), st = q && q.hero.biz && q.hero.biz.stash;
-if (!st) continue;
-for (const pid of Object.keys(st)) {
-if (!(st[pid].n > 0) || !this.econ.products[pid] || buyers.some((n) => n.want && n.want.p === pid)) continue;
-const cand = buyers.filter((n) => !(n.talkUntil > now) && !(n.coolUntil > now) && this.econ.archetypes[n.buyer] && this.econ.archetypes[n.buyer].wants.includes(pid));
-if (cand.length) this.wantRoll(worldPick(cand), pid);
-}
-}
+for (const k of a.keys) this.wantFollow(a, this.players.get(k), now);
 }
 }
 // Save changed heroes every 3 seconds, so a restart (a deploy) loses little.
 if (this.tickN % 5 === 0) for (const p of this.players.values()) if (p.saveDirty) this.save(p);
 }
 
+// If you hold product nobody nearby wants, a buyer whose type uses it starts asking.
+// Also runs right after you buy, so the tutorial's "sell it" step always has a customer.
+wantFollow(a, q, now) {
+const st = q && q.hero.biz && q.hero.biz.stash;
+if (!a || !st) return;
+const buyers = [...a.npcs.values()].filter((n) => n.buyer);
+for (const pid of Object.keys(st)) {
+if (!(st[pid].n > 0) || !this.econ.products[pid] || buyers.some((n) => n.want && n.want.p === pid)) continue;
+const cand = buyers.filter((n) => !(n.talkUntil > now) && !(n.coolUntil > now) && this.econ.archetypes[n.buyer] && this.econ.archetypes[n.buyer].wants.includes(pid));
+if (cand.length) this.wantRoll(worldPick(cand), pid);
+}
+}
 playerTick(p) {
 const h = p.hero;
 const a = this.areas.get(h.area);
@@ -6113,7 +6117,8 @@ const night = worldClock(E).night;
 const sat = this.satMult(this.distAt(h));
 text += ` Looking for ${w.n} ${pr.icon} ${pr.name}. $${price} each${night ? " (night rate)" : ""}.${sat < 0.95 ? " Market's flooded around here, so prices are down." : ""}`;
 if (!st || st.n < 1) {
-text += ` You don't have any. ${npc.id === "moxie" ? "" : "Grubbins sells it."}`;
+const seller = Object.values(E.suppliers || {}).find((sp) => sp.sells && sp.sells[w.p]);
+text += ` You don't have any.${seller ? ` ${seller.name} sells it.` : ""}`;
 } else if (st.q < arch.minQ) {
 text += ` Yours is cut to hell (quality ${Math.round(st.q)}). I want ${arch.minQ}+.`;
 } else {
@@ -6240,6 +6245,7 @@ st.n += n;
 b.stash[id] = st;
 this.milestone(p, "buy");
 this.send(p, { t: "msg", k: "game", text: `Bought ${n} ${E.products[id].icon} ${E.products[id].name} for $${price * n}.` });
+try { this.wantFollow(this.areas.get(p.hero.area), p, Date.now()); } catch (e) { /* cosmetic */ }
 } else if (E.fillers[id]) {
 b.fill[id] = Math.min(99, (b.fill[id] || 0) + n);
 } else if (E.parts[id]) {
