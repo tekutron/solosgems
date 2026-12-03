@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=30ed8f02">
+<link rel="stylesheet" href="world.css?v=eb7ea75f">
 </head>
 <body>
 <div id="w-root">
@@ -89,10 +89,6 @@
       <div class="w-pane-head"><b>Skills</b><span id="w-total"></span></div>
       <div id="w-skills"></div>
     </div>
-    <div class="w-pane-body" data-pane="tree">
-      <div class="w-pane-head"><b>Skill tree</b><span id="w-tp"></span></div>
-      <div id="w-tree"></div>
-    </div>
     <div class="w-pane-body" data-pane="ledger">
       <div class="w-pane-head"><b>Ledger</b><span id="w-ledger-count"></span></div>
       <div id="w-ledger" class="w-grid"></div>
@@ -103,6 +99,7 @@
         <button type="button" data-ph="orders" class="on">Orders</button>
         <button type="button" data-ph="stash">Stash</button>
         <button type="button" data-ph="ai">AI Lab</button>
+        <button type="button" data-ph="crew">Crew</button>
         <button type="button" data-ph="news">News</button>
       </div>
       <div id="w-phone"></div>
@@ -128,17 +125,6 @@
   </section>
 
   <footer id="w-bar">
-    <div class="w-vitals">
-      <div class="w-meter hp" title="Health: Compliance drones knock you out at 0"><i id="w-hp-fill"></i><span id="w-hp-num">10 / 10</span></div>
-      <div class="w-meter en" title="Energy (for Strike and Dodge)"><i id="w-en-fill"></i><span id="w-en-num">100</span></div>
-      <div id="w-renown" title="Renown (account-wide level)">R<b id="w-renown-lvl">1</b></div>
-    </div>
-    <div class="w-hotbar">
-      <button type="button" data-skill="strike" title="Power Strike (25 energy): next hit +3 to hit, 1.5x damage. Key 1"><span>&#9876;&#65039;</span><small>Strike</small><kbd>1</kbd></button>
-      <button type="button" data-skill="dodge" title="Dodge (20 energy): monsters miss you for about 2 seconds. Key 2"><span>&#128168;</span><small>Dodge</small><kbd>2</kbd></button>
-      <button type="button" data-skill="eat" title="Eat your best food. Key 3"><span>&#127829;</span><small>Eat</small><kbd>3</kbd></button>
-      <button type="button" data-skill="stop" title="Stop what you're doing. Key 4"><span>&#9995;</span><small>Stop</small><kbd>4</kbd></button>
-    </div>
     <nav class="w-tabs" aria-label="Panels">
       <button type="button" data-tab="inv" title="Bag"><span>&#127890;</span><small>Bag</small></button>
       <button type="button" data-tab="phone" title="Burner phone: orders, stash, your AI"><span>&#128241;</span><small>Phone</small></button>
@@ -164,30 +150,26 @@
     <button type="button" class="w-x" id="w-dlg-x" aria-label="Close">&times;</button>
   </section>
 
-  <section id="w-battle" hidden>
-    <div class="w-b-top">
-      <div class="w-b-name" id="w-b-ename">Enemy</div>
-      <div class="w-b-bar enemy"><i id="w-b-ehp"></i><span id="w-b-ehp-num"></span></div>
-      <div class="w-b-next" id="w-b-next"></div>
-    </div>
-    <div class="w-b-bottom">
-      <div class="w-b-log" id="w-b-log"></div>
-      <div class="w-b-stats">
-        <div class="w-b-bar you"><i id="w-b-hp"></i><span id="w-b-hp-num"></span></div>
-        <div class="w-b-bar focus"><i id="w-b-focus"></i><span id="w-b-focus-num"></span></div>
-      </div>
-      <div id="w-b-moves"></div>
-      <button type="button" id="w-b-flee">Flee</button>
-    </div>
-  </section>
-
   <section id="w-garage" hidden>
     <div class="w-g-head"><b id="w-g-title">Mom's Garage</b><span id="w-g-sub"></span><button type="button" id="w-g-heat" class="w-g-tog" title="Heat-map overlay">&#127777;&#65039; Heat map</button><button type="button" class="w-g-x" id="w-g-x" aria-label="Leave the garage">Leave &#10005;</button></div>
+    <div class="w-g-sites" id="w-g-sites" hidden></div>
     <div class="w-g-stats" id="w-g-stats"></div>
     <div class="w-g-bott" id="w-g-bott"></div>
     <div class="w-g-stage" id="w-g-stage"><canvas id="w-g-c" width="232" height="176"></canvas><div id="w-g-labels"></div></div>
     <div class="w-g-info" id="w-g-info"></div>
     <div class="w-g-pal" id="w-g-pal"></div>
+  </section>
+
+  <section id="w-enc" hidden role="dialog" aria-modal="true" aria-labelledby="w-enc-name">
+    <div class="w-enc-card">
+      <div class="w-enc-head"><b id="w-enc-name">Compliance Drone</b><span id="w-enc-left"></span></div>
+      <div class="w-enc-timer"><i id="w-enc-time"></i></div>
+      <div id="w-enc-body"></div>
+    </div>
+  </section>
+
+  <section id="w-fin" hidden role="dialog" aria-modal="true">
+    <div class="w-fin-card" id="w-fin-body"></div>
   </section>
 
   <section id="w-win" hidden>
@@ -209,7 +191,7 @@
       <ul class="w-help">
         <li><b>Walk:</b> click or tap the ground. <b>Hustle:</b> buy from suppliers, sell to people with a <b>$</b> tag.</li>
         <li><b>Build:</b> scavenge parts, then open your <b>Garage</b> and give each rack power, cooling and network.</li>
-        <li><b>Heat:</b> deals and noise raise it. Too much and Compliance drones come. Hide in your garage.</li>
+        <li><b>Heat:</b> deals and noise raise it. Too much and a Compliance drone stops you: talk, bribe, ditch the stash or run.</li>
         <li><b>Camera:</b> drag or arrow keys to rotate; wheel or pinch to zoom.</li>
       </ul>
       <p class="w-start-rated"><b>18+</b> Rated R: swearing, crude jokes, cartoon violence and a black market of entirely made-up cyberpunk stims.</p>
@@ -224,6 +206,6 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=9fde2808" defer></script>
+<script src="world.js?v=52003a1c" defer></script>
 </body>
 </html>

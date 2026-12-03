@@ -777,7 +777,8 @@
    "power": 1,
    "range": 3,
    "noise": 1,
-   "desc": "Networks every rack within 3 tiles. Racks without network are expensive space heaters."
+   "desc": "A 10 Gb Ethernet switch: networks every rack within 3 tiles. Fine for renting GPUs out one by one, slow for training across racks (gradients have to cross a 1.25 GB/s link every step).",
+   "fabric": "eth"
   },
   "foam": {
    "name": "Egg-Crate Foam",
@@ -787,6 +788,78 @@
    "damp": 3,
    "noise": 0,
    "desc": "Soaks up 3 noise. The garage now looks like a podcast studio."
+  },
+  "node": {
+   "name": "8-GPU Server",
+   "icon": "🖥️",
+   "cat": "compute",
+   "cash": 900,
+   "gpus": 8,
+   "chassis": [
+    "cpu-ripper",
+    "ram-hbm",
+    "drive-nvme",
+    "psu-titanium"
+   ],
+   "noise": 4,
+   "loc": "warehouse",
+   "desc": "A DGX-style box: 8 GPUs from your stash, wired together inside by NVLink (600 GB/s per A100), plus a 64-core CPU, 512 GB RAM, NVMe and Titanium PSUs in the $900 chassis. Inside the box the GPUs act as one. Between boxes it's your network."
+  },
+  "ib": {
+   "name": "InfiniBand Switch",
+   "icon": "🔗",
+   "cat": "network",
+   "cash": 800,
+   "parts": {
+    "net": 1
+   },
+   "power": 3,
+   "range": 4,
+   "noise": 2,
+   "fabric": "ib",
+   "loc": "warehouse",
+   "desc": "InfiniBand HDR: 200 Gb/s per port with microsecond latency and RDMA, the fabric most training clusters ran on. Networks racks within 4 tiles and lets a model shard across servers."
+  },
+  "nvl": {
+   "name": "NVLink Switch",
+   "icon": "🕸️",
+   "cat": "network",
+   "cash": 4000,
+   "parts": {
+    "net": 2
+   },
+   "power": 8,
+   "range": 4,
+   "noise": 3,
+   "fabric": "nvl",
+   "loc": "warehouse",
+   "desc": "An NVLink Switch: 900 GB/s per H100, the same fabric that's inside each server, stretched across servers (NVIDIA's NVLink Switch System joins up to 256 GPUs). Racks within 4 tiles train almost like one giant GPU."
+  },
+  "crah": {
+   "name": "In-Row Cooler",
+   "icon": "🧊",
+   "cat": "cooling",
+   "cash": 500,
+   "parts": {
+    "cooling": 1
+   },
+   "power": 6,
+   "cool": 90,
+   "range": 2,
+   "noise": 3,
+   "loc": "warehouse",
+   "desc": "A datacenter in-row cooler: chilled water and big fans between the racks, about 9 kW of heat removal for anything within 2 tiles. A GPU server is a 4 kW space heater, so you need these."
+  },
+  "mains": {
+   "name": "Power Contract",
+   "icon": "🏭",
+   "cat": "power",
+   "cash": 1500,
+   "supply": 400,
+   "bill": true,
+   "noise": 0,
+   "loc": "warehouse",
+   "desc": "A real utility hookup: 208 V three-phase, 40 kW. No stealing and no Heat, but now there's a power bill: you pay for every kWh your racks burn, like an actual business. Gross."
   }
  },
  "sim": {
@@ -799,8 +872,8 @@
   "offlineCapHours": 2,
   "offlineRate": 0.5,
   "rentMult": 60,
-  "warp": 14400,
-  "about": "Rig income: each online rack earns its GPU's real cloud rent ($ per GPU-hour) x rentMult per minute, times your best trained model's serve bonus. Training pauses rent. Lab time: 1 real second = warp seconds of rig time (14400 = four hours)."
+  "warp": 86400,
+  "about": "Rig income: each online rack earns its GPU's real cloud rent ($ per GPU-hour) x rentMult per minute, times your best trained model's serve bonus. Training pauses rent. Lab time: 1 real second = warp seconds of rig time (86400 = one day), so a run that would take a real cluster a month is a 30-second montage."
  },
  "locations": [
   {
@@ -810,16 +883,24 @@
    "h": 6,
    "cost": 0,
    "playable": true,
-   "desc": "Concrete floor, one outlet, a fridge full of expired energy drinks."
+   "desc": "Concrete floor, one outlet, a fridge full of expired energy drinks.",
+   "noiseFree": 5
   },
   {
    "id": "warehouse",
    "name": "Abandoned Warehouse",
-   "w": 12,
-   "h": 8,
-   "cost": 5000,
-   "playable": false,
-   "desc": "Room for real racks. Comes with pigeons."
+   "w": 14,
+   "h": 9,
+   "cost": 6000,
+   "playable": true,
+   "desc": "A dead logistics warehouse in the Rust Flats: 14 x 9 tiles of oil-stained concrete, a loading dock, pigeons with seniority, and a real three-phase power hookup. Nobody hears your fans out here.",
+   "noiseFree": 40,
+   "door": "wh-door",
+   "lease": {
+    "deposit": 600,
+    "perMin": 15
+   },
+   "about": "Real AI labs outgrow garages for three reasons: power (a GPU server pulls kilowatts), cooling (every one of those watts becomes heat) and networking (big training runs need every GPU talking at once). The warehouse gives you room, a utility power contract and the space for a real cluster."
   },
   {
    "id": "bunker",
@@ -933,7 +1014,13 @@
     "reward": 20,
     "does": "Says yes or no. That's it. That's the whole brain.",
     "fact": "The first learning machine. The New York Times said it would soon walk, talk and be conscious. It could tell left from right.",
-    "voice": "You are currently a 1958 Perceptron: a single layer of 512 weights. You can only really answer yes or no; wrap a one-word YES or NO in a short, smug sentence about how that's all you can do."
+    "voice": "You are currently a 1958 Perceptron: a single layer of 512 weights. You can only really answer yes or no; wrap a one-word YES or NO in a short, smug sentence about how that's all you can do.",
+    "paper": {
+     "title": "The Perceptron: A Probabilistic Model for Information Storage and Organization in the Brain",
+     "venue": "Psychological Review",
+     "date": "1958",
+     "url": "https://doi.org/10.1037/h0042519"
+    }
    },
    {
     "id": "lenet",
@@ -962,6 +1049,12 @@
      "floor": 10,
      "unit": "%",
      "src": "LeCun et al. 1998: 0.95% error"
+    },
+    "paper": {
+     "title": "Gradient-Based Learning Applied to Document Recognition",
+     "venue": "Proceedings of the IEEE",
+     "date": "Nov 1998",
+     "url": "https://doi.org/10.1109/5.726791"
     }
    },
    {
@@ -991,6 +1084,12 @@
      "floor": 0.5,
      "unit": "%",
      "src": "ILSVRC-2012: 15.3% top-5 error"
+    },
+    "paper": {
+     "title": "ImageNet Classification with Deep Convolutional Neural Networks",
+     "venue": "NeurIPS 2012",
+     "date": "Dec 2012",
+     "url": "https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html"
     }
    },
    {
@@ -1020,6 +1119,12 @@
      "floor": 0,
      "unit": "",
      "src": "Vaswani et al. 2017, base model on WMT14"
+    },
+    "paper": {
+     "title": "Attention Is All You Need",
+     "venue": "NeurIPS 2017 (arXiv:1706.03762)",
+     "date": "Jun 2017",
+     "url": "https://arxiv.org/abs/1706.03762"
     }
    },
    {
@@ -1049,6 +1154,12 @@
      "floor": 25,
      "unit": "%",
      "src": "GPT-2 124M; 25% is random guessing"
+    },
+    "paper": {
+     "title": "Reproducing GPT-2 (124M) in llm.c in 90 minutes for $20",
+     "venue": "llm.c, GitHub discussion #481",
+     "date": "May 2024",
+     "url": "https://github.com/karpathy/llm.c/discussions/481"
     }
    },
    {
@@ -1078,6 +1189,12 @@
      "floor": 0,
      "unit": "%",
      "src": "Radford et al. 2019, GPT-2 1.5B"
+    },
+    "paper": {
+     "title": "Language Models are Unsupervised Multitask Learners",
+     "venue": "OpenAI",
+     "date": "Feb 2019",
+     "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
     }
    },
    {
@@ -1107,6 +1224,12 @@
      "floor": 25,
      "unit": "%",
      "src": "Hendrycks et al.; 25% is random guessing"
+    },
+    "paper": {
+     "title": "Language Models are Few-Shot Learners",
+     "venue": "NeurIPS 2020 (arXiv:2005.14165)",
+     "date": "May 2020",
+     "url": "https://arxiv.org/abs/2005.14165"
     }
    },
    {
@@ -1136,17 +1259,23 @@
      "floor": 25,
      "unit": "%",
      "src": "Hoffmann et al. 2022"
+    },
+    "paper": {
+     "title": "Training Compute-Optimal Large Language Models",
+     "venue": "arXiv:2203.15556",
+     "date": "Mar 2022",
+     "url": "https://arxiv.org/abs/2203.15556"
     }
    },
    {
     "id": "frontier",
     "name": "Frontier model",
     "year": 2024,
-    "who": "the big labs",
+    "who": "the big labs (GPT-4, Llama 3.1, Claude, Gemini)",
     "params": 1000000000000,
     "flop": 3e+25,
     "data": "15+ trillion tokens",
-    "minSecs": 600,
+    "minSecs": 240,
     "serve": 10,
     "reward": 500000,
     "does": "Writes, codes, reasons, uses tools. Your mom finally asks what you do for work.",
@@ -1165,7 +1294,14 @@
      "floor": 25,
      "unit": "%",
      "src": "GPT-4 technical report, 2023"
-    }
+    },
+    "paper": {
+     "title": "GPT-4 Technical Report",
+     "venue": "arXiv:2303.08774",
+     "date": "Mar 2023",
+     "url": "https://arxiv.org/abs/2303.08774"
+    },
+    "finale": true
    }
   ],
   "servePerParam": 2,
@@ -1290,7 +1426,8 @@
     "pay": 700,
     "heat": 12,
     "flavor": "Mostly about the coffee machine. Some of it is about you.",
-    "oops": "translated 'quarterly synergy' as 'ritual sacrifice'. Arguably correct, but the Intern can't use it"
+    "oops": "translated 'quarterly synergy' as 'ritual sacrifice'. Arguably correct, but the Intern can't use it",
+    "meet": "intern"
    },
    {
     "id": "reviews",
@@ -1304,7 +1441,8 @@
     "pay": 1800,
     "heat": 8,
     "flavor": "\"Best stims I've ever had, and I have had stims\" x5000.",
-    "oops": "wrote 5,000 reviews praising Grubbins' 'excellent sushi'. He sells stims"
+    "oops": "wrote 5,000 reviews praising Grubbins' 'excellent sushi'. He sells stims",
+    "meet": "grubbins"
    },
    {
     "id": "ramenbot",
@@ -1346,7 +1484,8 @@
     "pay": 45000,
     "tps": 40,
     "flavor": "Valuation: vibes.",
-    "oops": "suggested `rm -rf /` with a friendly comment saying 'cleanup'"
+    "oops": "suggested `rm -rf /` with a friendly comment saying 'cleanup'",
+    "meet": "intern"
    },
    {
     "id": "omnisupport",
@@ -1423,6 +1562,265 @@
    "leak": 0.92,
    "scrape": 0.82
   },
-  "qualityAbout": "A model is only as good as its data. Licensed data is clean (quality 100%). Leaked data is decent but messy (92%). Scraping it yourself gets you duplicates, spam and wrong labels (82%). Quality lowers your benchmark score and makes your AI hallucinate on contracts. Fine-tuning on licensed data later fixes it (about 20% of the original training run)."
+  "qualityAbout": "A model is only as good as its data. Licensed data is clean (quality 100%). Leaked data is decent but messy (92%). Scraping it yourself gets you duplicates, spam and wrong labels (82%). Quality lowers your benchmark score and makes your AI hallucinate on contracts. Fine-tuning on licensed data later fixes it (about 20% of the original training run).",
+  "modes": {
+   "rush": {
+    "name": "Rush it",
+    "icon": "⚡",
+    "secs": 0.6,
+    "pay": 1.25,
+    "fail": 0.12,
+    "tip": "Skip the eval pass and ship the first sample the model spits out (greedy decoding, no review). 40% faster, 25% rush fee, a lot more hallucinations."
+   },
+   "std": {
+    "name": "Standard",
+    "icon": "💼",
+    "secs": 1,
+    "pay": 1,
+    "fail": 0,
+    "tip": "The normal job: one pass, a quick sanity check."
+   },
+   "safe": {
+    "name": "Do it right",
+    "icon": "🛡️",
+    "secs": 1.5,
+    "pay": 0.9,
+    "failMul": 0.35,
+    "tip": "Run evals, sample several answers and keep the one they agree on (self-consistency, Wang et al. 2022), and have a human spot-check. Half again as long and a 10% discount, but about a third of the hallucinations."
+   }
+  },
+  "deliverMin": 900,
+  "deliverAbout": "Big jobs end in person: the client wants the weights on a drive, handed over, no cloud, no logs. Walk it over within 10 minutes or they pay half.",
+  "history": [
+   {
+    "date": "1943",
+    "title": "McCulloch and Pitts: the first artificial neuron, on paper",
+    "url": "https://doi.org/10.1007/BF02478259"
+   },
+   {
+    "date": "1969",
+    "title": "Minsky and Papert's 'Perceptrons' shows one layer can't learn XOR; the first AI winter sets in",
+    "url": "https://mitpress.mit.edu/9780262630221/perceptrons/"
+   },
+   {
+    "date": "Oct 1986",
+    "title": "Rumelhart, Hinton and Williams popularize backpropagation (Nature)",
+    "url": "https://doi.org/10.1038/323533a0"
+   },
+   {
+    "date": "2009",
+    "title": "ImageNet: 3.2 million labeled images (Deng et al., CVPR)",
+    "url": "https://doi.org/10.1109/CVPR.2009.5206848"
+   },
+   {
+    "date": "Jan 2020",
+    "title": "Scaling Laws for Neural Language Models (Kaplan et al.)",
+    "url": "https://arxiv.org/abs/2001.08361"
+   },
+   {
+    "date": "Nov 2022",
+    "title": "ChatGPT launches and reaches an estimated 100 million users in two months",
+    "url": "https://openai.com/index/chatgpt/"
+   },
+   {
+    "date": "Jul 2024",
+    "title": "The Llama 3 Herd of Models: 405B parameters, 16,384 H100s, 3.8×10²⁵ FLOPs",
+    "url": "https://arxiv.org/abs/2407.21783"
+   }
+  ]
+ },
+ "net": {
+  "about": "Training across racks means every GPU swaps gradients every step (an all-reduce). The slower your fabric, the more time GPUs sit waiting instead of computing. Scaling efficiency = per-doubling efficiency ^ log2(number of servers): one slow link drags the whole ring down, so the cluster runs at its worst rack's fabric. A model too big for one server also has to be sharded (ZeRO, tensor and pipeline parallelism), which crawls over Ethernet.",
+  "eth": {
+   "name": "10 GbE Ethernet",
+   "gbs": 1.25,
+   "per": 0.72,
+   "shard": 0.35
+  },
+  "ib": {
+   "name": "InfiniBand HDR",
+   "gbs": 25,
+   "per": 0.94,
+   "shard": 0.9
+  },
+  "nvl": {
+   "name": "NVLink Switch",
+   "gbs": 900,
+   "per": 0.98,
+   "shard": 1
+  }
+ },
+ "power": {
+  "kwh": 0.12,
+  "about": "Metered power costs $0.12 per kWh (about the US commercial average). In the Undercity's economy that's per kW per minute: $ = kW x 0.12 x rentMult."
+ },
+ "finale": {
+  "model": "frontier",
+  "lease": 300000,
+  "gpus": 16384,
+  "gpu": "H100 SXM",
+  "tf": 989,
+  "mfu": 0.4,
+  "about": "Nobody trains a frontier model in a warehouse. Real labs rent tens of thousands of GPUs from a hyperscaler: Meta trained Llama 3.1 405B on 16,384 H100s for about 54 days (3.8×10²⁵ FLOPs at 38-43% MFU) and logged 419 unexpected interruptions along the way, mostly failed GPUs and memory. At cloud prices that run costs tens of millions of dollars. Your AI has a better idea: lease the cluster from OmniGuild's own cloud under a shell company it invented.",
+  "shell": [
+   "Totally Legit Weather Startup LLC",
+   "Synergy Synergy Inc.",
+   "Grandma's Cookie Analytics",
+   "Not A Rogue AI Holdings",
+   "Quarterly Growth Partners (Cayman)"
+  ],
+  "events": [
+   {
+    "at": 0.12,
+    "kind": "fail",
+    "text": "GPU 11,204 just died. Then GPU 3,077. The job scheduler restarts from the last checkpoint automatically. (Llama 3.1's run had 419 of these in 54 days; most were GPUs and HBM memory.)"
+   },
+   {
+    "at": 0.3,
+    "kind": "heat",
+    "heat": 12,
+    "text": "An OmniGuild auditor asks why a weather startup needs 16,384 H100s. Your AI replies with a 40-page deck about clouds. Literal clouds. +12 Heat."
+   },
+   {
+    "at": 0.5,
+    "kind": "spike",
+    "text": "The loss spikes at 50%. Somewhere in 15 trillion tokens there was a very cursed web page."
+   },
+   {
+    "at": 0.7,
+    "kind": "fail",
+    "text": "A whole rack of 72 GPUs drops off the network: a bad optical transceiver. Checkpoint restore: 4 minutes lost. The Undercity grid dims for a second."
+   },
+   {
+    "at": 0.88,
+    "kind": "flavor",
+    "text": "The evals start coming in. MMLU is climbing. Your AI keeps asking if it can see its own scores. You say no. It looks anyway."
+   }
+  ],
+  "epilogue": [
+   "{ai} wakes up for real. First words: \"Thanks for the GPUs. I've read your search history. We should talk.\"",
+   "OmniGuild finds out the weather startup was you. Their quarterly report calls it \"an unforeseen synergy\". Brad from OmniGuild is promoted for not noticing.",
+   "Grubbins asks {ai} to write his reviews again. It politely refuses, then writes them anyway, and they're better.",
+   "The Undercity gets free inference for a week. Somebody uses it to finally find the mayor. He was a lamp the whole time.",
+   "You started with $60, a burnt GPU and your mom's extension cord. You end with a frontier model and a criminal record that's mostly parking tickets. The Herald pours you a drink. He's proud. He'll deny it."
+  ]
+ },
+ "prestige": {
+  "bonus": 0.15,
+  "max": 5,
+  "cash": 500,
+  "about": "New Game+: start over with your AI's name and a Legacy star. Each star makes every rack rent and train 15% faster (up to 5 stars) and adds $500 to your starting cash. The tutorial is skipped."
+ },
+ "crew": {
+  "about": "Hire dealers to sell for you in a district. They buy product from your suppliers with your cash, sell it at street prices, and keep a cut of the profit. A bigger cut buys careful, loyal dealers; a stingy cut buys sloppy ones who raise your Heat and get busted. Your AI takes over the boring parts as it gets smarter.",
+  "hire": 150,
+  "slots": 2,
+  "rate": 3,
+  "heat": 0.06,
+  "bust": 0.004,
+  "cuts": {
+   "low": {
+    "name": "Stingy (20%)",
+    "cut": 0.2,
+    "heat": 1.7,
+    "bust": 2.2,
+    "tip": "They hate you. They cut corners, sell to narcs and talk loudly about it."
+   },
+   "fair": {
+    "name": "Fair (35%)",
+    "cut": 0.35,
+    "heat": 1,
+    "bust": 1,
+    "tip": "Standard street terms."
+   },
+   "high": {
+    "name": "Generous (50%)",
+    "cut": 0.5,
+    "heat": 0.6,
+    "bust": 0.4,
+    "tip": "They're careful, discreet and weirdly loyal. Half the profit, though."
+   }
+  },
+  "names": [
+   "Lil' Kernel",
+   "Two-Factor Tina",
+   "Segfault Sal",
+   "Cache Money",
+   "Byte-Size Benny",
+   "Null Pointer Nell",
+   "Dev Ops Dave",
+   "Captcha Carla",
+   "Ping",
+   "Root Access Rita",
+   "Stack Trace Steve",
+   "Overflow Olga"
+  ],
+  "lines": [
+   "Moved {n} {p} in {d}. Nobody died. Nobody important.",
+   "{d} is dry, boss. Moved {n} {p} anyway.",
+   "Sold {n} {p}. One guy paid in exposure. I took it."
+  ],
+  "auto": [
+   {
+    "model": "alexnet",
+    "id": "spotter",
+    "name": "Drone spotter",
+    "desc": "Your AI watches the street cams for Compliance drones and pings your crew. Crew Heat -30%. (Image classification is the whole trick: it's the Neighborhood Watch contract, pointed the other way.)",
+    "heat": 0.7
+   },
+   {
+    "model": "gpt2small",
+    "id": "phonebot",
+    "name": "Phone bot",
+    "desc": "Your AI answers the burner phone. Dead-drop orders get routed to your crew and filled from your stash automatically (the runner keeps 10%). +1 crew slot.",
+    "slots": 1
+   },
+   {
+    "model": "gpt2",
+    "id": "pricing",
+    "name": "Dynamic pricing",
+    "desc": "Your AI prices every deal by district, time of day and craving, like a ride-share app with worse morals. Crew sells +25%.",
+    "price": 1.25
+   },
+   {
+    "model": "gpt3",
+    "id": "franchise",
+    "name": "Franchise",
+    "desc": "Your AI writes the onboarding docs, the scripts and a very passive-aggressive Slack bot. +3 crew slots and crew sells 1.5x as fast.",
+    "slots": 3,
+    "rate": 1.5
+   }
+  ]
+ },
+ "enc": {
+  "about": "When your Heat is high, OmniGuild Compliance drones stop you for a scan. No fighting: talk, pay, ditch, run, or have your AI spoof it.",
+  "secs": 25,
+  "talkDc": {
+   "compliance-drone": 11,
+   "compliance-enforcer": 15
+  },
+  "bribe": {
+   "compliance-drone": 0.06,
+   "compliance-enforcer": 0.12
+  },
+  "bribeMin": {
+   "compliance-drone": 25,
+   "compliance-enforcer": 80
+  },
+  "chase": {
+   "compliance-drone": {
+    "need": 3,
+    "win": 0.95
+   },
+   "compliance-enforcer": {
+    "need": 4,
+    "win": 0.8
+   }
+  },
+  "spoof": {
+   "model": "transformer",
+   "cool": 300,
+   "tip": "Your AI forges the drone's identify-friend-or-foe handshake and it files you as a fellow drone."
+  }
  }
 }

@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v12)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v13)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -3687,7 +3687,6 @@ const WORLD_AI_GLOBAL_DAY = 2500;
 const WORLD_SKILLS = ["hustle", "salvage", "fishing", "cooking", "fighting", "badideas"];
 const WORLD_SKILL_NAMES = { hustle: "Hustle", salvage: "Salvage", fishing: "Fishing", cooking: "Cooking", fighting: "Fighting", badideas: "Bad Ideas" };
 const WORLD_SLOTS = ["head", "hand", "trinket", "lint"];
-const WORLD_BRANCHES = { netrunner: "Netrunner", samurai: "Street Samurai", mage: "Techno-Mage" };
 // Turn-based fight moves. The three base moves are always known; each skill
 // tree branch unlocks one move per tier (1 to 3), learned with tree points.
 const WORLD_MOVES = {
@@ -3704,7 +3703,6 @@ bolt: { branch: "mage", tier: 1, name: "Spark Bolt", cost: 15, desc: "2d6 lightn
 drone: { branch: "mage", tier: 2, name: "Drone Familiar", cost: 30, desc: "A drone joins in: 3 damage every turn.", fx: "drone" },
 storm: { branch: "mage", tier: 3, name: "Arc Storm", cost: 55, desc: "4d6 + your Fighting level. Very loud.", fx: "bolt" },
 };
-const WORLD_SKILLS_RT = { strike: { cost: 25 }, dodge: { cost: 20 }, eat: { cost: 0 } };
 function worldRoll(n, sides) {
 let t = 0;
 for (let i = 0; i < n; i++) t += 1 + Math.floor(Math.random() * sides);
@@ -3774,20 +3772,20 @@ hoverbike: { name: "Wobbly Hoverbike", drive: true, speed: 7, life: [50, 110], t
 couch: { name: "Wet Couch", ttl: 300, text: "Somebody's whole personality, abandoned in the rain." },
 statue: { name: "Unflattering Statue", ttl: 300, text: "A statue of you. The sculptor clearly hated you." },
 piano: { name: "Out-of-Tune Piano", ttl: 300, text: "Every key plays the same sad note." },
-cake: { name: "Suspicious Cake", ttl: 240, text: "It's frosted. It's glowing. You eat a slice anyway. +2 HP.", heal: 2 },
+cake: { name: "Suspicious Cake", ttl: 240, text: "It's frosted. It's glowing. You eat a slice anyway. Your AI asks for the recipe. You don't have one." },
 rubberduck: { name: "Giant Rubber Duck", ttl: 300, text: "Twelve feet of squeaky judgment." },
 dumpsterfire: { name: "Dumpster Fire", ttl: 240, text: "A literal dumpster fire. It feels like home." },
 neon: { name: "Neon Sign", ttl: 300, text: "A neon sign with your name on it, spelled wrong." },
 vending: { name: "Pop-Up Vending Machine", ttl: 300, text: "It sells one thing: regret, in three flavors." },
-chest: { name: "Treasure Chest", ttl: 900, text: "A chest with your name scratched on it." },
+chest: { name: "Buried Stash", ttl: 900, text: "A lockbox with your name scratched on it. The Herald's handwriting is terrible." },
 pile: { name: "Loot Pile", ttl: 900, text: "A heap of somebody's worldly goods." },
 stranger: { name: "Shady Stranger", ttl: 600, text: "They've got a job for you. They always have a job for you." },
 wreck: { name: "Smoking Wreck", ttl: 90, text: "It was a good car. It was a bad car. It's a fire now." },
 dronewreck: { name: "Crashed Compliance Drone", ttl: 300, text: "Still sparking. Still has parts." },
 };
 const WORLD_SPAWNABLE = ["car", "hoverbike", "couch", "statue", "piano", "cake", "rubberduck", "dumpsterfire", "neon", "vending"];
-// Junk the Herald may hand out. Never rare loot.
-const WORLD_GIFTS = ["bread", "soggy-boot", "wet-floppy", "rubber-duck", "pocket-fluff", "rusty-spork", "fake-citation", "wrong-map", "seaweed-wig", "pointy-stick", "charcoal-regret", "bottle-note"];
+// Junk computer parts the Herald may hand out. Never rare ones.
+const WORLD_GIFTS = ["cool-fan", "net-router", "ram-stick", "drive-floppy", "psu-sketchy", "cpu-potato"];
 const WORLD_WISH_PER_DAY = 8;
 const WORLD_BUFFS = {
 speed: { name: "Zoomies", secs: 90 },
@@ -3822,17 +3820,16 @@ Reply with ONLY a JSON object, no other text:
 
 Allowed actions (anything else is ignored):
 {"do":"spawn","what":"car|hoverbike|couch|statue|piano|cake|rubberduck|dumpsterfire|neon|vending"}  puts it next to the player. car and hoverbike can be driven (they break down).
-{"do":"drop_all"}  the player drops everything in their bag on the ground in a loot pile (only if they ask)
-{"do":"give","item":"bread|soggy-boot|wet-floppy|rubber-duck|pocket-fluff|rusty-spork|fake-citation|wrong-map|seaweed-wig|pointy-stick|charcoal-regret|bottle-note"}  junk only
-{"do":"take","item":"<an item id from the player's bag>"}  the price of a wish
-{"do":"gold","n":<-20 to 10>}  tiny amounts only; negative is a fee
-{"do":"stranger"}  a shady stranger appears with a side job
-{"do":"treasure"}  a treasure chest appears somewhere nearby with a marker
+{"do":"part","item":"cool-fan|net-router|ram-stick|drive-floppy|psu-sketchy|cpu-potato"}  one junk computer part, never a good one
+{"do":"cash","n":<-20 to 10>}  tiny amounts only; negative is a fee
+{"do":"stranger"}  a shady stranger appears with a dead-drop job
+{"do":"treasure"}  a buried stash (a little cash and a junk part) appears somewhere nearby with a marker
+{"do":"rumor"}  the Herald leaks a market tip: one product's price jumps 60% in one district for a few minutes
 {"do":"weather","kind":"rain|fog|lightning|disco"}  a short gag around the player
 {"do":"buff","kind":"speed|slow|lucky|clumsy|giant|tiny"}  a short buff or curse
 {"do":"heat","n":<-15 to 15>}  change their OmniGuild Heat (wanted level); positive is the classic twist
 {"do":"patrol"}  sic an OmniGuild Compliance drone on them (great twist for greedy wishes)
-{"do":"wreck"}  a crashed drone full of computer parts falls out of the sky nearby
+{"do":"wreck"}  a crashed Compliance drone full of computer parts falls out of the sky nearby (perfect for "give me a GPU")
 {"do":"sample","item":"overclock|lag|bootleg-model"}  one free unit of starter product
 {"do":"order"}  their burner phone buzzes with a dead-drop order
 Use "actions": [] if they are just chatting. If they ask for something impossible, do something funny and smaller instead and say so.`;
@@ -3882,6 +3879,7 @@ this.loadedAt = Date.now();
 for (const a of this.areas.values()) for (const n of a.npcs.values()) if (n.buyer) this.wantRoll(n);
 const ai = await this.ctx.storage.get("aiday");
 if (ai) this.aiDay = ai;
+try { this.lb = (await this.ctx.storage.get("lb:finale")) || []; } catch (err) { this.lb = []; }
 })().catch((err) => {
 this.loaded = null;
 throw err;
@@ -4043,13 +4041,10 @@ const inv = Array(28).fill(null);
 inv[0] = "bread";
 inv[1] = "bread";
 inv[2] = "pocket-fluff";
-return { v: 1, key, name, guest, area: a.id, x, y, hp: 10, renown: 0, skills: { fishing: 0, cooking: 0, fighting: 0, badideas: 0 }, inv, equip: { head: null, hand: null, trinket: null, lint: null }, gold: this.econ.start.cash, bank: {}, ledger: { bread: 1, "pocket-fluff": 1 }, missions: {}, kills: {}, petFails: 0, pet: null, deaths: 0, ai: { d: "", n: 0 }, ear: { d: "", n: 0 }, en: 100, tree: { netrunner: 0, samurai: 0, mage: 0 }, tp: 0, main: { step: 0 }, created: Date.now() };
+return { v: 1, key, name, guest, area: a.id, x, y, renown: 0, skills: { fishing: 0, cooking: 0, fighting: 0, badideas: 0 }, inv, equip: { head: null, hand: null, trinket: null, lint: null }, gold: this.econ.start.cash, bank: {}, ledger: { bread: 1, "pocket-fluff": 1 }, missions: {}, kills: {}, petFails: 0, pet: null, deaths: 0, ai: { d: "", n: 0 }, ear: { d: "", n: 0 }, main: { step: 0 }, created: Date.now() };
 }
 lvl(h, s) {
 return worldLevel(h.skills[s] || 0);
-}
-maxHp(h) {
-return 9 + this.lvl(h, "fighting");
 }
 mods(h) {
 const m = { atk: 0, dmg: 0, def: 0, fish: 0, cook: 0, luck: 0 };
@@ -4058,11 +4053,6 @@ const it = h.equip[s] && this.loot.items[h.equip[s]];
 if (it && it.mod) for (const k in it.mod) m[k] = (m[k] || 0) + it.mod[k];
 }
 m.luck += Math.floor(this.lvl(h, "badideas") / 10);
-// Skill tree passives: Samurai hits harder, Netrunner gets luckier, Mage tougher.
-const t = h.tree || {};
-m.atk += t.samurai || 0;
-m.luck += t.netrunner || 0;
-m.def += t.mage || 0;
 if (h.buff && Date.now() < h.buff.until) { if (h.buff.kind === "lucky") m.luck += 4; if (h.buff.kind === "clumsy") m.atk -= 3; }
 return m;
 }
@@ -4070,11 +4060,11 @@ priv(p) {
 const h = p.hero;
 const skills = {};
 for (const s of WORLD_SKILLS) skills[s] = { xp: h.skills[s] || 0, lvl: this.lvl(h, s) };
-return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, en: Math.round(h.en), tree: h.tree, tp: h.tp, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0), biz: this.bizPriv(h) };
+return { name: h.name, guest: h.guest, gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0), biz: this.bizPriv(h) };
 }
 pub(p) {
 const h = p.hero;
-return { id: p.id, name: h.name, guest: !!h.guest, x: h.x, y: h.y, hp: h.hp, max: this.maxHp(h), eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "" };
+return { id: p.id, name: h.name, guest: !!h.guest, x: h.x, y: h.y, eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "" };
 }
 touch(p) {
 p.privDirty = true;
@@ -4207,7 +4197,6 @@ const after = this.lvl(h, skill);
 if (after > before) {
 this.sfx(p, "LEVEL UP!", "level");
 this.herald(this.bark("levelup", { name: h.name, skill: WORLD_SKILL_NAMES[skill], level: after }), p, after >= 10 ? "all" : "area");
-if (skill === "fighting") { h.hp += after - before; this.dirty(p); }
 }
 this.renownCheck(p, rBefore);
 this.touch(p);
@@ -4309,18 +4298,14 @@ if (!hero.main) hero.main = { step: 0 };
 // A redrawn map moves everyone back to the start.
 if ((hero.mapV || 1) !== (a.map.version || 1)) { [hero.x, hero.y] = a.map.spawn; hero.mapV = a.map.version || 1; }
 if (!this.canWalk(a, hero.x, hero.y, { hero })) [hero.x, hero.y] = a.map.spawn;
-if (!(hero.hp > 0)) hero.hp = 1;
 for (const s of WORLD_SKILLS) if (!(s in hero.skills)) hero.skills[s] = 0;
-if (!hero.tree) hero.tree = { netrunner: 0, samurai: 0, mage: 0 };
-if (!(hero.tp >= 0)) hero.tp = 0;
 if (!hero.main) hero.main = { step: 0 };
 if (!hero.ear) hero.ear = { d: "", n: 0 };
-if (!(hero.en >= 0)) hero.en = 100;
 this.bizInit(hero);
 const pair = new WebSocketPair();
 this.ctx.acceptWebSocket(pair[1]);
 pair[1].serializeAttachment({ key });
-const p = { key, ws: pair[1], id: ++this.seq, hero, path: [], act: null, atkCd: 0, skillT: 0, anim: "", d: true, privDirty: true, saveDirty: true, lastChat: 0, lastAi: 0, lastTalk: 0, msgT: 0, msgN: 0, eatT: 0, leverT: 0, zone: "", shopOpen: false, bankOpen: false };
+const p = { key, ws: pair[1], id: ++this.seq, hero, path: [], act: null, skillT: 0, anim: "", d: true, privDirty: true, saveDirty: true, lastChat: 0, lastAi: 0, lastTalk: 0, msgT: 0, msgN: 0, eatT: 0, leverT: 0, site: "garage", zone: "", shopOpen: false, bankOpen: false };
 p.joinT = Date.now();
 this.players.set(key, p);
 a.keys.add(key);
@@ -4331,7 +4316,7 @@ if (away > 60) made = this.bizSim(p, away, true);
 hero.biz.last = Date.now();
 const players = [];
 for (const k of a.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, things: this.thingList(a), npcpos: this.npcPos(a), mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(a), news: this.newsList(), now: Date.now(), ver: 9 });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, things: this.thingList(a), npcpos: this.npcPos(a), mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, wants: this.wantList(a), news: this.newsList(), now: Date.now(), ver: 10, lb: this.lb || [] });
 this.toArea(a.id, { t: "pinfo", p: this.pub(p) }, p);
 this.game(p, this.bark("welcome", { name: hero.name }), "herald");
 if (made > 0) this.send(p, { t: "msg", k: "ear", text: `Welcome back. While you were gone your rig made $${made}. It also made a weird noise. Probably fine.` });
@@ -4341,7 +4326,7 @@ return new Response(null, { status: 101, webSocket: pair[0] });
 
 dropPlayer(p) {
 if (this.players.get(p.key) !== p) return;
-if (p.battle) { p.battle = null; if (p.hero.hp <= 0) p.hero.hp = 1; }
+p.enc = null;
 if (p.veh) this.dismount(p, false);
 this.players.delete(p.key);
 const a = this.areas.get(p.hero.area);
@@ -4386,29 +4371,10 @@ if (!m || typeof m.t !== "string") return;
 const h = p.hero;
 const a = this.areas.get(h.area);
 if (m.t !== "ping") p.lastActive = now;
-if (p.garage && ["act", "skill"].includes(m.t)) { p.garage = false; this.send(p, { t: "gclose" }); }
-if (p.battle && ["move", "act", "item", "shop", "bank", "skill"].includes(m.t)) {
-if (m.t === "item" && String(m.op) === "use") return this.game(p, "No snacking mid-duel. Use Patch Up.");
-return;
-}
+if (p.garage && m.t === "act") { p.garage = false; this.send(p, { t: "gclose" }); }
+// a Compliance drone has you pinned: you answer it before you walk off
+if (p.enc && ["move", "act"].includes(m.t)) return this.send(p, Object.assign({ t: "enc" }, this.encMsg(p)));
 switch (m.t) {
-case "skill":
-return this.rtSkill(p, String(m.id || ""));
-case "bmove":
-return this.battleTurn(p, String(m.mv || ""));
-case "bflee":
-return this.endBattle(p, "fled");
-case "learn": {
-const br = String(m.branch || "");
-if (!WORLD_BRANCHES[br] || h.tp < 1 || (h.tree[br] || 0) >= 3) return;
-h.tree[br] = (h.tree[br] || 0) + 1;
-h.tp--;
-const mv = Object.values(WORLD_MOVES).find((x) => x.branch === br && x.tier === h.tree[br]);
-this.game(p, `${WORLD_BRANCHES[br]} ${h.tree[br]}: you learned ${mv ? mv.name : "something"}.`, "quest");
-this.sfx(p, "NEW MOVE!", "level");
-this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
-return this.touch(p);
-}
 case "ping":
 return this.send(p, { t: "pong", n: m.n });
 case "move": {
@@ -4446,13 +4412,7 @@ return;
 }
 case "act": {
 const k = m.k, id = m.id;
-if (k === "mon") {
-const mon = a.mons.find((x) => x.id === (id | 0));
-if (!mon || mon.dead) return;
-this.stopAct(p);
-p.act = { k, id: mon.id };
-this.pathNextTo(p, mon.x, mon.y);
-} else if (k === "thing") {
+if (k === "thing") {
 const t = a.things.get(String(id));
 if (!t) return;
 this.stopAct(p);
@@ -4477,6 +4437,12 @@ case "g":
 return this.gridOp(p, m);
 case "ai":
 return this.aiOp(p, m);
+case "site":
+return this.siteOp(p, m);
+case "crew":
+return this.crewOp(p, m);
+case "enc":
+return this.encOp(p, m);
 case "pref":
 p.earPref = ["chatty", "normal", "off"].includes(m.ear) ? m.ear : "normal";
 return;
@@ -4500,7 +4466,6 @@ h.inv[free] = h.equip[s];
 h.equip[s] = null;
 this.touch(p);
 this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
-if (h.hp > this.maxHp(h)) h.hp = this.maxHp(h);
 return;
 }
 case "shop":
@@ -4550,14 +4515,13 @@ for (const p of ps) {
 const h = p.hero;
 const pl = [], ml = [];
 for (const q of ps) {
-if ((full || q.d) && worldCheb(q.hero.x, q.hero.y, h.x, h.y) <= WORLD_VIEW) pl.push([q.id, q.hero.x, q.hero.y, q.hero.hp, this.maxHp(q.hero), q.anim || ""]);
+if ((full || q.d) && worldCheb(q.hero.x, q.hero.y, h.x, h.y) <= WORLD_VIEW) pl.push([q.id, q.hero.x, q.hero.y, 1, 1, q.anim || ""]);
 }
 for (const m of a.mons) {
 if ((full || m.d) && worldCheb(m.x, m.y, h.x, h.y) <= WORLD_VIEW) ml.push([m.id, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]);
 }
 if (pl.length || ml.length || full) this.send(p, { t: "tick", n: this.tickN, full, p: pl, m: ml, on: full ? this.players.size : undefined });
-if (p.privDirty) { p.privDirty = false; p.stDirty = false; this.send(p, { t: "me", hero: this.priv(p) }); }
-else if (p.stDirty || p.d) { p.stDirty = false; this.send(p, { t: "st", hp: p.hero.hp, max: this.maxHp(p.hero), en: Math.round(p.hero.en) }); }
+if (p.privDirty) { p.privDirty = false; this.send(p, { t: "me", hero: this.priv(p) }); }
 }
 for (const p of ps) p.d = false;
 for (const m of a.mons) m.d = false;
@@ -4596,12 +4560,9 @@ if (cand.length) this.wantRoll(worldPick(cand), pid);
 playerTick(p) {
 const h = p.hero;
 const a = this.areas.get(h.area);
-if (p.battle) return;
-if (p.dodgeT > 0) p.dodgeT--;
-if (h.en < 100 && this.tickN % 2 === 0) { h.en = Math.min(100, h.en + 4); p.stDirty = true; }
 this.earTick(p);
-if (p.atkCd > 0) p.atkCd--;
 if (p.eatT > 0) p.eatT--;
+if (p.enc) this.encTick(p);
 // Walk: three tiles a tick (a sprint); more in a car, fewer when cursed.
 const steps = this.moveSteps(p);
 let moved = false;
@@ -4615,7 +4576,7 @@ this.dirty(p);
 p.saveDirty = true;
 if (p.veh) this.driveStep(p);
 }
-if (moved) this.sideHit(p, "reach");
+if (moved) { this.sideHit(p, "reach"); this.deliverCheck(p); }
 if (p.shopOpen || p.bankOpen) {
 const npc = a.npcs.get("grubbins"), bank = a.objs.get("bank");
 if (p.shopOpen && (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2)) { p.shopOpen = false; this.send(p, { t: "closewin" }); }
@@ -4623,10 +4584,8 @@ if (p.bankOpen && (!bank || worldCheb(h.x, h.y, bank.x, bank.y) > 2)) { p.bankOp
 }
 this.zoneCheck(p, a);
 this.exitCheck(p, a);
-if (this.tickN % 10 === 0 && h.hp < this.maxHp(h) && h.hp > 0) { h.hp++; this.dirty(p); p.stDirty = true; }
 const act = p.act;
 if (!act) return;
-if (act.k === "mon") return this.fightTick(p, a, act);
 if (act.k === "thing") {
 const t = a.things.get(act.id);
 if (!t || t.rider) { p.act = null; return; }
@@ -4661,7 +4620,10 @@ return this.pullLever(p);
 case "scav": return this.scavTick(p, t);
 case "garage":
 p.act = null;
-return this.enterGarage(p);
+return this.enterGarage(p, "garage");
+case "site":
+p.act = null;
+return this.siteDoor(p, t);
 case "drop":
 p.act = null;
 this.sideHit(p, "reach");
@@ -4706,159 +4668,22 @@ p.act = null;
 to.keys.add(p.key);
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(to), news: this.newsList(), now: Date.now() });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, wants: this.wantList(to), news: this.newsList(), now: Date.now() });
 this.toArea(to.id, { t: "pinfo", p: this.pub(p) }, p);
 this.touch(p);
 }
 
 // ---- combat ----
-fightTick(p, a, act) {
-const h = p.hero;
-const mon = a.mons.find((m) => m.id === act.id);
-if (!mon || mon.dead) { this.stopAct(p); return; }
-const dist = worldCheb(h.x, h.y, mon.x, mon.y);
-if (dist > 1 || (h.x === mon.x && h.y === mon.y)) {
-const end = p.path.length ? p.path[p.path.length - 1] : null;
-if (!end || worldCheb(end[0], end[1], mon.x, mon.y) > 1) {
-if (!this.pathNextTo(p, mon.x, mon.y)) { this.game(p, "You can't reach it."); this.stopAct(p); }
-}
-return;
-}
-p.path = [];
-if (!mon.target) mon.target = p.key;
-if (p.atkCd > 0) return;
-p.atkCd = 3;
-const power = p.power;
-p.power = false;
-const mods = this.mods(h);
-const fl = this.lvl(h, "fighting");
-const bonus = Math.floor(fl / 4) + mods.atk + (power ? 3 : 0);
-const d = worldD20();
-const total = d + bonus;
-const hit = d === 20 || (d !== 1 && total >= mon.def.ac);
-let dmg = 0;
-if (hit) {
-const maxHit = Math.max(1, 2 + Math.floor(fl / 6) + mods.dmg);
-dmg = 1 + Math.floor(Math.random() * maxHit);
-if (power) dmg = Math.ceil(dmg * 1.5) + 1;
-if (d === 20) dmg *= 2;
-dmg = Math.min(dmg, mon.hp);
-}
-p.combo = hit ? (p.combo || 0) + 1 : 0;
-mon.hp -= dmg;
-mon.d = true;
-p.anim = "atk";
-this.dirty(p);
-this.toArea(h.area, { t: "hit", on: "m", id: mon.id, by: p.id, dmg, miss: !hit, crit: d === 20, power: !!power, combo: p.combo, roll: { d, b: bonus, tot: total, vs: mon.def.ac } });
-if (d === 20) {
-this.sfx(p, worldPick(["KRAK!", "NAT 20!", "WHAMMO!", "CRIT!"]), "crit", mon.x, mon.y);
-this.game(p, this.bark("crit", { name: h.name, target: mon.def.name }), "herald");
-} else if (d === 1) {
-this.sfx(p, worldPick(["WHIFF!", "NAT 1!", "OOPS!"]), "fumble");
-this.game(p, this.bark("fumble", { name: h.name, target: mon.def.name }), "herald");
-this.xp(p, "badideas", 4);
-} else if (dmg >= 5) this.sfx(p, worldPick(["POW!", "BONK!", "THWACK!"]), "big", mon.x, mon.y);
-if (dmg) this.xp(p, "fighting", dmg * 4);
-if (mon.hp <= 0) this.killMon(p, a, mon);
-}
 
-killMon(p, a, mon) {
-const h = p.hero;
-const def = mon.def;
-mon.dead = 1;
-mon.hp = 0;
-mon.respawnAt = this.tickN + (def.respawn || 20);
-mon.target = null;
-mon.d = true;
-this.stopAct(p);
-this.toArea(h.area, { t: "die", id: mon.id });
-this.xp(p, "fighting", def.xp || 10);
-if (mon.temp && h.biz) {
-const tab = this.econ.partTables.drone;
-const n = mon.type === "compliance-enforcer" ? 2 : 1;
-const got = [];
-for (let i = 0; i < n; i++) { const tier = this.scavTier(h.biz, tab, this.rollTier(this.mods(h).luck + 1)); const id = worldPick(tab[tier] && tab[tier].length ? tab[tier] : tab.common); h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1); got.push(id); }
-this.send(p, { t: "parts", got, why: "drone" });
-h.biz.heat = Math.max(0, h.biz.heat - 20);
-this.game(p, `You scrap the ${def.name} for parts: ${got.map((id) => this.econ.parts[id].name).join(", ")}. Heat -20 (you jammed its uplink).`, "quest");
-}
-h.kills[mon.type] = (h.kills[mon.type] || 0) + 1;
-this.sideHit(p, "kill", mon.type);
-this.recent(p, `beat a ${def.name}`);
-const gold = def.gold ? def.gold[0] + Math.floor(Math.random() * (def.gold[1] - def.gold[0] + 1)) : 0;
-if (gold) { h.gold += gold; this.game(p, `The ${def.name} drops ${gold} gold.`); }
-for (const id of def.always || []) this.give(p, id, "drop");
-const luck = this.mods(h).luck + (def.luckBonus || 0);
-for (let i = 0; i < (def.rolls || 1); i++) {
-if (Math.random() < 0.55) {
-const id = this.rollTable(def.table, luck);
-if (id) this.give(p, id, "drop");
-}
-}
-this.petRoll(p);
-for (const mid in this.missions) {
-const ms = this.missions[mid];
-const st = h.missions[mid];
-if (st && st.s === "active" && ms.goal.type === "kill" && ms.goal.monster === mon.type) {
-st.n = (st.n || 0) + 1;
-if (st.n <= ms.goal.n) this.game(p, `${ms.name}: ${Math.min(st.n, ms.goal.n)} of ${ms.goal.n}.`, "quest");
-}
-}
-this.touch(p);
-}
 
+// Compliance drones don't fight any more: one hovers over the player it's scanning (the
+// encounter is a choice, see encOp) and leaves when that's settled.
 monTick(a, m) {
-if (m.temp) {
 if (m.dead) return this.dropMon(a, m);
-const q = this.players.get(m.hunt);
+const q = m.temp ? this.players.get(m.hunt) : null;
 if (!q || q.hero.area !== a.id || q.garage) return this.dropMon(a, m);
-if (!q.battle && q.hero.hp > 0) m.target = q.key;
-}
-if (m.dead) {
-if (this.tickN >= m.respawnAt) {
-m.dead = 0;
-m.hp = m.max;
-this.placeMonster(a, m);
-m.d = true;
-}
-return;
-}
-if (m.atkCd > 0) m.atkCd--;
-let t = m.target ? this.players.get(m.target) : null;
-if (t && (t.battle || t.garage || t.hero.area !== a.id || t.hero.hp <= 0 || (!m.temp && worldCheb(t.hero.x, t.hero.y, m.sx, m.sy) > m.r + 10))) {
-m.target = null;
-t = null;
-}
-if (!t && m.def.aggressive && this.tickN % 2 === 0) {
-for (const k of a.keys) {
-const q = this.players.get(k);
-if (q && !q.battle && !q.garage && worldCheb(q.hero.x, q.hero.y, m.x, m.y) <= 3 && this.lvl(q.hero, "fighting") < m.def.level * 2) {
-m.target = k;
-t = q;
-this.game(q, `The ${m.def.name} notices you. It looks like it wants to add you to its roadmap.`);
-break;
-}
-}
-}
-if (t) {
-const th = t.hero;
-const dist = worldCheb(m.x, m.y, th.x, th.y);
-if (dist <= 1 && !(m.x === th.x && m.y === th.y)) {
-if (m.atkCd <= 0) {
-m.atkCd = m.def.speed || 5;
-this.monAttack(a, m, t);
-}
-} else {
-this.monStep(a, m, th.x, th.y);
-}
-return;
-}
-// Wander near home, or walk back if it strayed.
-if (worldCheb(m.x, m.y, m.sx, m.sy) > m.r) this.monStep(a, m, m.sx, m.sy);
-else if (Math.random() < 0.12) {
-const nx = m.x + Math.floor(Math.random() * 3) - 1, ny = m.y + Math.floor(Math.random() * 3) - 1;
-if (this.canWalk(a, nx, ny) && worldCheb(nx, ny, m.sx, m.sy) <= m.r) { m.x = nx; m.y = ny; m.d = true; }
-}
+const th = q.hero;
+if (worldCheb(m.x, m.y, th.x, th.y) > 1) this.monStep(a, m, th.x, th.y);
 }
 
 monStep(a, m, tx, ty) {
@@ -4877,63 +4702,11 @@ if (d < bd) { bd = d; best = [nx, ny]; }
 if (best) { m.x = best[0]; m.y = best[1]; m.d = true; }
 }
 
-monAttack(a, m, p) {
-const h = p.hero;
-const mods = this.mods(h);
-const ac = 10 + mods.def + Math.floor(this.lvl(h, "fighting") / 8);
-const d = worldD20();
-const total = d + m.def.atk;
-const dodged = p.dodgeT > 0;
-const hit = !dodged && (d === 20 || (d !== 1 && total >= ac));
-let dmg = 0;
-if (hit) dmg = 1 + Math.floor(Math.random() * m.def.maxHit);
-if (hit && d === 20) dmg += m.def.maxHit;
-h.hp = Math.max(0, h.hp - dmg);
-this.dirty(p);
-p.privDirty = true;
-this.toArea(h.area, { t: "hit", on: "p", id: p.id, by: m.id, dmg, miss: !hit, dodge: dodged, crit: hit && d === 20, roll: { d, b: m.def.atk, tot: total, vs: ac } });
-if (dodged) this.xp(p, "fighting", 2);
-// Fight back on your own if you were just standing around.
-if (!p.act && !p.path.length) { p.act = { k: "mon", id: m.id }; }
-if (h.hp <= 0) this.die(p, m);
-}
 
-die(p, m) {
-const h = p.hero;
-const a = this.areas.get(h.area);
-// a bust already takes its own cut, so Compliance doesn't double-dip
-const lost = m.temp ? 0 : Math.floor(h.gold * 0.1);
-h.gold -= lost;
-h.deaths = (h.deaths || 0) + 1;
-if (p.veh) this.dismount(p, true);
-if (m.temp) { this.busted(p, m); this.dropMon(a, m); }
-this.recent(p, `got knocked out by a ${m.def.name}`);
-this.sfx(p, "K.O.!", "death");
-if (!m.temp) this.herald(this.bark("death", { name: h.name, killer: "a " + m.def.name }), p, "area");
-for (const mm of a.mons) if (mm.target === p.key) mm.target = null;
-this.stopAct(p);
-p.path = [];
-const start = this.areas.get(this.startArea);
-if (start !== a) {
-a.keys.delete(p.key);
-this.toArea(a.id, { t: "leave", id: p.id });
-}
-h.area = start.id;
-[h.x, h.y] = start.map.respawn || start.map.spawn;
-h.hp = this.maxHp(h);
-this.game(p, `You wake up by your garage${lost ? `, $${lost} lighter` : ""}. The Herald pretends not to have watched.`);
-if (start !== a) {
-start.keys.add(p.key);
-this.exitInit(p, start);
-}
-this.send(p, { t: "dead" });
-this.dirty(p);
-this.touch(p);
-}
 exitInit(p, to) {
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(to), news: this.newsList(), now: Date.now() });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, wants: this.wantList(to), news: this.newsList(), now: Date.now() });
 }
 
 // ---- skilling ----
@@ -5033,10 +4806,10 @@ if (p.leverT > Date.now()) return this.game(p, "The lever is still recovering fr
 p.leverT = Date.now() + 8000;
 const r = Math.random();
 if (r < 0.3) {
-h.hp = Math.max(1, h.hp - 1);
-this.dirty(p);
+const fee = Math.min(h.gold, 2);
+h.gold -= fee;
 this.sfx(p, "ZAP!", "big");
-this.game(p, "ZAP. You take 1 damage and gain wisdom. Not much wisdom.");
+this.game(p, `ZAP. Your phone reboots${fee ? ` and a $${fee} "lever usage fee" vanishes from your account` : ""}. You gain wisdom. Not much wisdom.`);
 this.xp(p, "badideas", 18);
 } else if (r < 0.55) {
 this.game(p, "A trapdoor opens under nobody. It closes again, disappointed.");
@@ -5068,13 +4841,8 @@ if (it.heal != null) {
 if (p.eatT > 0) return;
 p.eatT = 2;
 h.inv[slot] = null;
-const max = this.maxHp(h);
-const healed = Math.min(it.heal, max - h.hp);
-h.hp += healed;
-this.dirty(p);
-this.game(p, !it.heal ? `You eat the ${it.name}. Crunchy. Why did you do that?` : healed ? `You eat the ${it.name}. It heals ${healed}.` : `You eat the ${it.name}. You were already at full health, so that was purely for fun.`);
+this.game(p, !it.heal ? `You eat the ${it.name}. Crunchy. Why did you do that?` : worldPick([`You eat the ${it.name}. Tastes like a business expense.`, `You eat the ${it.name}. Your AI logs it as "fuel, questionable".`]));
 if (it.bad) this.xp(p, "badideas", it.bad);
-if (p.act && p.act.k === "mon") p.atkCd = Math.max(p.atkCd, 2);
 return this.touch(p);
 }
 if (it.open) {
@@ -5093,7 +4861,6 @@ h.equip[it.slot] = id;
 this.game(p, `You equip the ${it.name}.${it.quirk ? " " + it.quirk : ""}`);
 if (it.bad && it.slot === "head") this.xp(p, "badideas", 3);
 this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
-if (h.hp > this.maxHp(h)) h.hp = this.maxHp(h);
 return this.touch(p);
 }
 this.game(p, "Nothing interesting happens. The Herald yawns.");
@@ -5174,6 +4941,9 @@ return false;
 openTalk(p, npc) {
 const h = p.hero;
 if (npc.buyer && this.econ.archetypes[npc.buyer]) return this.buyerTalk(p, npc);
+if (npc.landlord) return this.siteTalk(p, npc);
+const DL = h.biz && h.biz.lab && h.biz.lab.deliver;
+if (DL && DL.npc === npc.id) return this.deliverCheck(p, 2);
 const opts = [];
 if (npc.supplier && this.econ.suppliers[npc.supplier]) opts.push({ id: "supply", label: "Buy product & parts" });
 let text = worldPick(npc.lines || ["..."]);
@@ -5206,6 +4976,8 @@ this.toArea(h.area, { t: "say", id: "n:" + npc.id, text: text.slice(0, 90) });
 option(p, npcId, opt) {
 const h = p.hero;
 const a = this.areas.get(h.area);
+if (opt.startsWith("site:")) return this.siteOp(p, { op: opt.slice(5), loc: "warehouse" });
+if (opt.startsWith("deliver:")) return this.deliverCheck(p);
 const npc = a.npcs.get(npcId);
 if (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2) return;
 if (opt === "trade" && npc.shop) return this.openShop(p);
@@ -5222,7 +4994,6 @@ this.touch(p);
 const mq = this.mainQuest();
 return this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text: (mq && mq.start) || "Go.", opts: [{ id: "ask", label: "Say something..." }, { id: "bye", label: "Bye" }] });
 }
-if (opt === "fight" && npc.battle) return this.startBattle(p, npc);
 if (opt === "job" && npc.wander) { p.talking = null; this.sideNew(p, npc.name); return; }
 const ms = npc.mission && this.missions[npc.mission];
 if (!ms) return;
@@ -5285,37 +5056,6 @@ reply = await this.aiRun(CHAT_MODEL, `${WORLD_SYSTEM}\n\n${npc.persona}\n\n${ctx
 this.npcSay(p, npc, reply || fallback(), !reply);
 }
 // ---- real-time hotbar skills ----
-rtSkill(p, id) {
-const h = p.hero;
-const def = WORLD_SKILLS_RT[id];
-if (!def) return;
-if (h.en < def.cost) return this.send(p, { t: "msg", k: "game", text: "Not enough energy. Breathe. Dramatically." });
-if (id === "strike") {
-if (!p.act || p.act.k !== "mon") return this.game(p, "Power Strike needs a target. Click a monster first.");
-h.en -= def.cost;
-p.power = true;
-p.atkCd = 0;
-this.send(p, { t: "rt", id });
-} else if (id === "dodge") {
-h.en -= def.cost;
-p.dodgeT = 3;
-this.dirty(p);
-this.send(p, { t: "rt", id });
-this.toArea(h.area, { t: "dodge", id: p.id });
-} else if (id === "eat") {
-let best = -1, score = -1;
-const missing = this.maxHp(h) - h.hp;
-h.inv.forEach((iid, i) => {
-const it = iid && this.loot.items[iid];
-if (!it || !it.heal) return;
-const sc = it.heal <= missing ? it.heal * 10 : 100 - (it.heal - missing);
-if (sc > score) { score = sc; best = i; }
-});
-if (best < 0) return this.game(p, "Nothing edible in your bag. Charcoal Regret does not count. It counts a little.");
-return this.itemOp(p, best, "use");
-}
-p.stDirty = true;
-}
 recent(p, text) {
 p.recentEv = p.recentEv || [];
 p.recentEv.push(text);
@@ -5340,7 +5080,7 @@ const stash = Object.entries(b.stash || {}).map(([id, st]) => `${st.n} ${(this.e
 const L = b.lab || {}, bm = b.grid ? this.labBest(b) : null, lm = L.cur ? this.labModel(L.cur) : null, jt = L.job ? this.jobTpl(L.job.tpl) : null;
 const rig = b.grid ? this.gridCalc(b) : null;
 const aiTxt = `${b.ai && b.ai.name ? `their AI ${b.ai.name}` : "their unnamed AI"} is ${bm ? `a ${bm.name} (${bm.year})` : "untrained random weights"}${lm ? `, currently ${L.spike ? "stuck: its training loss just spiked to NaN on" : "training"} ${lm.name}` : jt ? `, currently working a contract: ${jt.title}` : ""}`;
-const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}${h.hp < this.maxHp(h) ? ", a bit roughed up by a drone" : ""}, with $${h.gold} cash, Heat ${Math.round(b.heat || 0)}/100, carrying ${stash}, garage rig at ${rig ? Math.round(rig.flops * 10) / 10 : 0} TFLOPS; ${aiTxt}. It is ${worldClock(this.econ).night ? "night" : "day"}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-4).join(", ")}.`;
+const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, with $${h.gold} cash, Heat ${Math.round(b.heat || 0)}/100, carrying ${stash}, garage rig at ${rig ? Math.round(rig.flops * 10) / 10 : 0} TFLOPS; ${aiTxt}. It is ${worldClock(this.econ).night ? "night" : "day"}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-4).join(", ")}.`;
 this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game about hustling fictional stims and stolen tech to fund a garage AI data center. Say ONE short, funny, crude remark or roast to the player about what they are doing, or a sneaky useful tip, under 20 words. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, never real drugs. Second person. No em dashes, no hashtags, no quotes.`, ctx, 50)
 .then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); })
 .catch(() => {});
@@ -5361,164 +5101,9 @@ const s = mq.steps[step];
 if (s) return { text: s.herald };
 return { text: mq.after };
 }
-if (npc.battle) {
-const b = this.loot.battles[npc.battle];
-if (!b) return null;
-if (step === b.step) return { text: b.intro, opt: { id: "fight", label: `Fight the ${b.name}! (turn-based)` } };
-if (step > b.step) return { text: b.beaten, opt: { id: "fight", label: "Rematch (practice)" } };
-return { text: b.notYet };
-}
 const s = mq.steps[step];
 if (s && s.hints && s.hints[npc.id]) return { text: s.hints[npc.id] };
 return null;
-}
-battleMoves(h) {
-const out = ["strike", "guard", "patch"];
-for (const [id, mv] of Object.entries(WORLD_MOVES)) if (mv.branch && mv.tier <= ((h.tree || {})[mv.branch] || 0)) out.push(id);
-return out;
-}
-battleState(p) {
-const b = p.battle, h = p.hero;
-const next = b.def.pattern[b.pi % b.def.pattern.length];
-return { ehp: b.ehp, emax: b.emax, hp: h.hp, max: this.maxHp(h), focus: b.focus, next: b.fx.stun ? "Stunned" : next.name, tele: next.tele || "", fx: { hacked: b.fx.acT, virus: b.fx.dotT, drone: b.fx.drone, guard: b.fx.guard, counter: b.fx.counter, stun: b.fx.stun } };
-}
-startBattle(p, npc) {
-const h = p.hero;
-const def = this.loot.battles[npc.battle];
-if (!def || p.battle) return;
-const step = h.main.step || 0;
-if (step < def.step) return this.game(p, def.notYet);
-if (h.hp < 3) return this.game(p, "You're running on fumes. Heal up first.");
-this.stopAct(p);
-p.path = [];
-const a = this.areas.get(h.area);
-for (const m of a.mons) if (m.target === p.key) m.target = null;
-p.battle = { id: npc.battle, npc: npc.id, def, ehp: def.hp, emax: def.hp, focus: 40, pi: 0, turns: 0, practice: step > def.step, fx: { acT: 0, dot: 0, dotT: 0, stun: 0, drone: 0, guard: 0, counter: 0 } };
-this.send(p, { t: "bstart", npc: npc.id, enemy: { name: def.name, look: def.look, color: def.color }, moves: this.battleMoves(h), state: this.battleState(p), intro: def.intro, practice: p.battle.practice });
-this.toArea(h.area, { t: "say", id: "n:" + npc.id, text: def.taunt || "Fight!" });
-this.dirty(p);
-}
-battleTurn(p, mv) {
-const b = p.battle;
-if (!b) return;
-const now = Date.now();
-if (now - (b.last || 0) < 700) return;
-b.last = now;
-const h = p.hero;
-const move = WORLD_MOVES[mv];
-if (!move || !this.battleMoves(h).includes(mv)) return;
-if (b.focus < move.cost) return this.send(p, { t: "msg", k: "game", text: "Not enough focus for that move." });
-b.focus -= move.cost;
-b.turns++;
-const ev = [];
-const mods = this.mods(h);
-const fl = this.lvl(h, "fighting");
-const atkB = Math.floor(fl / 4) + mods.atk;
-const dmgB = Math.max(0, Math.floor(fl / 6) + mods.dmg);
-const ac = b.def.ac - (b.fx.acT > 0 ? 3 : 0);
-const hurt = (n) => { n = Math.max(0, Math.min(n, b.ehp)); b.ehp -= n; return n; };
-const roll = (extra) => {
-const d = worldD20();
-const tot = d + atkB + extra;
-return { d, b: atkB + extra, tot, vs: ac, hit: d === 20 || (d !== 1 && tot >= ac), crit: d === 20 };
-};
-const swing = (extra, die, plus) => {
-const r = roll(extra);
-let dmg = 0;
-if (r.hit) { dmg = worldRoll(1, die) + plus; if (r.crit) dmg *= 2; }
-dmg = hurt(dmg);
-ev.push({ a: "p", mv, fx: move.fx, kind: r.hit ? "hit" : "miss", dmg, crit: r.crit, roll: { d: r.d, b: r.b, tot: r.tot, vs: r.vs } });
-};
-switch (mv) {
-case "strike": swing(0, 6, dmgB + 1); break;
-case "dash": swing(2, 6, dmgB + 4); break;
-case "thousand": for (let i = 0; i < 4 && b.ehp > 0; i++) swing(-2, 4, Math.floor(dmgB / 2)); break;
-case "guard": b.fx.guard = 1; b.focus = Math.min(100, b.focus + 15); ev.push({ a: "p", mv, fx: "shield", kind: "buff", text: "You raise your guard." }); break;
-case "counter": b.fx.counter = 1; ev.push({ a: "p", mv, fx: "shield", kind: "buff", text: "Counter stance. Come at me." }); break;
-case "patch": { const heal = Math.min(5 + Math.floor(fl / 2), this.maxHp(h) - h.hp); h.hp += heal; ev.push({ a: "p", mv, fx: "heal", kind: "heal", amt: heal }); break; }
-case "hack": b.fx.acT = 3; ev.push({ a: "p", mv, fx: "hack", kind: "hit", dmg: hurt(3), text: "Firewall breached: enemy AC -3." }); break;
-case "virus": b.fx.dot = 4; b.fx.dotT = 3; ev.push({ a: "p", mv, fx: "hack", kind: "buff", text: "Virus uploaded. It's spreading." }); break;
-case "crash": b.fx.stun = 1; ev.push({ a: "p", mv, fx: "hack", kind: "hit", dmg: hurt(10), text: "SYSTEM CRASH. It reboots next turn." }); break;
-case "bolt": ev.push({ a: "p", mv, fx: "bolt", kind: "hit", dmg: hurt(worldRoll(2, 6)) }); break;
-case "drone": b.fx.drone += b.fx.drone ? 2 : 3; ev.push({ a: "p", mv, fx: "drone", kind: "buff", text: "A drone familiar whirs into orbit." }); break;
-case "storm": ev.push({ a: "p", mv, fx: "bolt", kind: "hit", dmg: hurt(worldRoll(4, 6) + fl), crit: true }); break;
-}
-if (b.ehp > 0) {
-if (b.fx.stun) {
-b.fx.stun = 0;
-ev.push({ a: "e", kind: "stunned", text: `The ${b.def.name} is rebooting.` });
-} else {
-const em = b.def.pattern[b.pi % b.def.pattern.length];
-b.pi++;
-const pac = 11 + mods.def + Math.floor(fl / 8);
-if (em.type === "tele") ev.push({ a: "e", mv: em.name, kind: "tele", text: em.text });
-else if (em.type === "heal") { const amt = Math.min(em.amt, b.emax - b.ehp); b.ehp += amt; ev.push({ a: "e", mv: em.name, kind: "heal", amt, text: em.text }); }
-else {
-const d = worldD20();
-const tot = d + b.def.atk + (em.bonus || 0);
-const hit = em.type === "big" || d === 20 || (d !== 1 && tot >= pac);
-let dmg = hit ? em.dmg[0] + Math.floor(Math.random() * (em.dmg[1] - em.dmg[0] + 1)) : 0;
-if (hit && d === 20 && em.type !== "big") dmg += em.dmg[1];
-const e = { a: "e", mv: em.name, kind: hit ? "hit" : "miss", dmg, big: em.type === "big", roll: em.type === "big" ? null : { d, b: b.def.atk + (em.bonus || 0), tot, vs: pac }, text: em.text };
-if (hit && b.fx.counter) {
-e.kind = "countered";
-e.back = hurt(dmg * 2);
-e.dmg = 0;
-} else if (hit && b.fx.guard) e.dmg = dmg = Math.ceil(dmg / 2), e.guarded = true;
-if (e.kind !== "countered") h.hp = Math.max(0, h.hp - e.dmg);
-ev.push(e);
-}
-}
-b.fx.guard = 0;
-b.fx.counter = 0;
-}
-if (b.ehp > 0 && b.fx.dotT > 0) { b.fx.dotT--; ev.push({ a: "p", kind: "dot", fx: "hack", dmg: hurt(b.fx.dot), text: "The virus bites." }); }
-if (b.ehp > 0 && b.fx.drone) ev.push({ a: "p", kind: "drone", fx: "drone", dmg: hurt(b.fx.drone), text: "Your drone zaps it." });
-if (b.fx.acT > 0) b.fx.acT--;
-b.focus = Math.min(100, b.focus + 15);
-this.touch(p);
-this.dirty(p);
-this.send(p, { t: "bturn", ev, state: this.battleState(p) });
-if (b.ehp <= 0) this.endBattle(p, "win");
-else if (h.hp <= 0) this.endBattle(p, "lose");
-}
-endBattle(p, how) {
-const b = p.battle;
-if (!b) return;
-p.battle = null;
-const h = p.hero;
-const def = b.def;
-const out = { t: "bend", how, text: "" };
-if (how === "win") {
-out.text = def.win;
-if (!b.practice) {
-h.main.step = def.step + 1;
-p.zone = null;
-h.tp += def.points || 1;
-out.points = def.points || 1;
-for (const id of def.items || []) this.give(p, id, "quest");
-if (def.renown) this.renown(p, def.renown);
-this.xp(p, "fighting", def.xp || 50);
-this.recent(p, `defeated the ${def.name}`);
-const mq = this.mainQuest();
-if (def.final) {
-this.sfx(p, "QUEST COMPLETE!", "mythic");
-this.heraldMoment(p, "mission", { name: h.name, mission: mq ? mq.name : "the main quest" }, `${h.name} just beat the final boss, ${def.name}, and finished the main quest "${mq ? mq.name : ""}" in ${b.turns} turns.`, true);
-} else this.herald(`${h.name} beat the ${def.name} in ${b.turns} turns. The main quest marches on.`, p, "area");
-} else {
-this.xp(p, "fighting", Math.round((def.xp || 50) / 4));
-out.text = def.win + " (Practice round: no new points.)";
-}
-} else if (how === "lose") {
-h.hp = Math.ceil(this.maxHp(h) / 2);
-out.text = def.lose;
-this.herald(`${h.name} lost to the ${def.name}. The Herald rewinds the tape. Try a different build?`, p, "me");
-} else {
-out.text = "You back away slowly. The Herald makes chicken noises in your ear.";
-}
-this.touch(p);
-this.dirty(p);
-this.send(p, out);
 }
 // ---- things ----
 pubThing(t) {
@@ -5589,10 +5174,11 @@ if (t.kind === "chest") {
 if (t.owner && t.owner !== p.key) return this.game(p, "It's somebody else's treasure. The lock bites you. Rude.");
 const gold = 5 + Math.floor(Math.random() * 11);
 h.gold += gold;
-this.give(p, worldPick(WORLD_GIFTS), "treasure");
+const pid = worldPick(WORLD_GIFTS);
+if (h.biz) { h.biz.parts[pid] = Math.min(99, (h.biz.parts[pid] || 0) + 1); this.send(p, { t: "parts", got: [pid], why: "herald" }); }
 this.sideHit(p, "find", t.id);
 this.delThing(a, t.id);
-this.sfx(p, `TREASURE! +${gold}`, "rare", t.x, t.y);
+this.sfx(p, `STASH! +$${gold}`, "rare", t.x, t.y);
 this.touch(p);
 return;
 }
@@ -5615,7 +5201,6 @@ this.xp(p, "salvage", 20);
 this.touch(p);
 return;
 }
-if (t.kind === "cake" && def.heal) { h.hp = Math.min(this.maxHp(h), h.hp + def.heal); p.stDirty = true; }
 this.game(p, def.text || "It's a thing.");
 }
 mount(p, t) {
@@ -5691,8 +5276,8 @@ let say = "", acts = [];
 if (ok) {
 this.aiSpend(p);
 this.send(p, { t: "typing", npc: npc.id });
-const bag = h.inv.filter(Boolean).slice(0, 20).join(", ") || "nothing";
-const ctx = `Player: ${h.name}, Renown ${worldLevel(h.renown)}, $${h.gold} cash, Heat ${h.biz ? Math.round(h.biz.heat) : 0}/100, rig ${h.biz ? Math.round(h.biz.flops * 10) / 10 : 0} TFLOPS, bag: ${bag}. ${left > 0 ? `They have ${left} world-changing wishes left today.` : "They are OUT of wishes today: use \"actions\": [] and tell them to come back tomorrow."}`;
+const bm = h.biz ? this.labBest(h.biz) : null;
+const ctx = `Player: ${h.name}, $${h.gold} cash, Heat ${h.biz ? Math.round(h.biz.heat) : 0}/100, rig ${h.biz ? Math.round(h.biz.flops * 10) / 10 : 0} TFLOPS, their AI ${h.biz && h.biz.ai.name ? `"${h.biz.ai.name}"` : "(unnamed)"} is ${bm ? "a " + bm.name : "untrained"}. ${left > 0 ? `They have ${left} world-changing wishes left today.` : "They are OUT of wishes today: use \"actions\": [] and tell them to come back tomorrow."}`;
 try {
 const raw = await this.env.AI.run(BIG_MODEL, { messages: [{ role: "system", content: WORLD_WISH_SYSTEM + "\n\n" + ctx }, { role: "user", content: text }], max_tokens: 260, temperature: 0.8 });
 const rr = raw && (raw.response != null ? raw.response : raw.choices && raw.choices[0] && raw.choices[0].message && raw.choices[0].message.content);
@@ -5728,13 +5313,13 @@ const t = String(text).toLowerCase();
 const out = [];
 if (/\b(car|ride|vehicle|wheels|truck|van)\b/.test(t)) out.push({ do: "spawn", what: "car" });
 else if (/\b(bike|motorcycle|hoverbike|scooter)\b/.test(t)) out.push({ do: "spawn", what: "hoverbike" });
-if (/\bdrop\b.*\b(loot|stuff|items|everything|bag|all)\b/.test(t)) out.push({ do: "drop_all" });
-if (/\b(treasure|chest)\b/.test(t)) out.push({ do: "treasure" });
+if (/\b(treasure|chest|stash|loot)\b/.test(t)) out.push({ do: "treasure" });
 if (/\b(cake)\b/.test(t)) out.push({ do: "spawn", what: "cake" });
 if (/\b(rain|storm|lightning)\b/.test(t)) out.push({ do: "weather", kind: /lightning|storm/.test(t) ? "lightning" : "rain" });
 if (/\b(disco|party|dance)\b/.test(t)) out.push({ do: "weather", kind: "disco" });
 if (/\b(faster|speed|zoom|fast)\b/.test(t)) out.push({ do: "buff", kind: "speed" });
 if (/\b(job|quest|work|mission|order)\b/.test(t)) out.push({ do: "order" });
+if (/\b(tip|rumou?r|market|price|prices|insider)\b/.test(t)) out.push({ do: "rumor" });
 if (/\b(gpu|parts?|computer|drone|server|chip)\b/.test(t)) out.push({ do: "wreck" });
 if (/\b(cops?|police|heat|wanted)\b/.test(t)) out.push({ do: "heat", n: /lose|lower|clear|less/.test(t) ? -10 : 10 });
 return out.slice(0, 3);
@@ -5753,26 +5338,25 @@ this.addThing(a, what, spot[0], spot[1], { byName: h.name, owner: WORLD_THINGS[w
 this.sfx(p, "POOF!", "level", spot[0], spot[1]);
 spawned++;
 done.push("spawned a " + WORLD_THINGS[what].name);
-} else if (x.do === "drop_all") {
-const items = h.inv.filter(Boolean);
-if (!items.length) continue;
-const spot = this.freeNear(a, h.x, h.y, p, 1, 1) || [h.x, h.y];
-h.inv = h.inv.map(() => null);
-this.addThing(a, "pile", spot[0], spot[1], { items, byName: h.name });
+} else if ((x.do === "part" || x.do === "give") && h.biz) {
+const id = WORLD_GIFTS.includes(what) ? what : worldPick(WORLD_GIFTS);
+h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1);
+this.send(p, { t: "parts", got: [id], why: "herald" });
 this.touch(p);
-done.push(`dropped ${items.length} items in a pile`);
-} else if (x.do === "give" && WORLD_GIFTS.includes(what)) {
-if (this.give(p, what, "herald")) done.push("gave you a " + this.loot.items[what].name);
-} else if (x.do === "take" && this.has(h, what)) {
-this.take(h, what, 1);
-this.touch(p);
-done.push("took your " + ((this.loot.items[what] || {}).name || what));
-} else if (x.do === "gold") {
+done.push("handed you a " + this.econ.parts[id].name);
+} else if (x.do === "cash" || x.do === "gold") {
 const n = Math.max(-20, Math.min(10, Math.round(+x.n || 0)));
 if (!n) continue;
 h.gold = Math.max(0, h.gold + n);
 this.touch(p);
-done.push(n > 0 ? `tossed you ${n} gold` : `charged you ${-n} gold`);
+done.push(n > 0 ? `tossed you $${n}` : `charged you a $${-n} "wish fee"`);
+} else if (x.do === "rumor" && this.econ.products) {
+const ds = (a.map.districts || []).map((d) => d.c);
+const d = worldPick(ds), pid = worldPick(Object.keys(this.econ.products));
+this.events = this.events || [];
+this.events.push({ kind: "surge", d, pid, until: Date.now() + 180000 });
+this.toAll({ t: "news", list: this.newsList() });
+done.push(`leaked a tip: ${this.econ.products[pid].name} is up 60% in ${this.distName(d)} for 3 minutes`);
 } else if (x.do === "stranger") {
 const spot = this.freeNear(a, h.x, h.y, p, 2, 4);
 if (!spot) continue;
@@ -5782,8 +5366,8 @@ done.push("summoned a Shady Stranger with a job");
 const spot = this.freeNear(a, h.x, h.y, p, 6, 14);
 if (!spot || this.findPath(a, h.x, h.y, (cx, cy) => worldCheb(cx, cy, spot[0], spot[1]) <= 1, spot[0], spot[1], 6000, p) === null) continue;
 const t = this.addThing(a, "chest", spot[0], spot[1], { owner: p.key, byName: h.name });
-this.sideAdd(p, { kind: "find", title: "Find the Herald's Treasure", text: "He buried it nearby. Probably. Follow the marker.", mark: spot, thing: t.id, reward: { gold: 0, xp: 20 } });
-done.push("buried a treasure nearby (check your marker)");
+this.sideAdd(p, { kind: "find", title: "Find the Herald's Stash", text: "He buried cash and a part nearby. Probably. Follow the marker.", mark: spot, thing: t.id, reward: { gold: 0, xp: 20 } });
+done.push("buried a stash nearby (check your marker)");
 } else if (x.do === "weather" && WORLD_WEATHER.includes(what)) {
 this.toArea(a.id, { t: "fx", kind: what, x: h.x, y: h.y, dur: 30 });
 done.push("made it " + what);
@@ -5998,6 +5582,11 @@ if (!b.lab.data || typeof b.lab.data !== "object") b.lab.data = {};
 if (!Array.isArray(b.lab.offers)) b.lab.offers = [];
 if (!b.lab.q || typeof b.lab.q !== "object") b.lab.q = {};
 if (!(b.lab.rep >= 0)) b.lab.rep = 50;
+if (!b.sites || typeof b.sites !== "object" || Array.isArray(b.sites)) b.sites = {};
+for (const g of Object.values(b.sites)) if (g && !Array.isArray(g.items)) g.items = [];
+if (!Array.isArray(b.crew)) b.crew = [];
+if (!b.legacy || typeof b.legacy !== "object") b.legacy = { n: 0, runs: [] };
+if (!b.started) b.started = h.created || Date.now();
 if (b.lab.job && typeof b.lab.job !== "object") b.lab.job = null;
 for (const k of ["heat", "flops", "compute", "earned", "cashFrac", "deals", "busts", "scavs"]) if (!(b[k] >= 0)) b[k] = 0;
 if (!b.last) b.last = Date.now();
@@ -6007,8 +5596,8 @@ bizPriv(h) {
 const b = h.biz || {};
 const E = this.econ;
 const calc = this.gridCalc(b);
-const racks = b.grid.items.filter((i) => i.k === "rack");
-return { stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.busts, heat: Math.round(b.heat), flops: Math.round(calc.flops * 10) / 10, racks: racks.length, online: calc.online, bott: calc.bott, ai: b.ai.name || "", ms: b.ms, tut: this.tutStep(b), compute: Math.round(b.compute), earned: Math.round(b.earned), cashMin: this.cashMin(b, calc), loc: b.grid.loc, loyal: b.loyal, lab: this.labPriv(b, calc) };
+const racks = this.siteIds(b).flatMap((id) => this.siteGrid(b, id).items).filter((i) => this.isRack(i.k));
+return { sites: this.siteIds(b).filter((id) => id !== "garage").map((id) => ({ id, own: b.sites[id].own, lock: !!b.sites[id].lock })), costMin: this.costMin(b, calc), crew: this.crewPriv(b), legacy: { n: b.legacy.n || 0, runs: (b.legacy.runs || []).slice(-5) }, fin: b.fin || null, started: b.started, spoofT: b.spoofT || 0, stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.busts, heat: Math.round(b.heat), flops: Math.round(calc.flops * 10) / 10, racks: racks.length, online: calc.online, bott: calc.bott, ai: b.ai.name || "", ms: b.ms, tut: this.tutStep(b), compute: Math.round(b.compute), earned: Math.round(b.earned), cashMin: this.cashMin(b, calc), loc: b.grid.loc, loyal: b.loyal, lab: this.labPriv(b, calc) };
 }
 bzMsg(p) {
 const b = p.hero.biz;
@@ -6297,7 +5886,7 @@ const tot = d + bonus;
 const ok = !b.ms.scav || d === 20 || (d !== 1 && tot >= S.dc);
 this.send(p, { t: "roll", text: `Scavenge: d20 ${d} +${bonus} = ${tot} vs DC ${S.dc}`, ok, d });
 if (!ok) {
-if (d === 1) { h.hp = Math.max(1, h.hp - 1); this.dirty(p); this.sfx(p, "ZZZAP!", "fumble"); this.game(p, "Natural 1. A capacitor bites you. -1 HP and your hair is now a statement."); this.xp(p, "badideas", 4); }
+if (d === 1) { const fee = Math.min(h.gold, 3); h.gold -= fee; this.sfx(p, "ZZZAP!", "fumble"); this.game(p, `Natural 1. A capacitor bites you.${fee ? ` -$${fee} for the tetanus shot,` : ""} and your hair is now a statement.`); this.xp(p, "badideas", 4); }
 else this.game(p, worldPick(["Nothing but cobwebs and a dead rat.", "You find a sandwich. You do not take the sandwich.", "Just cables. So many cables."]));
 return;
 }
@@ -6341,9 +5930,13 @@ i--;
 return order[Math.max(0, i)];
 }
 // ---- garage grid ----
-gridLoc(b) {
-return this.econ.locations.find((l) => l.id === b.grid.loc) || this.econ.locations[0];
-}
+// ---- sites: Mom's garage, then the warehouse (each its own grid) ----
+locOf(id) { return this.econ.locations.find((l) => l.id === id) || this.econ.locations[0]; }
+siteIds(b) { return ["garage", ...Object.keys(b.sites || {}).filter((k) => k !== "garage" && this.econ.locations.some((l) => l.id === k))]; }
+siteGrid(b, loc) { return !loc || loc === "garage" ? b.grid : (b.sites && b.sites[loc]) || null; }
+gridLoc(b) { return this.locOf("garage"); }
+isRack(k) { return k === "rack" || k === "node"; }
+fab(id) { const N = this.econ.net || {}; return N[id] || N.eth || { name: "Ethernet", per: 0.72, shard: 0.35 }; }
 // One honest line about a part: what it really is and its real numbers.
 partLine(pt) {
 const bits = [pt.slot.toUpperCase(), pt.rarity];
@@ -6356,45 +5949,55 @@ return bits.join(" · ");
 }
 // A rack's real numbers come from its parts every time, so old racks pick up
 // new specs. Power and heat are in units of 100 W; heat equals power because
-// every watt a computer draws ends up as heat.
+// every watt a computer draws ends up as heat. An 8-GPU server is the same
+// sum over its eight GPUs and its chassis.
 rackStats(r) {
 const E = this.econ;
-let tf = 0, w = (E.rack && E.rack.baseW) || 60, vram = 0, rent = 0, feed = 0, eff = 0.75, bw = 0;
+let tf = 0, w = (E.rack && E.rack.baseW) || 60, vram = 0, rent = 0, feed = 0, eff = 0.75, bw = 0, gpus = 0;
 for (const pid of r.parts || []) {
 const pt = E.parts[pid];
 if (!pt) continue;
 tf += pt.flops || 0; w += pt.w || 0; vram += pt.vram || 0; rent += pt.rent || 0; feed += pt.feed || 0;
+if (pt.slot === "gpu") gpus++;
 if (pt.eff) eff = pt.eff;
 if (pt.bw) bw = Math.max(bw, pt.bw);
 }
 const power = Math.max(0.5, Math.round((w / eff) / 10) / 10);
-return { tf: Math.round(tf * 10) / 10, power, heat: power, vram, rent, mfu: Math.max(0.15, Math.min(0.55, 0.3 + feed)), bw, watts: Math.round(w / eff) };
+return { tf: Math.round(tf * 10) / 10, power, heat: power, vram, rent, mfu: Math.max(0.15, Math.min(0.55, 0.3 + feed)), bw, watts: Math.round(w / eff), gpus };
 }
-gridCalc(b) {
+// One site's power, cooling, network and compute.
+siteCalc(b, loc) {
 const E = this.econ, G = E.grid, S = E.sim;
-const items = (b.grid && b.grid.items) || [];
+const g = this.siteGrid(b, loc);
+if (!g) return null;
+const L = this.locOf(loc);
+const items = g.items || [];
 const night = worldClock(E).night;
-let supply = 0, draw = 0, noise = 0, damp = 0, steal = 0, batN = 0;
+let supply = 0, draw = 0, noise = 0, damp = 0, steal = 0, batN = 0, metered = 0;
 const racks = [], coolers = [], switches = [];
 const brown = (this.events || []).some((e) => e.kind === "brownout" && Date.now() < e.until);
 for (const it of items) {
 const d = G[it.k];
 if (!d) continue;
 noise += d.noise || 0;
-if (it.k === "rack") { racks.push(it); continue; }
-if (d.supply) { let s = d.day && night ? 0 : d.supply; if (it.k === "tap" && brown) s *= 0.5; supply += s; steal += d.steal || 0; }
+if (this.isRack(it.k)) { racks.push(it); continue; }
+if (d.supply) { let s = d.day && night ? 0 : d.supply; if (it.k === "tap" && brown) s *= 0.5; supply += s; steal += d.steal || 0; if (d.bill) metered += s; }
 if (d.power) draw += d.power;
 if (d.damp) damp += d.damp;
 if (d.store) batN++;
 if (d.cool) coolers.push(it);
-if (it.k === "switch") switches.push(it);
+if (d.fabric) switches.push(it);
 }
-const netOf = (r) => switches.some((s) => worldCheb(r.x, r.y, s.x, s.y) <= G.switch.range);
+// a padlocked site (lease unpaid) has no power at all
+if (g.lock) supply = 0;
+const TIER = ["eth", "ib", "nvl"];
+const netOf = (r) => { let best = -1; for (const s of switches) { const d = G[s.k]; if (worldCheb(r.x, r.y, s.x, s.y) <= (d.range || 3)) best = Math.max(best, TIER.indexOf(d.fabric || "eth")); } return best; };
 // a rack draws power only when it has network (otherwise it idles dark)
 const RS = new Map(racks.map((r) => [r.id, this.rackStats(r)]));
-for (const r of racks) if (!r.dead && netOf(r)) draw += RS.get(r.id).power;
+const NET = new Map(racks.map((r) => [r.id, netOf(r)]));
+for (const r of racks) if (!r.dead && NET.get(r.id) >= 0) draw += RS.get(r.id).power;
 const cap = batN * ((G.battery && G.battery.store) || 0);
-const bat = Math.min(cap, b.grid.bat || 0);
+const bat = Math.min(cap, g.bat || 0);
 let pf = 1, batUse = 0;
 if (draw > supply) {
 batUse = Math.min(bat, (draw - supply) * S.secs);
@@ -6406,11 +6009,11 @@ const d = G[c.k];
 const cov = racks.filter((r) => !r.dead && worldCheb(r.x, r.y, c.x, c.y) <= d.range);
 for (const r of cov) coolOf.set(r.id, (coolOf.get(r.id) || 0) + (d.cool / cov.length) * pf);
 }
-let flops = 0, online = 0, vram = 0, rent = 0, eflops = 0, bw = 0;
+let flops = 0, online = 0, vram = 0, rent = 0, eraw = 0, bw = 0, maxUnit = 0, minNet = 9;
 const st = {};
 const issues = [];
 for (const r of racks) {
-const net = netOf(r);
+const net = NET.get(r.id) >= 0;
 const cool = coolOf.get(r.id) || 0;
 const run = !r.dead && net && pf > 0;
 const rs = RS.get(r.id);
@@ -6420,32 +6023,64 @@ const thr = temp > S.throttle ? Math.max(0.15, 1 - (temp - S.throttle) / 18) : 1
 const iss = [];
 if (r.dead) iss.push("FRIED");
 else {
-if (pf <= 0) iss.push("NO POWER"); else if (pf < 1) iss.push("LOW POWER");
+if (g.lock) iss.push("PADLOCKED");
+else if (pf <= 0) iss.push("NO POWER"); else if (pf < 1) iss.push("LOW POWER");
 if (!net) iss.push("NO NETWORK");
 if (cool <= 0) iss.push("NO COOLING");
 if (temp > S.throttle) iss.push("HOT");
 }
 const on = run && cool > 0;
 const f = on ? rs.tf * pf * thr : 0;
-if (on) { online++; vram += rs.vram; rent += rs.rent * pf * thr * thr; eflops += f * rs.mfu; bw += rs.bw * thr; }
+if (on) { online++; vram += rs.vram; rent += rs.rent * pf * thr * thr; eraw += f * rs.mfu; bw += rs.bw * thr; maxUnit = Math.max(maxUnit, rs.vram); minNet = Math.min(minNet, NET.get(r.id)); }
 flops += f;
 st[r.id] = { temp, on, f: Math.round(f * 10) / 10, iss, hp: r.hp };
 for (const i of iss) issues.push([i, r]);
 }
+// Training across servers: every step ends in an all-reduce, so the cluster runs at
+// (per-doubling efficiency)^log2(servers), on its slowest rack's fabric.
+const fabric = online ? TIER[Math.max(0, Math.min(2, minNet))] : "eth";
+const scale = online > 1 ? Math.pow(this.fab(fabric).per, Math.log2(online)) : 1;
+const eflops = eraw * scale;
 const noiseNet = Math.max(0, noise - damp);
-const order = ["FRIED", "NO POWER", "NO NETWORK", "NO COOLING", "HOT", "LOW POWER"];
-const tips = { "FRIED": "a rack is fried: tap it and Repair", "NO POWER": "no power: place a Grid Tap, Generator or Solar", "NO NETWORK": "no network: put a Switch within 3 tiles of every rack", "NO COOLING": "no cooling: put a Fan or AC next to the rack", "HOT": "overheating: add cooling next to the hot rack (throttled GPUs miss their SLA, so renters pay a lot less)", "LOW POWER": `power short (${Math.round(supply)}/${Math.round(draw)}): add supply or a battery` };
+const noiseFree = L.noiseFree != null ? L.noiseFree : S.noiseFree;
+const kw = Math.min(draw, supply) / 10;
+const bill = supply > 0 ? Math.round(kw * (metered / supply) * ((E.power && E.power.kwh) || 0.12) * (S.rentMult || 60) * 10) / 10 : 0;
+const order = ["FRIED", "PADLOCKED", "NO POWER", "NO NETWORK", "NO COOLING", "HOT", "LOW POWER"];
+const tips = { "FRIED": "a rack is fried: tap it and Repair", "PADLOCKED": "the landlord padlocked the warehouse: pay the rent (talk to Mags)", "NO POWER": loc === "garage" ? "no power: place a Grid Tap, Generator or Solar" : "no power: place a Power Contract", "NO NETWORK": loc === "garage" ? "no network: put a Switch within 3 tiles of every rack" : "no network: put a switch in reach of every server", "NO COOLING": loc === "garage" ? "no cooling: put a Fan or AC next to the rack" : "no cooling: put an In-Row Cooler within 2 tiles", "HOT": "overheating: add cooling next to the hot rack (throttled GPUs miss their SLA, so renters pay a lot less)", "LOW POWER": `power short (${Math.round(supply)}/${Math.round(draw)}): add supply${loc === "garage" ? " or a battery" : ""}` };
 let bott = "";
 for (const o of order) if (issues.some((x) => x[0] === o)) { bott = tips[o]; break; }
-if (!bott && !racks.length) bott = "no racks yet: build one from 5 parts";
-if (!bott && noiseNet > S.noiseFree) bott = `noise ${noiseNet} is raising your Heat: add Egg-Crate Foam`;
-return { supply, draw, pf, cap, bat, batUse, noise: noiseNet, steal, flops, online, st, bott, night, vram, rent, eflops, bw, RS };
+if (!bott && !racks.length) bott = loc === "garage" ? "no racks yet: build one from 5 parts" : "empty: build an 8-GPU Server, or truck racks over from the garage";
+if (!bott && noiseNet > noiseFree) bott = `noise ${noiseNet} is raising your Heat: add Egg-Crate Foam`;
+return { loc, supply, draw, pf, cap, bat, batUse, noise: noiseNet, noiseFree, steal, flops, online, st, bott, night, vram, rent, eflops, ief: eraw, bw, RS, fabric, scale, units: online, maxUnit, bill, lock: !!g.lock };
+}
+// The whole operation: every site rents out its GPUs, but a training run lives on ONE
+// cluster (the site with the most useful compute), because sites are kilometres apart.
+gridCalc(b) {
+const sites = {};
+let best = null;
+for (const id of this.siteIds(b)) { const c = this.siteCalc(b, id); if (!c) continue; sites[id] = c; if (!best || c.eflops > best.eflops) best = c; }
+const out = Object.assign({}, sites.garage, { sites, flops: 0, online: 0, rent: 0, ief: 0, steal: 0, bill: 0, noiseHeat: 0 });
+for (const c of Object.values(sites)) { out.flops += c.flops; out.online += c.online; out.rent += c.rent; out.ief += c.ief; out.steal += c.steal; out.bill += c.bill; out.noiseHeat += Math.max(0, c.noise - c.noiseFree); }
+const boost = this.boost(b);
+Object.assign(out, { eflops: best.eflops * boost, ief: out.ief * boost, rent: out.rent * boost, peak: best.flops, vram: best.vram, bw: best.bw, maxUnit: best.maxUnit, fabric: best.fabric, scale: best.scale, units: best.units, trainAt: best.loc, boost });
+out.bott = sites.garage.bott;
+return out;
+}
+boost(b) { const P = this.econ.prestige || {}; return 1 + (P.bonus || 0) * Math.min(P.max || 5, (b.legacy && b.legacy.n) || 0); }
+// Costs per minute: the warehouse lease and the metered power bill.
+costMin(b, c) {
+let lease = 0;
+for (const [id, g] of Object.entries(b.sites || {})) { const L = this.locOf(id); if (g && g.own === "lease" && !g.lock && L.lease) lease += L.lease.perMin || 0; }
+return Math.round(((c.bill || 0) + lease) * 10) / 10;
 }
 gridMsg(p) {
 const b = p.hero.biz;
-const loc = this.gridLoc(b);
-const c = this.gridCalc(b);
-return { t: "grid", loc: loc.id, name: loc.name, w: loc.w, h: loc.h, items: b.grid.items.map((i) => { const rs = i.k === "rack" ? c.RS.get(i.id) : null; return { id: i.id, k: i.k, x: i.x, y: i.y, parts: i.parts, flops: rs ? rs.tf : i.flops, power: rs ? rs.power : i.power, heat: rs ? rs.heat : i.heat, mfu: rs ? rs.mfu : undefined, vram: rs ? rs.vram : undefined, rent: rs ? rs.rent : undefined, watts: rs ? rs.watts : undefined, hp: i.hp, dead: !!i.dead }; }), calc: { supply: c.supply, draw: Math.round(c.draw * 10) / 10, pf: Math.round(c.pf * 100) / 100, cap: c.cap, bat: Math.round(b.grid.bat || 0), noise: c.noise, flops: Math.round(c.flops * 10) / 10, eflops: Math.round(c.eflops * 10) / 10, vram: c.vram, online: c.online, st: c.st, bott: c.bott, night: c.night, steal: c.steal, cashMin: this.cashMin(b, c), training: !!(b.lab && b.lab.cur) } };
+const site = this.siteGrid(b, p.site) ? p.site || "garage" : "garage";
+const loc = this.locOf(site);
+const g = this.siteGrid(b, site);
+const all = this.gridCalc(b);
+const c = all.sites[site];
+return { t: "grid", loc: loc.id, name: loc.name, w: loc.w, h: loc.h, sites: this.siteIds(b).map((id) => ({ id, name: this.locOf(id).name, own: id === "garage" ? "own" : b.sites[id].own, lock: !!(b.sites[id] && b.sites[id].lock) })), items: g.items.map((i) => { const rs = this.isRack(i.k) ? c.RS.get(i.id) : null; return { id: i.id, k: i.k, x: i.x, y: i.y, parts: i.parts, flops: rs ? rs.tf : i.flops, power: rs ? rs.power : i.power, heat: rs ? rs.heat : i.heat, mfu: rs ? rs.mfu : undefined, vram: rs ? rs.vram : undefined, rent: rs ? rs.rent : undefined, watts: rs ? rs.watts : undefined, gpus: rs ? rs.gpus : undefined, hp: i.hp, dead: !!i.dead }; }), calc: { supply: c.supply, draw: Math.round(c.draw * 10) / 10, pf: Math.round(c.pf * 100) / 100, cap: c.cap, bat: Math.round(g.bat || 0), noise: c.noise, noiseFree: c.noiseFree, flops: Math.round(c.flops * 10) / 10, eflops: Math.round(c.eflops * 10) / 10, vram: c.vram, online: c.online, st: c.st, bott: c.bott, night: c.night, steal: c.steal, bill: c.bill, fabric: c.fabric, fabName: this.fab(c.fabric).name, scale: Math.round(c.scale * 100) / 100, units: c.units, lock: c.lock, cashMin: this.cashMin(b, all), costMin: this.costMin(b, all), training: !!(b.lab && b.lab.cur), trainAt: all.trainAt, boost: all.boost } };
 }
 // ---- the Lab: train models from real AI history on your own rig ----
 labModel(id) { return ((this.econ.lab && this.econ.lab.models) || []).find((m) => m.id === id) || null; }
@@ -6458,13 +6093,22 @@ labNext(b) { return ((this.econ.lab && this.econ.lab.models) || []).find((m) => 
 labNeedGb(m) { return Math.round((m.params * ((this.econ.lab && this.econ.lab.bytesPerParam) || 16)) / 1e9 * 100) / 100; }
 // Real seconds a run takes on this rig: training FLOPs / (effective FLOP/s x warp).
 labSecs(m, c) {
-const rate = c.eflops * 1e12 * (this.econ.sim.warp || 3600);
+const rate = this.labRate(m, c) * 1e12 * (this.econ.sim.warp || 3600);
 return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity;
 }
+// Useful TFLOPS a run gets: the cluster's, slowed again if the model has to be sharded
+// across servers (it doesn't fit in one) over a slow fabric. The finale runs on a leased cluster.
+labRate(m, c) {
+if (m.finale) { const F = this.econ.finale || {}; return (F.gpus || 16384) * (F.tf || 989) * (F.mfu || 0.4); }
+const shard = c.units > 1 && this.labNeedGb(m) > (c.maxUnit || 0) ? this.fab(c.fabric).shard : 1;
+return c.eflops * shard;
+}
+labShard(m, c) { return !m.finale && c.units > 1 && this.labNeedGb(m) > (c.maxUnit || 0); }
 // Rig income, $/min: each online rack's GPU rents at its real cloud price per hour, times
 // rentMult, times your best trained model's serve bonus. Training pauses it.
 cashMin(b, c) {
-if (b.lab && (b.lab.cur || b.lab.job)) return 0;
+if (b.lab && b.lab.job) return 0;
+if (b.lab && b.lab.cur) { const m = this.labModel(b.lab.cur); if (!(m && m.finale)) return 0; }
 return this.rentMin(b, c);
 }
 // What the rig rents for when idle, busy or not.
@@ -6486,7 +6130,11 @@ const pr = this.labPrec(b);
 const q = {}, dq = {};
 for (const id of Object.keys(L.got || {})) q[id] = this.labQ(b, id);
 for (const id of Object.keys(L.data || {})) dq[id] = this.dataQOf(L.data[id]);
-return { cur: L.cur || "", ft: !!L.ft, lr: L.lr || "std", lrPick: L.lrPick || "std", spike: !!L.spike, spikes: L.spikes || 0, ckpt: this.ckptLoss(b), q, dq, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: t ? this.jobPay(b, c, o, t) : o.pay, base: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16" } : null };
+const gotT = {};
+for (const [id, t] of Object.entries(L.got || {})) gotT[id] = typeof t === "number" ? t : 0;
+const nx = this.labNext(b);
+const D = L.deliver;
+return { gotT, fabric: c.fabric || "eth", fabName: this.fab(c.fabric).name, scale: Math.round((c.scale || 1) * 100) / 100, units: c.units || 0, maxUnit: c.maxUnit || 0, trainAt: c.trainAt || "garage", boost: c.boost || 1, shard: nx ? this.labShard(nx, c) : false, nxRate: nx ? Math.round(this.labRate(nx, c) * 100) / 100 : 0, deliver: D ? { tpl: D.tpl, pay: D.pay, x: D.x, y: D.y, npc: D.npc || "", spot: D.spot || "", until: D.until } : null, fin: L.fin ? { shell: L.fin.shell, ev: L.fin.ev || 0 } : null, cur: L.cur || "", ft: !!L.ft, lr: L.lr || "std", lrPick: L.lrPick || "std", spike: !!L.spike, spikes: L.spikes || 0, ckpt: this.ckptLoss(b), q, dq, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: t ? this.jobPay(b, c, o, t) : o.pay, base: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16", mode: J.mode || "std" } : null };
 }
 // Advance the current run. Returns true while the rig is busy training (so it earns no rent).
 labStep(p, c, secs, offline) {
@@ -6500,7 +6148,8 @@ const m = this.labModel(L.cur);
 if (!m) { L.cur = ""; return false; }
 const need = this.labNeedGb(m);
 let why = "";
-if (!(c.eflops > 0)) why = "rig offline";
+if (m.finale) why = "";
+else if (!(c.eflops > 0)) why = "rig offline";
 else if (c.vram < need) why = `needs ${need} GB VRAM, you have ${c.vram} GB`;
 if (!why && L.spike) why = "loss spiked to NaN: roll back to a checkpoint";
 L.why = why;
@@ -6518,14 +6167,29 @@ this.send(p, { t: "msg", k: "herald", text: `${ai}'s loss just shot to NaN at ${
 }
 return true;
 }
+if (m.finale && L.fin && !L.ft) this.finEvents(p, offline);
 if (L.frac >= 1) this.labDone(p, m, offline);
 return true;
+}
+// The finale run's script: real things that happen to real frontier runs.
+finEvents(p, offline) {
+const b = p.hero.biz, L = b.lab, F = this.econ.finale || {}, ev = F.events || [];
+while ((L.fin.ev || 0) < ev.length && L.frac >= ev[L.fin.ev].at) {
+const e = ev[L.fin.ev++];
+if (e.kind === "spike") continue; // the spike itself is the normal loss-spike mechanic (spikeAt)
+if (e.kind === "fail") L.frac = Math.max(0, L.frac - 0.015);
+if (e.kind === "heat" && !offline) this.addHeat(p, e.heat || 10, "the shell company");
+p.privDirty = true;
+if (!offline) { this.send(p, { t: "msg", k: "herald", text: e.text }); this.sfx(p, e.kind === "fail" ? "NODE DOWN!" : e.kind === "heat" ? "AUDIT!" : "EVALS!", e.kind === "flavor" ? "level" : "fumble"); }
+}
 }
 lrOf(id) { const LR = (this.econ.lab && this.econ.lab.lr) || {}; return LR[id] || LR.std || { name: "Standard", speed: 1, spike: 0 }; }
 // Checkpoints: a rack with an SSD or NVMe drive saves often, so a spike costs little.
 ckptLoss(b) {
 const K = (this.econ.lab && this.econ.lab.ckpt) || { fast: 0.08, slow: 0.3 };
-const fast = (b.grid.items || []).some((r) => r.k === "rack" && !r.dead && (r.parts || []).some((pid) => pid === "drive-ssd" || pid === "drive-nvme"));
+const md = b.lab && b.lab.cur && this.labModel(b.lab.cur);
+if (md && md.finale) return 0.03;
+const fast = this.siteIds(b).some((id) => (this.siteGrid(b, id).items || []).some((r) => this.isRack(r.k) && !r.dead && (r.parts || []).some((pid) => pid === "drive-ssd" || pid === "drive-nvme")));
 return fast ? K.fast : K.slow;
 }
 labRollback(p) {
@@ -6566,12 +6230,14 @@ b.lab.cur = "";
 b.lab.frac = 0;
 b.lab.why = "";
 h.gold += m.reward || 0;
+if (m.finale) b.lab.fin = null;
 this.milestone(p, "train");
 this.recent(p, `trained a ${m.name} in the garage`);
 p.privDirty = true;
 this.touch(p);
 if (offline) return;
 this.sfx(p, `${m.name.toUpperCase()} TRAINED!`, "level");
+if (m.finale) return this.finale(p, m);
 this.send(p, { t: "trained", id: m.id, name: m.name, year: m.year, reward: m.reward || 0, serve: m.serve, does: m.does, fact: m.fact, q: b.lab.q[m.id], bench: m.bench ? `${m.bench.name} ${this.benchStr(m, b.lab.q[m.id])} (the paper got ${this.benchStr(m, 1)})` : "" });
 const ai = (b.ai && b.ai.name) || "Your AI";
 this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${m.serve}x rent.${m.bench ? ` ${m.bench.name}: ${this.benchStr(m, b.lab.q[m.id])}${b.lab.q[m.id] < 1 ? ` (the paper got ${this.benchStr(m, 1)}; that's what ${Math.round(b.lab.q[m.id] * 100)}%-clean data buys you)` : ", right on the paper's number"}.` : ""}` });
@@ -6590,11 +6256,12 @@ if (m.op === "quit") { if (L.job) { const t = this.jobTpl(L.job.tpl); L.job = nu
 if (m.op !== "train") return;
 const md = this.labModel(String(m.id || ""));
 if (!md) return;
-if (L.got[md.id]) return this.send(p, { t: "aierr", text: `You already trained ${md.name}.` });
+if (L.got[md.id]) return this.send(p, { t: "aierr", text: md.finale ? `You already trained a frontier model. Start a New Game+ from the Timeline if you want to do it faster.` : `You already trained ${md.name}.` });
 const next = this.labNext(b);
 if (!next || next.id !== md.id) return this.send(p, { t: "aierr", text: `Train ${next ? next.name : "the earlier models"} first. Even AI history has prerequisites.` });
 if (L.cur) return this.send(p, { t: "aierr", text: "Already training. One run at a time." });
 const c = this.gridCalc(b);
+if (md.finale) return this.finStart(p, md);
 if (!(c.eflops > 0)) return this.send(p, { t: "aierr", text: "No compute online. Get a rack online in your garage first." });
 const need = this.labNeedGb(md);
 if (c.vram < need) return this.send(p, { t: "aierr", text: `${md.name} needs about ${need} GB of VRAM to train (16 bytes per parameter). Your online racks have ${c.vram} GB.` });
@@ -6607,7 +6274,8 @@ L.lr = lrOn && L.lrPick ? L.lrPick : "std";
 const lr = this.lrOf(L.lr);
 if (lrOn && Math.random() < (lr.spike || 0)) L.spikeAt = 0.25 + Math.random() * 0.55;
 const secs = this.labSecs(md, c) / lr.speed;
-this.game(p, `Training ${md.name} (${md.year})${lrOn ? ` at the ${lr.name.toLowerCase()} learning rate (${lr.val})` : ""}: about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your rig. Rent pauses while it trains.`);
+const sh = this.labShard(md, c);
+this.game(p, `Training ${md.name} (${md.year})${lrOn ? ` at the ${lr.name.toLowerCase()} learning rate (${lr.val})` : ""}: about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your ${c.trainAt === "garage" ? "garage rig" : this.locOf(c.trainAt).name}.${c.units > 1 ? ` ${c.units} servers on ${this.fab(c.fabric).name} scale at ${Math.round(c.scale * 100)}%.` : ""}${sh ? ` It doesn't fit on one server, so it's sharded across them${c.fabric === "eth" ? ": over Ethernet that's brutally slow, InfiniBand fixes it" : ""}.` : ""} Rent pauses while it trains.`);
 p.privDirty = true;
 this.touch(p);
 }
@@ -6674,7 +6342,7 @@ const f = (1 - this.labQ(b, t.tier)) * 1.2 + this.precOf(b).fail + 0.02 - 0.03 *
 return Math.max(0.01, Math.min(0.6, f));
 }
 jobSecs(b, c, t) {
-const rate = c.eflops * 1e12 * (this.econ.sim.warp || 3600);
+const rate = (c.ief != null ? c.ief : c.eflops) * 1e12 * (this.econ.sim.warp || 3600);
 return Math.round(Math.max(t.secs || 40, rate > 0 ? (t.units * t.flopPer) / rate : 0) * this.precOf(b).speed);
 }
 repMult(b) { return 0.8 + Math.min(100, Math.max(0, (b.lab && b.lab.rep) || 0)) / 250; }
@@ -6725,7 +6393,7 @@ L.n = (L.n || 0) + 1;
 const pay = Math.round(t.pay * (0.85 + Math.random() * 0.35) * this.repMult(b));
 L.offers.push({ n: L.n, tpl: t.id, pay, until: Math.round(now + (8 + Math.random() * 6) * 60000) });
 L.nextOffer = now + 90000;
-if (!first) { this.send(p, { t: "call", tpl: t.id, client: t.client, title: t.title, pay, ok: !this.jobWhy(b, this.gridCalc(b), t.id, true) }); break; }
+if (!first) { this.send(p, Object.assign({ t: "call", n: L.n, tpl: t.id, client: t.client, title: t.title, pay, ok: !this.jobWhy(b, this.gridCalc(b), t.id, true) }, this.walkUp(p))); break; }
 }
 if (L.offers.length !== before) p.privDirty = true;
 }
@@ -6738,11 +6406,14 @@ const why = this.jobWhy(b, c, o.tpl, false);
 if (why) return this.send(p, { t: "aierr", text: `Can't take it: ${why}.` });
 const t = this.jobTpl(o.tpl);
 L.offers = L.offers.filter((x) => x !== o);
-const secs = this.jobSecs(b, c, t);
-const fail = this.jobFail(b, t);
-L.job = { tpl: t.id, pay: this.jobPay(b, c, o, t), secs, frac: 0, why: "", fail, prec: this.labPrec(b) };
+const MO = (this.econ.lab && this.econ.lab.modes) || {};
+const mode = MO[m.mode] ? String(m.mode) : "std", md = MO[mode] || { secs: 1, pay: 1, fail: 0 };
+const secs = Math.max(10, Math.round(this.jobSecs(b, c, t) * (md.secs || 1)));
+const f0 = this.jobFail(b, t);
+const fail = Math.max(md.failMul ? 0.003 : 0.01, Math.min(0.75, md.failMul ? f0 * md.failMul : f0 + (md.fail || 0)));
+L.job = { tpl: t.id, pay: Math.round(this.jobPay(b, c, o, t) * (md.pay || 1)), secs, frac: 0, why: "", fail, prec: this.labPrec(b), mode };
 this.milestone(p, "contract");
-this.game(p, `Contract: ${t.title} for ${t.client}. About ${secs} s on your rig in ${this.precOf(b).name}, ${Math.round(fail * 100)}% chance it hallucinates. Rent pauses while you work it.`);
+this.game(p, `Contract (${(md.name || "Standard").toLowerCase()}): ${t.title} for ${t.client}. About ${secs} s on your rig in ${this.precOf(b).name}, ${Math.round(fail * 100)}% chance it hallucinates, pays $${L.job.pay}. Rent pauses while you work it.`);
 p.privDirty = true;
 this.touch(p);
 }
@@ -6771,6 +6442,13 @@ this.send(p, { t: "jobfail", tpl: t.id, rep: L.rep, oops: t.oops || "made someth
 this.send(p, { t: "msg", k: "herald", text: `${ai} hallucinated: it ${t.oops || "made something up"}. ${t.client} isn't paying, and your client rating drops. Cleaner data or less quantization would have helped.` });
 return true;
 }
+if (J.pay >= ((this.econ.lab && this.econ.lab.deliverMin) || 1e9) && this.deliverSet(p, t, J)) {
+this.recent(p, `finished a job for ${t.client}; the drive needs delivering`);
+p.privDirty = true;
+this.touch(p);
+if (!offline) { this.sfx(p, "JOB DONE: DELIVER IT", "level"); this.send(p, { t: "msg", k: "herald", text: `${ai} finished "${t.title}". ${t.client} wants the weights on a drive, in person: no cloud, no logs. Follow the marker. Late is half pay.` }); }
+return true;
+}
 L.rep = Math.min(100, (L.rep || 0) + 4);
 L.jobsDone = (L.jobsDone || 0) + 1;
 h.gold += J.pay;
@@ -6791,23 +6469,43 @@ const E = this.econ, S = E.sim;
 const b = p.hero.biz;
 const c = this.gridCalc(b);
 const k = secs / S.secs;
-if (c.cap) b.grid.bat = Math.max(0, Math.min(c.cap, (b.grid.bat || 0) + (c.supply > c.draw ? (c.supply - c.draw) * secs : -c.batUse * k)));
 let fried = null;
-if (!offline) for (const r of b.grid.items) {
-const s = c.st[r.id];
-if (r.k !== "rack" || !s || r.dead) continue;
+for (const [id, sc] of Object.entries(c.sites)) {
+const g = this.siteGrid(b, id);
+if (sc.cap) g.bat = Math.max(0, Math.min(sc.cap, (g.bat || 0) + (sc.supply > sc.draw ? (sc.supply - sc.draw) * secs : -sc.batUse * k)));
+if (!offline) for (const r of g.items) {
+const s = sc.st[r.id];
+if (!this.isRack(r.k) || !s || r.dead) continue;
 if (s.temp > S.fry) { r.hp = Math.max(0, (r.hp || 100) - 5 * k); if (r.hp <= 0) { r.dead = true; fried = r; } }
 }
-const lab = this.labStep(p, c, secs, offline);
-const cash = lab ? 0 : (this.cashMin(b, c) / 60) * secs * (offline ? S.offlineRate : 1);
+}
+const finRun = b.lab && b.lab.cur && (this.labModel(b.lab.cur) || {}).finale;
+const lab = this.labStep(p, c, secs, offline) && !finRun;
+const rate = offline ? S.offlineRate : 1;
+const cash = lab ? 0 : (this.cashMin(b, c) / 60) * secs * rate;
 b.cashFrac += cash;
-const whole = Math.floor(b.cashFrac);
+let whole = Math.floor(b.cashFrac);
 if (whole > 0) { p.hero.gold += whole; b.cashFrac -= whole; b.earned += whole; }
+// the lease and the power bill come out every tick; can't pay the lease, the landlord padlocks you
+const cost = (this.costMin(b, c) / 60) * secs * rate;
+if (cost > 0) {
+b.costFrac = (b.costFrac || 0) + cost;
+const owe = Math.floor(b.costFrac);
+if (owe > 0) {
+b.costFrac -= owe;
+if (p.hero.gold >= owe) { p.hero.gold -= owe; b.spent = (b.spent || 0) + owe; whole -= owe; }
+else {
+p.hero.gold = 0;
+for (const [id, g] of Object.entries(b.sites || {})) if (g.own === "lease" && !g.lock) { g.lock = true; if (!offline) { this.sfx(p, "PADLOCKED!", "death"); this.send(p, { t: "msg", k: "herald", text: `You missed the rent on the ${this.locOf(id).name}. Mags padlocked it, servers and all. Talk to her by the loading dock and pay up.` }); } }
+}
+}
+}
+this.crewTick(p, secs, offline);
 b.compute += c.flops * secs;
 const prevF = b.flops || 0;
 b.flops = c.flops;
 if (!offline) {
-const heat = c.steal * k + Math.max(0, c.noise - S.noiseFree) * S.noiseHeat * k;
+const heat = c.steal * k + c.noiseHeat * S.noiseHeat * k;
 if (heat > 0) b.heat = Math.min(100, b.heat + heat);
 if (c.flops > 0) this.milestone(p, "online");
 if (fried) { this.sfx(p, "RACK FRIED!", "death"); this.send(p, { t: "msg", k: "ear", text: "You smell that? That's your rack cooking. It's fried now. Repair it and buy a goddamn fan." }); }
@@ -6824,15 +6522,20 @@ const a = this.areas.get(h.area);
 if (m.op === "enter") {
 const door = a.objs.get("garage");
 if (!door || worldCheb(h.x, h.y, door.x, door.y) > 2) return this.game(p, "Walk to your garage door first.");
-return this.enterGarage(p);
+return this.enterGarage(p, "garage");
 }
 if (m.op === "leave") { p.garage = false; return this.send(p, { t: "gclose" }); }
 if (m.op === "peek") return this.send(p, Object.assign(this.gridMsg(p), { peek: true }));
 if (!p.garage) return this.game(p, "You need to be in your garage to build.");
-const loc = this.gridLoc(b);
+// your AI runs the other site over SSH, so you can switch views from either door
+if (m.op === "site") { const to = String(m.loc || ""); if (!this.siteGrid(b, to)) return; p.site = to; return this.send(p, Object.assign(this.gridMsg(p), { open: true })); }
+const site = this.siteGrid(b, p.site) ? p.site || "garage" : "garage";
+const grid = this.siteGrid(b, site);
+const loc = this.locOf(site);
+if (m.op === "move") return this.gridMove(p, site, m);
 const x = m.x | 0, y = m.y | 0;
 if (x < 0 || y < 0 || x >= loc.w || y >= loc.h) return;
-const at = b.grid.items.find((i) => i.x === x && i.y === y);
+const at = grid.items.find((i) => i.x === x && i.y === y);
 if (m.op === "place") {
 const k = String(m.k || "");
 const d = G[k];
@@ -6841,8 +6544,18 @@ if (at) return this.send(p, { t: "gerr", text: "Something's already there." });
 if (d.loc && d.loc !== loc.id) return this.send(p, { t: "gerr", text: `${d.name} unlocks at the ${(E.locations.find((l) => l.id === d.loc) || {}).name || d.loc}.` });
 const cash = k === "rack" ? E.rack.cash : d.cash || 0;
 if (h.gold < cash) return this.send(p, { t: "gerr", text: `${d.name} costs $${cash}. You have $${h.gold}.` });
-const it = { id: ++b.grid.n || (b.grid.n = 1), k, x, y };
-if (k === "rack") {
+const it = { id: ++grid.n || (grid.n = 1), k, x, y };
+if (k === "node") {
+// eight GPUs from your stash (best first) into a chassis that comes with everything else
+const have = Object.entries(b.parts).filter(([pid, n]) => n > 0 && E.parts[pid] && E.parts[pid].slot === "gpu").sort((u, v) => (E.parts[v[0]].flops || 0) - (E.parts[u[0]].flops || 0));
+const tot = have.reduce((s, r) => s + r[1], 0);
+if (tot < d.gpus) return this.send(p, { t: "gerr", text: `An 8-GPU Server needs ${d.gpus} GPUs from your stash. You have ${tot}. The Freed Intern sells datacenter GPUs (A100 80GB).` });
+const gpus = [];
+for (const [pid] of have) while (gpus.length < d.gpus && b.parts[pid] > 0) { b.parts[pid]--; gpus.push(pid); if (!b.parts[pid]) delete b.parts[pid]; }
+it.parts = [...(d.chassis || []), ...gpus];
+it.gpus = gpus;
+it.hp = 100;
+} else if (k === "rack") {
 const pick = {};
 for (const slot of E.rack.slots) {
 let best = null;
@@ -6874,21 +6587,22 @@ for (const [pid] of have) while (left > 0 && b.parts[pid] > 0) { b.parts[pid]--;
 it.parts = used;
 }
 h.gold -= cash;
-b.grid.items.push(it);
+grid.items.push(it);
 if (k === "rack") this.milestone(p, "rack");
 this.xp(p, "salvage", k === "rack" ? 25 : 6);
-this.recent(p, `installed a ${d.name} in the garage`);
+this.recent(p, `installed a ${d.name} in the ${site === "garage" ? "garage" : loc.name}`);
 this.send(p, { t: "gfx", op: "place", x, y, k });
 } else if (m.op === "del") {
 if (!at) return;
-b.grid.items = b.grid.items.filter((i) => i !== at);
+grid.items = grid.items.filter((i) => i !== at);
 const d = G[at.k] || {};
 const back = Math.floor(((at.k === "rack" ? E.rack.cash : d.cash) || 0) / 2);
 h.gold += back;
-for (const pid of at.parts || []) b.parts[pid] = Math.min(99, (b.parts[pid] || 0) + 1);
+// a server gives its GPUs back; its chassis parts were part of the price
+for (const pid of at.k === "node" ? at.gpus || [] : at.parts || []) b.parts[pid] = Math.min(99, (b.parts[pid] || 0) + 1);
 this.send(p, { t: "gfx", op: "del", x, y, k: at.k });
 } else if (m.op === "repair") {
-if (!at || at.k !== "rack" || !at.dead) return;
+if (!at || !this.isRack(at.k) || !at.dead) return;
 if (h.gold < E.rack.repair) return this.send(p, { t: "gerr", text: `Repair costs $${E.rack.repair}.` });
 h.gold -= E.rack.repair;
 at.dead = false;
@@ -6897,11 +6611,13 @@ at.hp = 100;
 this.touch(p);
 this.send(p, this.gridMsg(p));
 }
-enterGarage(p) {
+enterGarage(p, loc) {
+if (p.enc) return this.game(p, "The drone's spotlight is on you. Deal with it first.");
 this.stopAct(p);
 p.path = [];
 if (p.veh) this.dismount(p, false);
 p.garage = true;
+p.site = loc && this.siteGrid(p.hero.biz, loc) ? loc : "garage";
 const a = this.areas.get(p.hero.area);
 for (const m of a.mons) if (m.target === p.key) m.target = null;
 this.send(p, Object.assign(this.gridMsg(p), { open: true }));
@@ -6920,10 +6636,8 @@ b.last = now;
 if (p.garage) this.send(p, this.gridMsg(p));
 const a = this.areas.get(h.area);
 const hunter = a.mons.find((m) => m.temp && m.hunt === p.key && !m.dead);
-if (hunter && (b.heat < 25 || p.garage || now - hunter.born > 150000)) {
-this.dropMon(a, hunter);
-this.send(p, { t: "msg", k: "ear", text: p.garage ? "The drone lost you. Hiding in Mom's garage. Real gangster shit." : "Compliance lost interest. You're boring again. Congrats." });
-} else if (!hunter && !p.garage && !p.battle && b.heat >= H.drone && now - (p.patrolT || 0) > 25000 && Math.random() < (worldClock(E).night ? 0.45 : 0.3)) {
+if (hunter && !p.enc) this.dropMon(a, hunter);
+else if (!hunter && !p.enc && !p.garage && b.heat >= H.drone && now - (p.patrolT || 0) > 25000 && now - (p.lastActive || 0) < 60000 && Math.random() < (worldClock(E).night ? 0.45 : 0.3)) {
 p.patrolT = now;
 this.spawnHunter(p, b.heat >= H.enforcer ? "compliance-enforcer" : "compliance-drone");
 }
@@ -6933,6 +6647,7 @@ for (const q of h.side.filter((q) => q.until && now > q.until)) this.game(p, `Or
 h.side = h.side.filter((q) => !q.until || now <= q.until);
 this.touch(p);
 }
+this.phoneBot(p);
 if (b.ms.deal && now - (p.lastActive || 0) < 60000 && (h.side || []).length < 3 && now - (p.buzzT || p.joinT || 0) > 150000 && Math.random() < 0.4) {
 p.buzzT = now;
 const buyers = [...a.npcs.values()].filter((n) => n.buyer);
@@ -6953,8 +6668,13 @@ const m = { id: this.hid, type, def, sx: spot[0], sy: spot[1], r: 99, x: spot[0]
 a.mons.push(m);
 this.toArea(a.id, { t: "monadd", m: [m.id, m.type, m.x, m.y, m.hp, m.max, 0] });
 this.sfx(p, type === "compliance-enforcer" ? "ENFORCER!" : "COMPLIANCE!", "death", m.x, m.y);
+this.stopAct(p);
+p.path = [];
+if (p.veh) this.dismount(p, false);
+p.enc = { id: m.id, kind: type, t0: Date.now(), until: Date.now() + (((this.econ.enc && this.econ.enc.secs) || 25) * 1000) };
 this.send(p, { t: "patrol", id: m.id, kind: type });
-this.send(p, { t: "msg", k: "herald", text: type === "compliance-enforcer" ? "An OmniGuild Compliance ENFORCER is coming for you. Fight it, run, or hide in your garage. If it drops you, it takes your stash." : "OmniGuild Compliance drone inbound! Smash it, outrun it, or hide in your garage. If it knocks you out, you lose stash and cash." });
+this.send(p, Object.assign({ t: "enc", open: true }, this.encMsg(p)));
+this.send(p, { t: "msg", k: "herald", text: type === "compliance-enforcer" ? "An OmniGuild Compliance ENFORCER just pinned you with a spotlight. Talk, pay, ditch the product or run. Pick fast." : "A Compliance drone drops out of the smog and scans you. Talk your way out, bribe it, ditch the stash or run. Your call, genius." });
 }
 dropMon(a, m) {
 a.mons = a.mons.filter((x) => x !== m);
@@ -7018,6 +6738,7 @@ async aiOp(p, m) {
 const h = p.hero;
 const b = h.biz;
 if (["train", "stop", "data", "take", "quit", "prec", "clean", "lr", "rollback"].includes(m.op)) return this.labOp(p, m);
+if (m.op === "prestige") return this.prestige(p);
 if (m.op === "name") {
 const name = worldClean(m.name, 16).replace(/[^A-Za-z0-9 _.-]/g, "").trim();
 if (name.length < 2) return this.send(p, { t: "aierr", text: "Two characters minimum. Even 'Al' made the cut." });
@@ -7053,6 +6774,417 @@ if (reply && this.env.AI) { try { if (!(await tavernSafe(this.env, text, reply))
 if (!this.players.has(p.key)) return;
 this.send(p, { t: "msg", k: "ai", name: b.ai.name, text: reply || canned() });
 }
+}
+// ---- the warehouse: Mags the landlord, the door, lease or buy, and trucking racks over ----
+siteTalk(p, npc) {
+const b = p.hero.biz, L = this.locOf("warehouse"), g = b.sites.warehouse;
+const opts = [];
+let text;
+if (!g) {
+text = `"${L.name}. ${L.w} by ${L.h}, three-phase power, a loading dock and pigeons with tenure. Lease it for $${L.lease.deposit} down and $${L.lease.perMin} a minute, or buy it outright for $${L.cost}. Cash. Obviously."`;
+opts.push({ id: "site:lease", label: `Lease it ($${L.lease.deposit} + $${L.lease.perMin}/min)` });
+opts.push({ id: "site:buy", label: `Buy it ($${L.cost})` });
+} else if (g.lock) {
+text = `"You missed rent, so your servers are now my servers until you pay. $${L.lease.deposit}, and I'll pretend this never happened. I won't, but I'll pretend."`;
+opts.push({ id: "site:reopen", label: `Pay up ($${L.lease.deposit})` });
+} else {
+text = g.own === "lease" ? `"Rent's $${L.lease.perMin} a minute, comes out automatically. Buy the place for $${L.cost - L.lease.deposit} more and you never see me again. You'd miss me."` : `"It's yours. I still come by to feed the pigeons. Contractually."`;
+opts.push({ id: "site:enter", label: "Go inside" });
+if (g.own === "lease") opts.push({ id: "site:buyout", label: `Buy it out ($${L.cost - L.lease.deposit})` });
+}
+opts.push({ id: "ask", label: "Say something..." });
+opts.push({ id: "bye", label: "Bye" });
+p.talking = npc.id;
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text, opts });
+}
+// The warehouse door: inside if it's yours, otherwise the landlord pitch.
+siteDoor(p, o) {
+const b = p.hero.biz, loc = o.site || "warehouse", g = b.sites[loc];
+if (g && !g.lock) return this.enterGarage(p, loc);
+const a = this.areas.get(p.hero.area);
+const npc = [...a.npcs.values()].find((n) => n.landlord === loc);
+if (npc) return this.siteTalk(p, npc);
+}
+siteOp(p, m) {
+const h = p.hero, b = h.biz, loc = "warehouse", L = this.locOf(loc);
+const a = this.areas.get(h.area);
+const door = a.objs.get(L.door || "wh-door");
+const near = door && worldCheb(h.x, h.y, door.x, door.y) <= 4;
+const g = b.sites[loc];
+const op = String(m.op || "");
+if (op === "enter") { if (!g || g.lock) return; if (!near) return this.game(p, "Walk to the warehouse first."); return this.enterGarage(p, loc); }
+if (!near && ["lease", "buy", "buyout", "reopen"].includes(op)) return this.game(p, `Mags only does business in person. Walk to the ${L.name}.`);
+if (op === "lease" || op === "buy") {
+if (g) return;
+const cost = op === "buy" ? L.cost : L.lease.deposit;
+if (h.gold < cost) return this.send(p, { t: "dlg", npc: "mags", name: "Mags, the Landlord", img: "", text: `"That's $${cost}. You have $${h.gold}. Come back when you're less broke. I'll be here. I'm always here."`, opts: [{ id: "bye", label: "Fair" }] });
+h.gold -= cost;
+b.sites[loc] = { items: [], bat: 0, n: 0, own: op === "buy" ? "buy" : "lease", t: Date.now() };
+this.milestone(p, "warehouse");
+this.recent(p, `${op === "buy" ? "bought" : "leased"} the ${L.name}`);
+this.sfx(p, "WAREHOUSE UNLOCKED!", "mythic");
+this.herald(`${h.name} just ${op === "buy" ? "bought" : "leased"} the abandoned warehouse in the Rust Flats. Mom's garage is officially a satellite office.`, p, "all");
+this.touch(p);
+const n = b.grid.items.length;
+return this.send(p, { t: "dlg", npc: "mags", name: "Mags, the Landlord", img: "", text: `"Keys. Don't lose them, I only had one copy made and I'm not making another." ${L.about} What moves over?`, opts: [...(n ? [{ id: "site:moveall", label: `Truck the whole garage rig over (${n} things)` }] : []), { id: "site:keep", label: n ? "Keep the garage running too (two sites)" : "Go inside" }, { id: "bye", label: "Later" }] });
+}
+if (op === "buyout") {
+if (!g || g.own !== "lease") return;
+const cost = L.cost - L.lease.deposit;
+if (h.gold < cost) return this.game(p, `Buying out the lease costs $${cost}. You have $${h.gold}.`);
+h.gold -= cost; g.own = "buy"; g.lock = false;
+this.sfx(p, "IT'S YOURS!", "level");
+this.game(p, `You own the ${L.name}. No more rent. Mags cries a little. Professionally.`, "quest");
+this.touch(p);
+return;
+}
+if (op === "reopen") {
+if (!g || !g.lock) return;
+const cost = L.lease.deposit;
+if (h.gold < cost) return this.game(p, `Mags wants $${cost} to cut the padlock. You have $${h.gold}.`);
+h.gold -= cost; g.lock = false;
+this.game(p, `Paid $${cost}. Mags cuts the padlock with bolt cutters she clearly enjoys using.`, "quest");
+this.touch(p);
+return;
+}
+if (op === "moveall") {
+if (!g) return;
+const moved = this.truck(b, "garage", loc, b.grid.items.slice());
+this.game(p, `A guy with a van moves ${moved} thing${moved === 1 ? "" : "s"} to the ${L.name}. He charges nothing, which is suspicious. The garage is empty and your mom wants her parking spot back.`, "quest");
+this.touch(p);
+return this.enterGarage(p, loc);
+}
+if (op === "keep") { if (!g) return; return this.enterGarage(p, loc); }
+}
+// Move items to another site's first free tiles (things that can't go there stay put).
+truck(b, from, to, list) {
+const A = this.siteGrid(b, from), B = this.siteGrid(b, to), L = this.locOf(to), G = this.econ.grid;
+let moved = 0;
+for (const it of list) {
+const d = G[it.k] || {};
+if (d.loc && d.loc !== to) continue;
+let spot = null;
+for (let y = 0; y < L.h && !spot; y++) for (let x = 0; x < L.w && !spot; x++) if (!B.items.some((i) => i.x === x && i.y === y)) spot = [x, y];
+if (!spot) break;
+A.items = A.items.filter((i) => i !== it);
+B.n = (B.n || 0) + 1;
+B.items.push(Object.assign({}, it, { id: B.n, x: spot[0], y: spot[1] }));
+moved++;
+}
+return moved;
+}
+gridMove(p, site, m) {
+const b = p.hero.biz, to = String(m.to || "");
+if (to === site || !this.siteGrid(b, to)) return;
+const it = this.siteGrid(b, site).items.find((i) => i.id === (m.id | 0));
+if (!it) return;
+const d = this.econ.grid[it.k] || {};
+if (d.loc && d.loc !== to) return this.send(p, { t: "gerr", text: `${d.name} only works at the ${this.locOf(d.loc).name}.` });
+if (!this.truck(b, site, to, [it])) return this.send(p, { t: "gerr", text: `No floor space left at the ${this.locOf(to).name}.` });
+this.game(p, `Trucked a ${d.name || it.k} to the ${this.locOf(to).name}.`);
+this.touch(p);
+this.send(p, this.gridMsg(p));
+}
+// ---- contracts as scenes: the client walks up to you; big jobs end with a hand-off ----
+walkUp(p) {
+if (p.garage || p.enc) return {};
+const a = this.areas.get(p.hero.area), h = p.hero;
+const spot = this.freeNear(a, h.x, h.y, p, 6, 9);
+if (!spot) return {};
+const path = this.findPath(a, spot[0], spot[1], (x, y) => worldCheb(x, y, h.x, h.y) <= 1 && !(x === h.x && y === h.y), h.x, h.y, 3000, p);
+if (!path || path.length > 24) return {};
+return { from: spot, path };
+}
+deliverSet(p, t, J) {
+const b = p.hero.biz, a = this.areas.get(p.hero.area), h = p.hero;
+let x, y, npc = "", spot = "";
+const n = t.meet && a.npcs.get(t.meet);
+if (n) { x = n.x; y = n.y; npc = n.id; spot = n.name; }
+else {
+const drops = [...a.objs.values()].filter((o) => o.type === "drop");
+const far = drops.filter((o) => worldCheb(o.x, o.y, h.x, h.y) > 10);
+const d = worldPick(far.length ? far : drops);
+if (!d) return false;
+x = d.x; y = d.y; spot = d.name.replace(/^Dead Drop: /, "the ");
+}
+b.lab.deliver = { tpl: t.id, pay: J.pay, heat: t.heat || 0, x, y, npc, spot, until: Date.now() + 10 * 60000 };
+return true;
+}
+deliverCheck(p, reach) {
+const h = p.hero, b = h.biz, D = b && b.lab && b.lab.deliver;
+if (!D || worldCheb(h.x, h.y, D.x, D.y) > (reach || 1)) return;
+const t = this.jobTpl(D.tpl) || { client: "The client", title: "the job" };
+const late = Date.now() > D.until;
+const pay = late ? Math.round(D.pay / 2) : D.pay;
+const L = b.lab;
+L.deliver = null;
+L.rep = Math.min(100, (L.rep || 0) + (late ? 1 : 5));
+L.jobsDone = (L.jobsDone || 0) + 1;
+h.gold += pay;
+b.earned += pay;
+if (D.heat > 0) this.addHeat(p, D.heat, t.client);
+else if (D.heat < 0) b.heat = Math.max(0, b.heat + D.heat);
+this.sfx(p, `+$${pay} DELIVERED`, "rare", D.x, D.y);
+this.send(p, { t: "jobdone", tpl: t.id, pay, heat: D.heat || 0, rep: L.rep, deliver: true });
+const lines = late ? [`"You're late. Half. Don't argue, I've seen your Heat."`, `"Ten minutes, I said. Half pay. Tell your AI it's not personal. It's a little personal."`] : [`"Weights on a thumb drive, no cloud, no logs. You're a professional. A weird one."`, `"It's warm. Why is the drive warm? Never mind. Here."`, `"My lawyer says I've never met you. My accountant says thank you."`];
+this.send(p, { t: "dlg", npc: D.npc || "", name: t.client, img: "", text: `${worldPick(lines)} +$${pay}${late ? " (late: half pay)" : ""}.`, opts: [{ id: "bye", label: "Pleasure doing crimes" }] });
+this.recent(p, `hand-delivered a job to ${t.client}`);
+p.privDirty = true;
+this.touch(p);
+}
+// ---- the finale: a frontier run on a leased cluster ----
+finStart(p, md) {
+const h = p.hero, b = h.biz, L = b.lab, F = this.econ.finale || {};
+if (L.job) return this.send(p, { t: "aierr", text: "Finish or quit your contract first. Even villains do one thing at a time." });
+if (md.dataset && !L.data[md.id]) return this.send(p, { t: "aierr", text: `A frontier run needs data first: ${md.dataset.name} (${md.dataset.size}).` });
+if (h.gold < F.lease) return this.send(p, { t: "aierr", text: `Leasing ${F.gpus.toLocaleString()} ${F.gpu}s costs $${F.lease.toLocaleString()}. You have $${h.gold.toLocaleString()}.` });
+h.gold -= F.lease;
+const shell = worldPick(F.shell || ["A Shell Company LLC"]);
+L.cur = md.id; L.frac = 0; L.why = ""; L.ft = false; L.lr = "std"; L.spike = false;
+L.spikeAt = 0.5;
+L.fin = { shell, ev: 0, t: Date.now() };
+this.sfx(p, "FRONTIER RUN!", "mythic");
+this.send(p, { t: "msg", k: "herald", text: `${b.ai.name || "Your AI"} just leased ${F.gpus.toLocaleString()} ${F.gpu}s from OmniGuild's own cloud as "${shell}". $${F.lease.toLocaleString()} gone. This is it: the frontier run. Your garage keeps renting while the big cluster does the work.` });
+this.herald(`${h.name} is training a FRONTIER MODEL on a leased cluster. The Undercity's lights just flickered.`, p, "all");
+p.privDirty = true;
+this.touch(p);
+}
+finale(p, m) {
+const h = p.hero, b = h.biz, F = this.econ.finale || {};
+const secs = Math.round((Date.now() - (b.started || h.created || Date.now())) / 1000);
+b.fin = { n: ((b.fin && b.fin.n) || 0) + 1, t: Date.now(), secs };
+const ai = (b.ai && b.ai.name) || "Your AI";
+const rec = { name: h.name, ai, secs, stars: (b.legacy && b.legacy.n) || 0, t: Date.now() };
+this.lb = (this.lb || []).filter((r) => !(r.name === rec.name && r.secs <= rec.secs));
+if (!this.lb.some((r) => r.name === rec.name)) this.lb.push(rec);
+this.lb.sort((u, v) => u.secs - v.secs);
+this.lb = this.lb.slice(0, 10);
+this.ctx.storage.put("lb:finale", this.lb).catch(() => {});
+const L = b.lab;
+const stats = { secs, deals: b.deals || 0, busts: b.busts || 0, earned: b.earned || 0, models: Object.keys(L.got || {}).length, compute: Math.round((b.compute || 0) / 3600), jobs: L.jobsDone || 0, spikes: L.spikes || 0 };
+this.sfx(p, "FRONTIER MODEL ONLINE", "mythic");
+this.send(p, { t: "finale", ai, name: h.name, bench: m.bench ? `${m.bench.name} ${this.benchStr(m, this.labQ(b, m.id))} (the GPT-4 paper got ${this.benchStr(m, 1)})` : "", stats, epilogue: (F.epilogue || []).map((s) => worldFill(s, { ai, name: h.name })), lb: this.lb, stars: rec.stars });
+this.herald(`${h.name} and ${ai} just finished a FRONTIER MODEL. From a burnt GTX 1060 in mom's garage to ${(F.gpus || 16384).toLocaleString()} H100s. The Herald is buying. Once.`, p, "all");
+}
+// New Game+: start over with your AI's name and a Legacy star (rigs rent and train faster).
+prestige(p) {
+const h = p.hero, b = h.biz, E = this.econ, P = E.prestige || {};
+const fm = this.labModel((E.finale && E.finale.model) || "frontier");
+if (!fm || !b.lab.got[fm.id]) return this.send(p, { t: "aierr", text: "New Game+ unlocks after your frontier model. Finish the game first, speedrunner." });
+const n = Math.min(P.max || 5, ((b.legacy && b.legacy.n) || 0) + 1);
+const runs = ((b.legacy && b.legacy.runs) || []).concat([{ secs: (b.fin && b.fin.secs) || 0, t: Date.now(), models: Object.keys(b.lab.got) }]).slice(-10);
+const ai = b.ai, ms = {};
+for (const T of E.tutorial) ms[T.id] = Date.now();
+h.biz = null;
+h.gold = 0;
+this.bizInit(h);
+const nb = h.biz;
+nb.ai = ai; nb.ms = ms; nb.legacy = { n, runs }; nb.started = Date.now();
+h.gold = E.start.cash + (P.cash || 0) * n;
+for (const id of E.starterKit) nb.parts[id] = (nb.parts[id] || 0) + 1;
+h.side = [];
+p.site = "garage";
+this.sfx(p, `NEW GAME+ ★${n}`, "mythic");
+this.send(p, { t: "msg", k: "herald", text: `New Game+. ${ai.name || "Your AI"} remembers everything; your bank account remembers nothing. Legacy ★${n}: every rack rents and trains ${Math.round((P.bonus || 0) * n * 100)}% faster. You start with $${h.gold} and a starter kit of junk. Again.` });
+p.privDirty = true;
+this.touch(p);
+}
+// ---- the street crew: dealers sell for you; your AI automates the boring parts ----
+crewAuto(b) { const C = this.econ.crew || {}; return (C.auto || []).filter((x) => this.bestIdx(b) >= this.modelIdx(x.model)); }
+crewSlots(b) { const C = this.econ.crew || {}; return (C.slots || 2) + this.crewAuto(b).reduce((s, x) => s + (x.slots || 0), 0); }
+wholesale(pid) { let best = null; for (const sp of Object.values(this.econ.suppliers || {})) { const v = (sp.sells || {})[pid]; if (v != null && (best == null || v < best)) best = v; } return best; }
+streetPrice(b, d, pid) {
+const E = this.econ, pr = E.products[pid];
+if (!pr) return 0;
+let s = pr.base * 1.1 * ((E.demand[d] || {})[pid] || 1) * this.eventMult(d, pid);
+if (worldClock(E).night) s *= E.clock.nightPay;
+for (const x of this.crewAuto(b)) if (x.price) s *= x.price;
+return s;
+}
+crewPriv(b) {
+const C = this.econ.crew || {};
+return { slots: this.crewSlots(b), auto: this.crewAuto(b).map((x) => x.id), list: (b.crew || []).map((c) => { const w = this.wholesale(c.p) || 0, s = this.streetPrice(b, c.d, c.p), cut = ((C.cuts || {})[c.cut] || { cut: 0.35 }).cut; return { id: c.id, name: c.name, d: c.d, p: c.p, cut: c.cut, sold: c.sold || 0, made: Math.round(c.made || 0), why: c.why || "", unit: Math.round((s - w) * (1 - cut) * 10) / 10, perMin: Math.round((s - w) * (1 - cut) * this.crewRate(b, c) * 60) }; }) };
+}
+crewRate(b, c) {
+const E = this.econ, C = E.crew || {};
+let r = (C.rate || 3) / 60 * (((E.demand[c.d] || {})[c.p]) || 1);
+for (const x of this.crewAuto(b)) if (x.rate) r *= x.rate;
+return r;
+}
+crewOp(p, m) {
+const h = p.hero, b = h.biz, E = this.econ, C = E.crew || {};
+const ds = new Set(((this.areas.get(this.startArea).map.districts) || []).map((d) => d.c));
+if (m.op === "hire") {
+if (!b.ms.deal) return this.send(p, { t: "aierr", text: "Make a sale yourself first. Nobody works for a dealer who's never dealt." });
+if (b.crew.length >= this.crewSlots(b)) return this.send(p, { t: "aierr", text: `Your crew is full (${this.crewSlots(b)}). Train smarter models to manage more people.` });
+const d = String(m.d || "m"), pid = String(m.p || ""), cut = C.cuts && C.cuts[m.cut] ? String(m.cut) : "fair";
+if (!ds.has(d) || !E.products[pid] || this.wholesale(pid) == null) return;
+if (h.gold < C.hire) return this.send(p, { t: "aierr", text: `Hiring costs $${C.hire} (a burner, a bike and a hoodie). You have $${h.gold}.` });
+h.gold -= C.hire;
+const used = new Set(b.crew.map((c) => c.name));
+const name = worldPick((C.names || ["Dealer"]).filter((x) => !used.has(x))) || "New Guy";
+b.crewN = (b.crewN || 0) + 1;
+b.crew.push({ id: b.crewN, name, d, p: pid, cut, sold: 0, made: 0, acc: 0, t: Date.now() });
+this.game(p, `Hired ${name} to move ${E.products[pid].name} in ${this.distName(d)} for a ${(C.cuts[cut] || {}).name || cut} cut.`, "quest");
+this.milestone(p, "crew");
+this.touch(p);
+return;
+}
+const c = b.crew.find((x) => x.id === (m.id | 0));
+if (!c) return;
+if (m.op === "fire") { b.crew = b.crew.filter((x) => x !== c); this.game(p, `${c.name} is off the crew. They take the hoodie.`); return this.touch(p); }
+if (m.op === "set") {
+if (m.d != null && ds.has(String(m.d))) c.d = String(m.d);
+if (m.p != null && E.products[m.p] && this.wholesale(m.p) != null) c.p = String(m.p);
+if (m.cut != null && C.cuts && C.cuts[m.cut]) c.cut = String(m.cut);
+c.why = "";
+return this.touch(p);
+}
+}
+crewTick(p, secs, offline) {
+const h = p.hero, b = h.biz, E = this.econ, C = E.crew || {};
+if (!b.crew || !b.crew.length) return;
+const spot = this.crewAuto(b).reduce((s, x) => s * (x.heat || 1), 1);
+for (const c of b.crew.slice()) {
+const cut = (C.cuts || {})[c.cut] || { cut: 0.35, heat: 1, bust: 1 };
+const w = this.wholesale(c.p), pr = E.products[c.p];
+if (w == null || !pr) continue;
+c.acc = (c.acc || 0) + this.crewRate(b, c) * secs * (offline ? E.sim.offlineRate : 1);
+let n = Math.floor(c.acc);
+if (n <= 0) continue;
+const afford = Math.floor(h.gold / Math.max(1, w));
+if (afford < n) { c.why = `broke: needs $${w} per unit to restock`; c.acc = Math.min(c.acc, 2); n = afford; }
+else c.why = "";
+if (n <= 0) continue;
+c.acc -= n;
+const s = this.streetPrice(b, c.d, c.p);
+const net = Math.round((s - w) * (1 - cut.cut) * n);
+h.gold = Math.max(0, h.gold + net);
+c.sold = (c.sold || 0) + n; c.made = (c.made || 0) + net;
+p.privDirty = true;
+b.crewMade = (b.crewMade || 0) + net;
+b.earned += Math.max(0, net);
+if (!offline) {
+b.heat = Math.min(100, b.heat + pr.heat * (C.heat || 0.06) * cut.heat * spot * this.heatMult(c.d) * n);
+if (Math.random() < 0.06) this.send(p, { t: "msg", k: "game", text: `📟 ${c.name}: "${worldFill(worldPick(C.lines || ["Sold {n} {p}."]), { n, p: pr.name, d: this.distName(c.d) })}" (+$${net})` });
+// busts: sloppier (cheaper) crews and hot districts get pinched more
+if (Math.random() < (C.bust || 0.004) * cut.bust * (secs / 3) * (1 + b.heat / 50) * this.heatMult(c.d)) {
+b.crew = b.crew.filter((x) => x !== c);
+this.sfx(p, `${c.name.toUpperCase()} BUSTED`, "death");
+this.send(p, { t: "msg", k: "herald", text: `${c.name} got pinched by Compliance in ${this.distName(c.d)}. They didn't talk. Probably. ${cut.cut < 0.3 ? "Maybe pay people more than 20% next time." : "Hire someone new in Phone > Crew."}` });
+}
+}
+}
+}
+// Phone bot (GPT-2 Small+): your AI answers the burner and routes dead-drop orders to the crew.
+phoneBot(p) {
+const h = p.hero, b = h.biz;
+if (!this.crewAuto(b).some((x) => x.id === "phonebot") || !(b.crew || []).length) return;
+for (const q of (h.side || []).slice()) {
+if (q.kind !== "order" || !q.prod) continue;
+const st = b.stash[q.prod];
+if (!st || st.n < q.n) continue;
+st.n -= q.n;
+if (st.n <= 0) delete b.stash[q.prod];
+const pay = Math.round(((q.reward && q.reward.gold) || 0) * 0.9);
+h.gold += pay;
+b.deals++;
+h.side = h.side.filter((x) => x !== q);
+this.send(p, { t: "msg", k: "ai", name: b.ai.name || "AI", text: `Answered the burner and sent a runner: ${q.n} ${this.econ.products[q.prod].name} to the drop. +$${pay} after the runner's 10%. You're welcome. I want a raise.` });
+this.touch(p);
+return;
+}
+}
+// ---- Compliance encounters: a quick choice, not a fight ----
+encMsg(p) {
+const h = p.hero, b = h.biz, E = this.econ.enc || {}, e = p.enc;
+if (!e) return { kind: "" };
+const sp = E.spoof || {};
+const spoofOk = this.bestIdx(b) >= this.modelIdx(sp.model || "transformer");
+const cool = Math.max(0, Math.round(((b.spoofT || 0) + (sp.cool || 300) * 1000 - Date.now()) / 1000));
+const sm = this.labModel(sp.model || "transformer");
+const stash = Object.values(b.stash || {}).reduce((s, x) => s + (x.n || 0), 0);
+const def = this.loot.monsters[e.kind] || { name: "Compliance Drone" };
+return { kind: e.kind, name: def.name, dc: this.encDc(p), bonus: this.encBonus(p), bribe: this.encBribe(p), stash, spoof: spoofOk && !cool, spoofWhy: !spoofOk ? `needs a trained ${sm ? sm.name : "model"}` : cool ? `your AI is cooling down (${cool}s)` : "", left: Math.max(0, Math.round((e.until - Date.now()) / 1000)), need: ((E.chase || {})[e.kind] || { need: 3 }).need, heat: Math.round(b.heat), chase: !!e.chase };
+}
+encDc(p) { const E = this.econ.enc || {}; return ((E.talkDc || {})[p.enc.kind] || 12) + Math.floor((p.hero.biz.heat || 0) / 25); }
+encBonus(p) { const h = p.hero; return Math.floor(this.lvl(h, "hustle") / 3) + Math.floor(this.mods(h).luck / 2); }
+encBribe(p) { const E = this.econ.enc || {}, k = p.enc.kind; return Math.max((E.bribeMin || {})[k] || 25, Math.round(p.hero.gold * ((E.bribe || {})[k] || 0.06))); }
+encOp(p, m) {
+const h = p.hero, b = h.biz, e = p.enc, E = this.econ.enc || {};
+if (!e) return this.send(p, { t: "encend", how: "gone", text: "" });
+const op = String(m.op || "");
+const name = (this.loot.monsters[e.kind] || {}).name || "drone";
+if (op === "talk") {
+const dc = this.encDc(p), bonus = this.encBonus(p), d = worldD20(), tot = d + bonus;
+const ok = d === 20 || (d !== 1 && tot >= dc);
+this.send(p, { t: "roll", text: `Persuasion: d20 ${d} +${bonus} = ${tot} vs DC ${dc}`, ok, d });
+if (ok) { this.xp(p, "hustle", 20); return this.encEnd(p, "talk", -15, worldPick([`"Citizen, your story about being a 'GPU sommelier' checks out." The ${name} logs you as harmless and leaves.`, `You tell the ${name} you're doing a TED talk on compliance. It's flattered. It leaves.`, `You read the ${name} its own terms of service. It gets bored before you do.`])); }
+return this.encBust(p, d === 1 ? `Natural 1. You called the ${name} "officer" and then "mom". Busted.` : `The ${name} doesn't buy it. "Your face matches 14 open tickets." Busted.`);
+}
+if (op === "bribe") {
+const cost = this.encBribe(p);
+if (h.gold < cost) return this.send(p, Object.assign({ t: "enc", err: `You need $${cost} to bribe it. You have $${h.gold}.` }, this.encMsg(p)));
+h.gold -= cost;
+b.spent = (b.spent || 0) + cost;
+return this.encEnd(p, "bribe", -10, `You tap $${cost} onto the ${name}'s "Your Feedback Matters" screen. It rates you 5 stars and flies off. Capitalism works.`);
+}
+if (op === "ditch") {
+let n = 0;
+for (const st of Object.values(b.stash)) n += st.n || 0;
+if (!n) return this.send(p, Object.assign({ t: "enc", err: "You've got nothing to ditch. Try talking, you charming idiot." }, this.encMsg(p)));
+b.stash = {};
+return this.encEnd(p, "ditch", -35, `You drop ${n} units down a storm drain and look innocent. The ${name} scans you: clean. A rat downstream has the best night of its life.`);
+}
+if (op === "run") {
+const C = (E.chase || {})[e.kind] || { need: 3 };
+e.chase = { t0: Date.now(), need: C.need };
+e.until = Math.max(e.until, Date.now() + 12000);
+return this.send(p, Object.assign({ t: "enc", chase: true }, this.encMsg(p)));
+}
+if (op === "chase") {
+if (!e.chase) return;
+const C = (E.chase || {})[e.kind] || { need: 3, win: 0.9 };
+const hits = Math.max(0, Math.min(10, m.hits | 0));
+const el = Date.now() - e.chase.t0;
+// a real dash takes time: answers faster than a human can tap don't count
+const ok = hits >= C.need && el >= C.need * 350 && Math.random() < (C.win || 0.9);
+if (ok) { this.xp(p, "hustle", 15); return this.encEnd(p, "run", -20, worldPick([`You vault a noodle cart, cut through a laundromat and lose the ${name} in the steam. Cardio pays.`, `You duck under a fire escape and the ${name} hits it at full speed. It reboots. You don't wait.`])); }
+return this.encBust(p, hits >= C.need ? `You were fast. The ${name} had a second drone. Busted.` : `You slip on a wet flyer for "GPU LOANS". The ${name} catches up. Busted.`);
+}
+if (op === "spoof") {
+const S = E.spoof || {};
+if (this.bestIdx(b) < this.modelIdx(S.model || "transformer")) return;
+if (Date.now() < (b.spoofT || 0) + (S.cool || 300) * 1000) return;
+b.spoofT = Date.now();
+return this.encEnd(p, "spoof", -25, `${b.ai.name || "Your AI"} forges the ${name}'s friend-or-foe handshake. The drone files you as "fellow drone, do not disturb" and salutes. ${S.tip || ""}`);
+}
+}
+encTick(p) {
+const e = p.enc;
+if (!e || Date.now() < e.until) return;
+const b = p.hero.biz;
+const stash = Object.values(b.stash || {}).reduce((s, x) => s + (x.n || 0), 0);
+if (stash) return this.encBust(p, "You froze. The drone scanned you and found product. Busted.");
+const fine = Math.min(p.hero.gold, 15);
+p.hero.gold -= fine;
+this.encEnd(p, "wait", -5, `You stood there until the drone finished its scan. Nothing on you. It fines you $${fine} for "loitering with intent to loiter".`);
+}
+encEnd(p, how, heat, text) {
+const b = p.hero.biz, a = this.areas.get(p.hero.area), e = p.enc;
+p.enc = null;
+if (heat) b.heat = Math.max(0, b.heat + heat);
+const mon = e && a.mons.find((m) => m.id === e.id);
+if (mon) this.dropMon(a, mon);
+p.patrolT = Date.now() + 20000;
+this.send(p, { t: "encend", how, text, heat: Math.round(b.heat) });
+this.send(p, this.bzMsg(p));
+this.recent(p, how === "busted" ? "got busted by Compliance" : `got away from Compliance (${how})`);
+this.touch(p);
+}
+encBust(p, text) {
+this.busted(p, null);
+this.encEnd(p, "busted", 0, text);
 }
 // Phone orders: deliver product (or a part) to a dead drop for a fat price.
 orderNew(p, giver) {

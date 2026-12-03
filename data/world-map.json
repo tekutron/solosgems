@@ -164,12 +164,12 @@
   "T..................................................bbbbb..........TT.....T...T.T.T.......,...TTT",
   "...................................................~~~~................TT..................T..TT",
   "...................................................~~~~..........T.......T....................TT",
-  "..................................................~~~~~T..............T.T..,,....T..,......,,,T.",
-  "..................................................~~~~~...,...............,,,,...T..,......,,,TT",
-  "..................................................~~~~~T..,,........TT....,,,,......,......,,,TT",
-  "..................................................~~~~~.................,,,,,..T.T..........,,TT",
-  "T................................................~~~~~T...T............,,,....................T,",
-  "TT..#####........R..................######.......~~~~~....T............,,,....................TT",
+  "..................................................~~~~~T.............#########...T..,......,,,T.",
+  "..................................................~~~~~...,..........#########...T..,......,,,TT",
+  "..................................................~~~~~T..,,.........#########......,......,,,TT",
+  "..................................................~~~~~..............#########.T.T..........,,TT",
+  "T................................................~~~~~T...T..........#########................T,",
+  "TT..#####........R..................######.......~~~~~....T..........#########................TT",
   "TT..#####............R..............######......~~~~~..TTT.TT..........,,,..T.................TT",
   "TT..#####...........................######..R...~~~~~..TTT.T...T.......,,,...T.,,,...T........TT",
   "T...#####...........................######.....~~~~~~..T.TT.............,,.T...,,,..T......,,,TT",
@@ -832,6 +832,16 @@
    "y": 14,
    "art": "drop",
    "name": "Dead Drop: Corporate Shredder Bin"
+  },
+  {
+   "id": "wh-door",
+   "type": "site",
+   "site": "warehouse",
+   "x": 68,
+   "y": 54,
+   "art": "whdoor",
+   "name": "Warehouse 9",
+   "examine": "A dead logistics warehouse with a roll-up door, a loading dock and a sign: FOR LEASE, SERIOUS CRIMINALS ONLY. Mags the landlord is usually out front."
   }
  ],
  "npcs": [
@@ -1113,6 +1123,21 @@
     "Fresh batch. Lab-grown in a bathtub that's mostly clean."
    ],
    "persona": "You are Doc Glitch, a twitchy back-alley chemist in the Flooded Slums who brews fictional cyberpunk stims (Overclock, Lag, Patch, Dopamine Drip). You are paranoid, funny and proud of your bathtub lab. Never describe real drugs or real recipes."
+  },
+  {
+   "id": "mags",
+   "name": "Mags, the Landlord",
+   "x": 67,
+   "y": 55,
+   "look": "citizen",
+   "color": "#ffb020",
+   "landlord": "warehouse",
+   "persona": "You are Mags, the landlord of Warehouse 9 in the Rust Flats: a gravel-voiced former forklift champion who rents industrial space to whoever pays cash and asks zero questions. You love bolt cutters, pigeons and three-phase power. Dry, deadpan, secretly fond of the player.",
+   "lines": [
+    "Cash only. Questions extra.",
+    "Three-phase power, a loading dock and pigeons. Best deal in the Flats.",
+    "I don't care what you run in there as long as the rent clears."
+   ]
   }
  ],
  "missions": {
@@ -1823,6 +1848,16 @@
    "h": 3,
    "height": 1.9,
    "style": "shack"
+  },
+  {
+   "id": "warehouse",
+   "x": 69,
+   "y": 51,
+   "w": 9,
+   "h": 6,
+   "height": 4.2,
+   "style": "warehouse",
+   "front": "W"
   }
  ],
  "landmarks": [
