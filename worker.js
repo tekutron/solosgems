@@ -3797,6 +3797,7 @@ Object.assign(this.missions, m.missions || {});
 this.areas.set(m.id, this.buildArea(m));
 }
 this.startArea = first.id;
+this.loadedAt = Date.now();
 const ai = await this.ctx.storage.get("aiday");
 if (ai) this.aiDay = ai;
 })().catch((err) => {
@@ -4137,6 +4138,9 @@ p.d = true;
 async fetch(request) {
 const url = new URL(request.url);
 try {
+// With nobody connected, re-read the data files if they're a few minutes
+// old, so a deploy's new map and loot always reach the world.
+if (this.loaded && !this.players.size && Date.now() - (this.loadedAt || 0) > 90000) { this.loaded = null; this.areas = new Map(); }
 await this.ensureLoaded(url.origin);
 } catch (err) {
 return new Response("World failed to load", { status: 503 });

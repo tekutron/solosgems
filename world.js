@@ -389,7 +389,7 @@ scene.add(gm.build());
 scene.add(tufts.build());
 const pm = puddles.build();
 // Puddles: almost a mirror of the neon sky.
-pm.children.forEach((m) => { if (m.material !== OUTLINE) m.material = new THREE.MeshStandardMaterial({ color: 0x0b1020, roughness: 0.05, metalness: 0.9, envMap: envTex, envMapIntensity: 1.6 }); m.castShadow = false; });
+pm.children.forEach((m) => { if (m.material !== OUTLINE) m.material = new THREE.MeshStandardMaterial({ color: 0x8a90c8, roughness: 0.04, metalness: 1, envMap: envTex, envMapIntensity: 1.5, transparent: true, opacity: 0.85 }); m.castShadow = false; });
 scene.add(pm);
 }
 
