@@ -6393,6 +6393,7 @@ L.n = (L.n || 0) + 1;
 const pay = Math.round(t.pay * (0.85 + Math.random() * 0.35) * this.repMult(b));
 L.offers.push({ n: L.n, tpl: t.id, pay, until: Math.round(now + (8 + Math.random() * 6) * 60000) });
 L.nextOffer = now + 90000;
+p.privDirty = true;
 if (!first) { this.send(p, Object.assign({ t: "call", n: L.n, tpl: t.id, client: t.client, title: t.title, pay, ok: !this.jobWhy(b, this.gridCalc(b), t.id, true) }, this.walkUp(p))); break; }
 }
 if (L.offers.length !== before) p.privDirty = true;

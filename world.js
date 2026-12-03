@@ -5077,6 +5077,7 @@ place(w.tag, p, 2.05);
 function pitch(m) {
 const b = bizOf(), L = b && b.lab, t = labJob(m.tpl);
 const o = L && (L.offers || []).find((x) => x.n === m.n);
+if (t && !o && (m.tries = (m.tries || 0) + 1) < 8) { setTimeout(() => pitch(m), 500); return; } // the offer list lands with the next state update
 if (!t || !o) return;
 snd.chime();
 const opts = [];
