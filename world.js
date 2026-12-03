@@ -5732,11 +5732,28 @@ if (dd.range) { X.strokeStyle = "#22e8ff"; X.setLineDash([2, 2]); X.strokeRect(P
 }
 // items, back row first
 const items = [...GRID.items].sort((u, v) => u.y - v.y || u.x - v.x);
+// soft contact shadows so the hardware sits on the floor
+for (const it of items) { const sx = PADX + it.x * CW + CW / 2, sy = TOPY + it.y * CD + CD - 3, g = X.createRadialGradient(sx, sy, 1, sx, sy, CW * 0.55); g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)"); X.fillStyle = g; X.fillRect(sx - CW * 0.6, sy - CD * 0.35, CW * 1.2, CD * 0.7); }
 for (const it of items) gDrawItem(it, t, c);
 if (hv && GS.sel && !gItemAt(hv[0], hv[1])) { X.globalAlpha = 0.5 + Math.sin(t * 8) * 0.15; gDrawItem({ k: GS.sel, x: hv[0], y: hv[1], id: -1 }, t, c); X.globalAlpha = 1; }
 if (GS.item != null) { const it = GRID.items.find((i) => i.id === GS.item); if (it) { X.strokeStyle = "#ff2ec4"; X.lineWidth = 1; X.strokeRect(PADX + it.x * CW + 0.5, TOPY + it.y * CD + 0.5, CW - 2, CD - 2); } }
 // puffs and sparks
 for (let i = GPUFF.length - 1; i >= 0; i--) { const p = GPUFF[i]; p.life -= 1 / 60; p.x += p.vx; p.y += p.vy; if (p.life <= 0) { GPUFF.splice(i, 1); continue; } X.fillStyle = p.col; X.globalAlpha = Math.min(1, p.life * 2); X.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); X.globalAlpha = 1; }
+// lighting: a warm cone and pool from the bulb, pink spill from the sign,
+// cool glow off running racks, and a vignette (the HD-2D treatment, in 2D)
+X.save();
+X.globalCompositeOperation = "lighter";
+const bx = d.cw / 2 + 10, on = c.flops > 0;
+let g = X.createLinearGradient(0, 22, 0, d.ch);
+g.addColorStop(0, on ? "rgba(255,230,170,.16)" : "rgba(255,220,140,.1)"); g.addColorStop(1, "rgba(255,220,140,0)");
+X.fillStyle = g; X.beginPath(); X.moveTo(bx - 2, 22); X.lineTo(bx + 4, 22); X.lineTo(bx + d.cw * 0.32, d.ch); X.lineTo(bx - d.cw * 0.32, d.ch); X.closePath(); X.fill();
+g = X.createRadialGradient(bx, TOPY + d.h * CD * 0.45, 4, bx, TOPY + d.h * CD * 0.45, d.cw * 0.4);
+g.addColorStop(0, "rgba(255,220,150,.13)"); g.addColorStop(1, "rgba(255,220,150,0)"); X.fillStyle = g; X.fillRect(0, 0, d.cw, d.ch);
+if (flick) { g = X.createRadialGradient(PADX + 30, 10, 2, PADX + 30, 10, 60); g.addColorStop(0, "rgba(255,46,196,.22)"); g.addColorStop(1, "rgba(255,46,196,0)"); X.fillStyle = g; X.fillRect(0, 0, d.cw, TOPY + 30); }
+for (const it of items) { if (it.k !== "rack" || !(c.st[it.id] && c.st[it.id].on)) continue; const rx = PADX + it.x * CW + CW / 2, ry = TOPY + it.y * CD + CD / 2; g = X.createRadialGradient(rx, ry, 1, rx, ry, CW * 1.1); g.addColorStop(0, "rgba(34,232,255,.12)"); g.addColorStop(1, "rgba(34,232,255,0)"); X.fillStyle = g; X.fillRect(rx - CW * 1.2, ry - CW * 1.2, CW * 2.4, CW * 2.4); }
+X.restore();
+g = X.createRadialGradient(d.cw / 2, d.ch / 2, Math.min(d.cw, d.ch) * 0.35, d.cw / 2, d.ch / 2, Math.max(d.cw, d.ch) * 0.75);
+g.addColorStop(0, "rgba(6,3,12,0)"); g.addColorStop(1, "rgba(6,3,12,.55)"); X.fillStyle = g; X.fillRect(0, 0, d.cw, d.ch);
 // HTML callouts above racks
 gLabels(c);
 }
