@@ -3282,7 +3282,7 @@ lerpEnt(e, info.x, info.y);
 e.info = Object.assign(e.info || {}, info);
 e.hp = info.hp;
 e.max = info.max;
-e.tag.innerHTML = `${esc(e.info.name)}${e.info.guest ? ' <span class="g">guest</span>' : ""}${e.info.eg ? '<span class="eg" title="Read the weights">👁</span>' : ""}`;
+e.tag.innerHTML = `${esc(e.info.name)}${e.info.eg ? '<span class="eg" title="Read the weights">👁</span>' : ""}`;
 dressPlayer(e);
 return e;
 }
@@ -4747,7 +4747,7 @@ case "eggend": setTimeout(eggEnding, 2600); return;
 case "chat": {
 const e = players.get(m.id);
 bubble(e, m.text);
-addLog("chat", `<b>${esc(m.name)}${m.guest ? "*" : ""}:</b> ${esc(m.text)}`);
+addLog("chat", `<b>${esc(m.name)}:</b> ${esc(m.text)}`);
 return;
 }
 case "say": {
