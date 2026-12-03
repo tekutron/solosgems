@@ -7481,7 +7481,7 @@ encOp(p, m) {
 const h = p.hero, b = h.biz, e = p.enc, E = this.econ.enc || {};
 if (!e) return this.send(p, { t: "encend", how: "gone", text: "" });
 const op = String(m.op || "");
-const name = (this.loot.monsters[e.kind] || {}).name || "drone";
+const name = e.name || (this.loot.monsters[e.kind] || {}).name || "drone";
 if (op === "talk") {
 const dc = this.encDc(p), bonus = this.encBonus(p), d = worldD20(), tot = d + bonus;
 const ok = d === 20 || (d !== 1 && tot >= dc);
