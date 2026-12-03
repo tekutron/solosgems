@@ -7017,7 +7017,7 @@ return (this.events || []).map((e) => ({ kind: e.kind, d: e.d || "", dn: e.d ? t
 async aiOp(p, m) {
 const h = p.hero;
 const b = h.biz;
-if (["train", "stop", "data", "take", "quit", "prec", "clean"].includes(m.op)) return this.labOp(p, m);
+if (["train", "stop", "data", "take", "quit", "prec", "clean", "lr", "rollback"].includes(m.op)) return this.labOp(p, m);
 if (m.op === "name") {
 const name = worldClean(m.name, 16).replace(/[^A-Za-z0-9 _.-]/g, "").trim();
 if (name.length < 2) return this.send(p, { t: "aierr", text: "Two characters minimum. Even 'Al' made the cut." });
