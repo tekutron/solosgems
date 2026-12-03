@@ -3860,8 +3860,8 @@ if (request.method !== "GET") return bad("GET only", 405);
 const site = request.headers.get("Sec-Fetch-Site");
 if (site && site !== "same-origin" && site !== "none") return bad("Same site only", 403);
 const sp = String(url.searchParams.get("s") || "");
-const model = url.searchParams.get("m") === "melo" ? "@cf/myshell-ai/melotts" : WORLD_TTS_MODEL;
-if (model === WORLD_TTS_MODEL && !WORLD_TTS_SPEAKERS.includes(sp)) return bad("Unknown voice");
+const model = WORLD_TTS_MODEL;
+if (!WORLD_TTS_SPEAKERS.includes(sp)) return bad("Unknown voice");
 const text = String(url.searchParams.get("t") || "").replace(/[\u0000-\u001f<>{}\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
 if (text.length < 1) return bad("No text");
 const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(model + "|" + sp + "|" + text)))).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -3875,7 +3875,7 @@ const q = await env.WORLD.get(env.WORLD.idFromName("world-1")).fetch(new Request
 if (!q.ok) return new Response(JSON.stringify({ capped: q.why || "cap" }), { status: 429, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 let bytes;
 try {
-const out = model === WORLD_TTS_MODEL ? await env.AI.run(model, { text, speaker: sp, encoding: "mp3" }) : await env.AI.run(model, { prompt: text, lang: "en" });
+const out = await env.AI.run(model, { text, speaker: sp, encoding: "mp3" });
 if (out instanceof ReadableStream) bytes = await new Response(out).arrayBuffer();
 else if (out instanceof ArrayBuffer) bytes = out;
 else if (out && out.buffer instanceof ArrayBuffer) bytes = out.buffer;
@@ -3918,8 +3918,13 @@ const saved = await this.ctx.storage.get("ttsq");
 this.ttsQ = saved && saved.day === day ? { day, n: saved.n, ip: new Map() } : { day, n: 0, ip: new Map() };
 }
 const Q = this.ttsQ, ip = url.searchParams.get("ip") || "anon", text = url.searchParams.get("t") || "";
-if (!this.voicePack) {
-try { const j = await this.loadJSON(url.origin, "/data/world-audio.json"); this.voicePack = new Set(worldAudioLines(j)); } catch (err) { this.voicePack = new Set(); }
+if (!this.voicePack || Date.now() - (this.voicePackAt || 0) > 600000) {
+// the voice pack plus the Herald's and NPCs' template lines
+const lines = [];
+try { lines.push(...worldAudioLines(await this.loadJSON(url.origin, "/data/world-audio.json"))); } catch (err) {}
+try { const L = await this.loadJSON(url.origin, "/data/world-loot.json"); lines.push(...worldAudioLines(L.chatter || {}), ...worldAudioLines(L.lookRoast || {})); } catch (err) {}
+this.voicePack = new Set(lines);
+this.voicePackAt = Date.now();
 }
 const pack = this.voicePack.has(text);
 const out = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } });
