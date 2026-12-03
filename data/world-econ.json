@@ -2038,7 +2038,7 @@
   "spoof": {
    "model": "transformer",
    "cool": 300,
-   "tip": "Your AI forges the drone's identify-friend-or-foe handshake and it files you as a fellow drone."
+   "tip": "(Real friend-or-foe systems use a cryptographic challenge and response. Forging one only works when somebody shipped a weak key, which is how most real hacks work too.)"
   },
   "dcMax": 18
  },

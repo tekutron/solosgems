@@ -5323,10 +5323,11 @@ return;
 if (isNext && !cur && L.shard) card.appendChild(el("p", "w-prec-tip " + (L.fabric === "eth" ? "bad" : ""), `This model doesn't fit in one ${L.maxUnit ? `${L.maxUnit} GB box` : "server"}, so it gets sharded across ${L.units} over ${L.fabName}. ${L.fabric === "eth" ? "Over Ethernet that crawls: put an InfiniBand or NVLink switch in the warehouse." : "Your fabric handles it."}`));
 else if (isNext && !cur && L.units > 1) card.appendChild(el("p", "w-prec-tip", `${L.units} servers over ${L.fabName} scale at ${Math.round((L.scale || 1) * 100)}%.`));
 if (isNext && !cur) {
-const bt = el("button", "w-btn sm", "Train");
+const rcp = recipeOf(m), rcs = rcp && (L.recipes || []).find((x) => x.id === rcp.id), extra = rcp && rcp.cash && !(rcs && rcs.paid) ? rcp.cash : 0;
+const bt = el("button", "w-btn sm", extra ? `Train · +${money(extra)} data` : "Train");
 bt.type = "button";
-bt.disabled = !!L.cur || !!L.job || !(L.eflops > 0) || L.vram < need || !hasData;
-bt.title = bt.disabled ? (L.cur ? "Already training" : L.job ? "The rig is busy with a contract" : !(L.eflops > 0) ? "Get a rack online first" : L.vram < need ? `Needs ${need} GB VRAM` : "Get the dataset first") : `Train ${m.name}. Rent pauses while it trains.`;
+bt.disabled = !!L.cur || !!L.job || !(L.eflops > 0) || L.vram < need || !hasData || hero.gold < extra;
+bt.title = bt.disabled ? (L.cur ? "Already training" : L.job ? "The rig is busy with a contract" : !(L.eflops > 0) ? "Get a rack online first" : L.vram < need ? `Needs ${need} GB VRAM` : !hasData ? "Get the dataset first" : `The extra tokens cost ${money(extra)}`) : `Train ${m.name}${extra ? ` (${money(extra)} buys the extra tokens this recipe needs)` : ""}. Rent pauses while it trains.`;
 bt.onclick = () => send({ t: "ai", op: "train", id: m.id });
 card.appendChild(bt);
 }
@@ -5948,7 +5949,7 @@ if (t > stops[2] + 60) { clearInterval(iv); CAS.busy = false; CAS.slots = m; ren
 snd.fx("chip");
 return;
 }
-if (m.game === "blackjack") { CAS.bj = m.bj; CAS.busy = false; renderCasino(); snd.fx("card", { gap: 30 }); const label = { bust: "Context overflow: you went over 21 and the model forgot what you were asking.", push: "Push: same score, same nonsense.", blackjack: "PERFECT PROMPT! 21 in two cards, 6:5.", "dealer blackjack": "Dealer Unit 7 nailed the perfect prompt.", "dealer bust": "Dealer Unit 7 overflowed its context and is now asking what game this is.", win: "Your prompt wins.", lose: "Dealer Unit 7's prompt wins." }[m.res] || m.res; casOutcome(m); casResult(`${label} ${CAS.last ? CAS.last.html : ""}`, CAS.last ? CAS.last.cls : ""); return; }
+if (m.game === "blackjack") { CAS.bj = m.bj; CAS.busy = false; renderCasino(); snd.fx("card", { gap: 30 }); const label = { bust: "Context overflow: you went over 21 and the model forgot what you were asking.", push: "Same score, same nonsense.", blackjack: "PERFECT PROMPT! 21 in two cards, 6:5.", "dealer blackjack": "Dealer Unit 7 nailed the perfect prompt.", "dealer bust": "Dealer Unit 7 overflowed its context and is now asking what game this is.", win: "Your prompt wins.", lose: "Dealer Unit 7's prompt wins." }[m.res] || m.res; casOutcome(m); casResult(`${label} ${CAS.last ? CAS.last.html : ""}`, CAS.last ? CAS.last.cls : ""); return; }
 if (m.game === "roulette") {
 CAS.busy = true; CAS.last = null; CAS.rlShow = null; renderCasino();
 const w = $(".w-wheel"), t0 = performance.now();

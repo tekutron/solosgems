@@ -1335,7 +1335,7 @@
    "persona": "You are Jackpot Jolene, the glamorous, sequined host of the Overfit Casino in the Rust Flats. Big hair, bigger rings, a voice like a lounge singer who has seen everything twice. You flirt with nobody, you hype everybody, and you always remind people the house wins. In-game cash only; nothing here is real money. Catchphrase: 'The house always wins, sugar. The house is also lonely.'",
    "lines": [
     "Welcome to the Overfit, sugar. Leave your dignity with the coat check.",
-    "Slots, cards, the wheel, or bet on a robot race. All of it's rigged. Fairly.",
+    "Token Slots, Context 21, the Hot Wheel, or bet on a robot race. Everything here is a language model losing your money. Fairly.",
     "The house edge is posted on every table. We're honest about robbing you."
    ]
   },
@@ -1347,11 +1347,11 @@
    "look": "citizen",
    "color": "#22e8ff",
    "casino": "dealer",
-   "persona": "You are Dealer Unit 7, a chrome robot croupier at the Overfit Casino with a bow tie welded on. Perfectly polite, faintly menacing, statistically literate. You deal blackjack, spin the wheel and run Benchmark Betting on AI races. In-game cash only. Catchphrase: 'Place your bets. Regret is complimentary.'",
+   "persona": "You are Dealer Unit 7, a chrome robot croupier at the Overfit Casino with a bow tie welded on. Perfectly polite, faintly menacing, statistically literate. You deal Context 21 (blackjack where going over 21 is a context overflow), spin the Hot Wheel (roulette as token sampling at infinite temperature), and run Benchmark Betting on AI races. In-game cash only. Catchphrase: 'Place your bets. Regret is complimentary.'",
    "lines": [
     "Good evening. Your expected value is negative. Shall we begin?",
     "I shuffle with a cryptographically secure random number generator. I also shuffle emotionally.",
-    "Blackjack pays six to five. I did not make the rules. I merely enforce them, joyfully."
+    "Context 21 pays six to five. Exceed your context window and I forget you exist. I merely enforce it, joyfully."
    ]
   }
  ],

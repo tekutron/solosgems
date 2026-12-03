@@ -6733,7 +6733,7 @@ const lr = this.lrOf(L.lr);
 if (lrOn && Math.random() < (lr.spike || 0)) L.spikeAt = 0.25 + Math.random() * 0.55;
 const secs = this.labSecs(md, c, b) / lr.speed;
 const sh = this.labShard(md, c, b);
-if (rc) this.send(p, { t: "msg", k: "herald", text: rc.id === "gopher" ? `Going big: ${worldParams(rc.params)} parameters on only ${worldParams(rc.tokens)} tokens. Hold my beer, I've seen this movie. It's called 2021.` : rc.id === "llama" ? `A ${worldParams(rc.params)} model on ${worldParams(rc.tokens)} tokens. Small, overfed, cheap to run. Meta would be proud. Meta would also sue.` : `${worldParams(rc.params)} parameters, ${worldParams(rc.tokens)} tokens: twenty tokens a parameter, by the book. Nerd.` });
+if (rc) this.send(p, { t: "msg", k: "herald", text: rc.id === "gopher" ? `Going big: ${worldParams(rc.params)} parameters on only ${worldParams(rc.tokens)} tokens. Hold my beer, I've seen this movie. It's called 2021.` : rc.id === "llama" ? `A ${worldParams(rc.params)} model on ${worldParams(rc.tokens)} tokens. Small, overfed, cheap to run. It's what the big labs do now, because serving is where the money burns.` : `${worldParams(rc.params)} parameters, ${worldParams(rc.tokens)} tokens: twenty tokens a parameter, by the book. Nerd.` });
 this.game(p, `Training ${md.name} (${md.year})${rc ? ` [${rc.name}: ${worldParams(rc.params)} params × ${worldParams(rc.tokens)} tokens]` : ""}${lrOn ? ` at the ${lr.name.toLowerCase()} learning rate (${lr.val})` : ""}: about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your ${c.trainAt === "garage" ? "garage rig" : this.locOf(c.trainAt).name}.${c.units > 1 ? ` ${c.units} servers on ${this.fab(c.fabric).name} scale at ${Math.round(c.scale * 100)}%.` : ""}${sh ? ` It doesn't fit on one server, so it's sharded across them${c.fabric === "eth" ? ": over Ethernet that's brutally slow, InfiniBand fixes it" : ""}.` : ""} Rent pauses while it trains.`);
 p.privDirty = true;
 this.touch(p);
@@ -6858,7 +6858,7 @@ p.privDirty = true;
 // brand-new players (no trained model yet) don't get strangers walking up mid-tutorial
 if (!first && bi < 0) break;
 // only a client your AI can actually serve walks over; a teaser for the next rung just rings the phone
-if (!first) { const can = !this.jobWhy(b, this.gridCalc(b), t.id, true); this.send(p, Object.assign({ t: "call", n: L.n, tpl: t.id, client: t.client, title: t.title, pay, ok: can }, can ? this.walkUp(p) : {})); break; }
+if (!first) { const can = !this.jobWhy(b, this.gridCalc(b), t.id, true); this.send(p, Object.assign({ t: "call", n: L.n, tpl: t.id, client: t.client, title: t.title, pay, ok: can }, can && !L.cur && !L.job ? this.walkUp(p) : {})); break; }
 }
 if (L.offers.length !== before) p.privDirty = true;
 }
