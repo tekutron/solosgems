@@ -1016,6 +1016,7 @@ const st = stState(S.id);
 const seq = radio.seq;
 setTimeout(() => { if (seq === radio.seq && radio.active) runStation(); }, 450);
 }
+A._dbg = () => ({ active: radio.active, idx: radio.idx, seq: radio.seq, want: mus.want, players: mus.players.map((p) => p.id + (p.stopped ? "x" : "")) });
 A.radioNext = (d) => { if (radio.active) tune(radio.idx + (d || 1)); };
 A.radioStation = () => STATIONS[radio.idx];
 A.onRadio = (fn) => { radio.onChange = fn; };
