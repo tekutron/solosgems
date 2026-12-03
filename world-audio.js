@@ -166,6 +166,10 @@ const lp = F(G, "lowpass", 2600, 0.7); lp.frequency.setValueAtTime(3400, t); lp.
 const e = E(G, t, 0.01, 0.03 * v, d - 0.06, 0.12); o.connect(lp); lp.connect(e); e.connect(out); play(o, t, d + 0.2);
 }
 },
+// harpsichord: bright plucked chord that dies away, nothing sustained
+harpsi(G, out, t, notes, d, v) {
+for (const m of notes) { const f = mtof(m), o = O(G, "sawtooth", f, t), lp = F(G, "lowpass", 2400, 0.5), e = E(G, t, 0.002, 0.03 * v, 0, 0.35); lp.frequency.setValueAtTime(3200, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.3); o.connect(lp); lp.connect(e); e.connect(out); play(o, t, 0.4); }
+},
 rhodes(G, out, t, notes, d, v) {
 for (const m of notes) {
 const f = mtof(m), c = O(G, "sine", f, t), mo = O(G, "sine", f, t), mg = G.ctx.createGain();
@@ -217,10 +221,11 @@ mg.gain.setValueAtTime(f * 3, t); mg.gain.exponentialRampToValueAtTime(f * 0.1, 
 mo.connect(mg); mg.connect(c.frequency);
 const e = E(G, t, 0.002, 0.1 * v, 0, Math.max(0.5, d * 1.5)); c.connect(e); e.connect(out); play(c, t, d * 1.5 + 0.5); play(mo, t, d * 1.5 + 0.5);
 },
-// mellow electric-piano lead: soft hit that fades, no vibrato
-ep(G, out, t, m, d, v) {
-const f = mtof(m), o = O(G, "sine", f, t), o2 = O(G, "triangle", f * 2, t), e = E(G, t, 0.008, 0.11 * v, 0, Math.min(1.6, d + 0.4)), e2 = E(G, t, 0.004, 0.02 * v, 0, 0.25);
-o.connect(e); e.connect(out); o2.connect(e2); e2.connect(out); play(o, t, d + 0.5); play(o2, t, 0.3);
+// bouncy analog hook: short filtered square blip, no vibrato, no glide
+hook(G, out, t, m, d, v) {
+const f = mtof(m), o = O(G, "square", f, t), o2 = O(G, "triangle", f / 2, t), lp = F(G, "lowpass", 2200, 2), len = Math.min(d, 0.22), e = E(G, t, 0.004, 0.06 * v, len * 0.4, 0.12);
+lp.frequency.setValueAtTime(2600, t); lp.frequency.exponentialRampToValueAtTime(600, t + len + 0.1);
+o.connect(lp); o2.connect(lp); lp.connect(e); e.connect(out); play(o, t, len + 0.2); play(o2, t, len + 0.2);
 },
 flute(G, out, t, m, d, v) {
 const f = mtof(m), o = O(G, "triangle", f, t), o2 = O(G, "sine", f * 2, t), e = E(G, t, 0.06, 0.09 * v, d - 0.1, 0.18), e2 = E(G, t, 0.06, 0.015 * v, d - 0.1, 0.18);
@@ -267,6 +272,11 @@ soft: { k: "x.......x.......", s: "....s.......s...", h: "..x...x...x...x." },
 bounce: { k: "x..x..x.x...x...", s: "....c.......c...", h: "x.xxx.xxx.xxx.x." },
 };
 const TRACKS = {
+overture: { name: "Octane Overture", mood: "the streets", bpm: 112, drums: "four", bass: "sub", keys: "harpsi", arp: "pluck", lead: "hook", pump: 1, delay: 0.75,
+prog: { A: ["D", "A", "Bm", "F#m"], B: ["G", "D", "Em", "A"] },
+bp: "0.7.0.7.0.7.0.7.", bpB: "0...0.7.0...2.7.", ap: "0212021202120212", cp: "x.x.x.x.x.x.x.x.",
+mel: { A: "A4:2 F#4:2 A4:2 D5:3 C#5:1 B4:2 A4:4|C#5:2 A4:2 E4:2 A4:2 C#5:2 E5:2 C#5:4|D5:2 B4:2 F#4:2 B4:2 D5:2 F#5:2 E5:2 D5:2|C#5:4 A4:2 F#4:2 A4:4 r:4", B: "B4:4 A4:4 G4:4 D4:4|F#4:4 E4:4 D4:8|G4:4 B4:4 E5:4 D5:4|C#5:8 E5:4 A4:4" },
+form: "IAABDAB" },
 neon: { name: "Neon Undercity", mood: "Neon Market theme", bpm: 118, drums: "four", bass: "saw", keys: "pad", arp: "pluck", lead: "saw", pump: 1, delay: 0.75,
 prog: { A: ["Fmaj7", "G6", "Am7", "Em7"], B: ["Dm7", "Fmaj7", "Am", "G"] },
 bp: "0.7.0.7.0.7.0.7.", bpB: "0..0..7.0..0.2.3", ap: "0246024602460246", cp: "x---------------",
@@ -365,30 +375,16 @@ return bars;
 }
 for (const k in TRACKS) { const T = TRACKS[k]; T.id = k; T.melP = {}; for (const s in T.mel) T.melP[s] = parseMel(T.mel[s]); T.chords = {}; for (const s in T.prog) T.chords[s] = T.prog[s].map(chord); }
 
-// Street music runs through a chill pass: slower, softer kit, warm keys and flute
-// instead of saws. Chase, finale and the joke radio tracks keep their energy.
-const HYPE = { chase: 1, beer: 1, sorrow: 1, adbed: 1 };
-const SWAP = { four: "soft", fourB: "soft", bounce: "soft", saw: "sub", supersaw: "pad", organ: "rhodes", pluck: "tri" };
-const LEADSWAP = { saw: "ep", square: "ep", flute: "ep", melodica: "ep", bell: "bell" };
-function chill(T) {
-if (HYPE[T.id]) return T;
-return Object.assign({}, T, {
-bpm: T.bpm >= 95 ? Math.round(T.bpm * 0.76) : T.bpm, swing: Math.max(T.swing || 0, 0.15), pump: 0,
-drums: SWAP[T.drums] || T.drums, bass: SWAP[T.bass] || T.bass, keys: SWAP[T.keys] || T.keys,
-arp: SWAP[T.arp] || T.arp, lead: LEADSWAP[T.lead] || T.lead, glide: 0, drop: T.lead === "bell" ? 0 : 12, cut: Math.min(T.cut || 1300, 1000), chill: 1
-});
-}
-
 // A Player schedules one track bar by bar into its own fader.
 class Player {
 constructor(G, id, dest, startBar) {
 const ctx = G.ctx;
-this.G = G; this.T = chill(TRACKS[id]); this.id = id;
+this.G = G; this.T = TRACKS[id]; this.id = id;
 this.fader = G.g(0, dest || G.music);
 this.bus = G.g(this.T.quiet ? 0.6 : 1, this.fader);
 this.pump = G.g(1, this.bus); // pads/bass/arps duck under the kick
-this.drum = G.g(this.T.chill ? 0.5 : 0.85, this.bus);
-this.lead = G.g(this.T.chill ? 0.7 : 1, this.bus);
+this.drum = G.g(0.85, this.bus);
+this.lead = G.g(1, this.bus);
 const T = this.T, beat = 60 / T.bpm;
 this.step = beat / 4; this.barDur = beat * 4;
 if (T.delay) {
@@ -491,7 +487,7 @@ if (i % 4 === 2) this.send(node);
 // lead
 if (S.l && T.lead && T.melP[S.l]) {
 const ph = T.melP[S.l][inPhrase] || [];
-const up = T.chill ? -(T.drop || 0) : (S.up || (pass % 2 === 1 && s === "A" && R() < 0.5)) ? 12 : 0;
+const up = (S.up || (pass % 2 === 1 && s === "A" && R() < 0.5)) ? 12 : 0;
 const soft = S.soft ? 0.55 : 1;
 for (const nt of ph) {
 const node = this.G.g(1, this.lead);
@@ -562,16 +558,16 @@ mus.players.push(p);
 p.schedule(t + lookahead());
 }
 // scene -> track. Priority: finale > chase > car radio > garage > casino > district
-const DISTRICT_TRACK = { m: "neon", p: "plaza", s: "canal", y: "junk", w: "rust", c: "crypt" };
+const DISTRICT_TRACK = { m: "overture", p: "overture", s: "overture", y: "overture", w: "overture", c: "overture" };
 A.scene = (sc) => {
 if (!G) return;
 let want;
 if (sc.finale) want = "beer";
 else if (sc.chase) want = "chase";
 else if (sc.driving) want = "@radio";
-else if (sc.garage) want = "garage";
+else if (sc.garage) want = "overture";
 else if (sc.casino) want = "lounge";
-else want = DISTRICT_TRACK[sc.district] || "neon";
+else want = DISTRICT_TRACK[sc.district] || "overture";
 if (vols.music === 0 || vols.master === 0) want = want === "@radio" ? "@radio" : "";
 if (want === mus.want) return;
 const was = mus.want;
@@ -767,7 +763,7 @@ const B = BEDS[c] || BEDS.m, ctx = G.ctx, t = ctx.currentTime;
 const out = G.g(0, G.amb);
 const lp = F(G, "lowpass", B.cut, 0.8); lp.connect(out);
 const lfo = O(G, "sine", 0.05 + Math.random() * 0.04, t), lg = G.g(B.cut * 0.4); lfo.connect(lg); lg.connect(lp.frequency); lfo.start(t);
-for (const m of B.notes) { const o = O(G, "triangle", mtof(m), t); o.detune.value = (Math.random() - 0.5) * 10; const g = G.g(0.012, lp); o.connect(g); o.start(t); }
+if (0) for (const m of B.notes) { const o = O(G, "triangle", mtof(m), t); o.detune.value = (Math.random() - 0.5) * 10; const g = G.g(0.012, lp); o.connect(g); o.start(t); }
 // city hum: a pitched mains-ish tone with gentle beating, not noise
 for (const [h, a] of [[1, 0.02], [2, 0.012], [3, 0.006]]) { const o = O(G, "sine", B.hum * h, t), o2 = O(G, "sine", B.hum * h * 1.004, t), g = G.g(a, out); o.connect(g); o2.connect(g); o.start(t); o2.start(t); }
 amb.beds[c] = out;
@@ -793,7 +789,7 @@ else if (kind === "plink") { const f = 2000 + Math.random() * 2500, os = O(G, "s
 setTimeout(() => { try { p.disconnect(); } catch (e) { /* gone */ } }, 6000);
 }
 A.oneShot = (k, pan, dist) => { if (on()) try { oneShot(k, pan, dist); } catch (e) { /* best-effort */ } };
-const SHOTS = { m: ["siren", "horn", "drone", "clank"], p: ["drone", "drone", "siren", "servers"], s: ["drip", "drip", "drip", "horn"], y: ["clank", "clank", "drone", "car"], w: ["car", "car", "whistle", "horn"], c: ["servers", "servers", "drone", "whistle"] };
+const SHOTS = { m: ["horn", "clank", "car"], p: ["servers", "car", "horn"], s: ["drip", "drip", "drip", "horn"], y: ["clank", "clank", "car"], w: ["car", "car", "horn"], c: ["servers", "servers", "clank"] };
 // Called every frame. env: { district, moving, driving, rain, crowd (0..1), neon (0..1 closeness), walkers: [{pan, dist}] }
 A.tick = (dt, env) => {
 if (!on()) return;
@@ -823,7 +819,7 @@ if (env.moving && !env.driving && amb.step <= 0) { amb.step = 0.3; oneShot("step
 if (!amb.neon) {
 amb.neon = G.g(0, G.amb);
 const t = ctx.currentTime;
-for (const [f, a] of [[120, 0.5], [240, 0.3], [360, 0.15], [480, 0.08]]) { const o = O(G, "sawtooth", f, t), lp = F(G, "lowpass", 900, 1), g = G.g(a * 0.02, amb.neon); o.connect(lp); lp.connect(g); o.start(t); }
+for (const [f, a] of [[120, 0.5], [240, 0.3], [360, 0.15], [480, 0.08]]) { const o = O(G, "sawtooth", f, t), lp = F(G, "lowpass", 900, 1), g = G.g(a * 0.006, amb.neon); o.connect(lp); lp.connect(g); o.start(t); }
 }
 amb.neon.gain.setTargetAtTime(Math.max(0, Math.min(1, env.neon || 0)) * 0.7, ctx.currentTime, 0.3);
 // rain only where it rains: soft low wash + droplet plinks
