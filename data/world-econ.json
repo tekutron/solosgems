@@ -1828,6 +1828,11 @@
   "start": 80,
   "hot": 95,
   "cool": 240,
+  "grace": 3,
+  "spawn": [
+   11,
+   15
+  ],
   "lose": 10,
   "hideLose": 5,
   "tierUp": 22,

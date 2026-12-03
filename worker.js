@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v18)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v19)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -7580,7 +7580,8 @@ chaseSpawn(p, type) {
 const C = this.econ.chase, a = this.areas.get(p.hero.area), def = this.loot.monsters[type], U = C.units[type];
 if (!def || !U) return;
 const [lx, ly] = p.chase.lkp;
-const spot = this.freeNear(a, lx, ly, null, 7, 11) || this.freeNear(a, lx, ly, null, 3, 6) || [lx, ly];
+const sp = C.spawn || [11, 15];
+const spot = this.freeNear(a, lx, ly, null, sp[0], sp[1]) || this.freeNear(a, lx, ly, null, 6, 10) || this.freeNear(a, lx, ly, null, 3, 6) || [lx, ly];
 this.hid = (this.hid || 10000) + 1;
 const m = { id: this.hid, type, def, sx: spot[0], sy: spot[1], r: 99, x: spot[0], y: spot[1], hp: def.hp, max: def.hp, dead: 0, target: null, atkCd: 0, d: true, temp: true, cp: p.key, hunt: p.key, born: Date.now(), path: [], pT: null, search: null };
 a.mons.push(m);
@@ -7662,7 +7663,8 @@ c.seen = seen;
 for (const m of ms) this.chaseMove(a, m, p, c, now);
 // close enough to grab you? (the chopper can't; in a car only the cars can box you in)
 let boxed = false;
-for (const m of ms) {
+// a head start: nobody grabs you in the first few seconds of a pursuit
+for (const m of now - c.t0 < (C.grace || 3) * 1000 ? [] : ms) {
 const U = C.units[m.type] || {};
 if (U.air || worldCheb(m.x, m.y, h.x, h.y) > 1) continue;
 if (c.hide && !c.hide.seen) { if (Math.random() < (C.sniff || 0.12)) return this.chaseCaught(p, m, "sniff"); continue; }
