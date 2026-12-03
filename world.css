@@ -516,7 +516,8 @@ button, input { font: inherit; }
 .w-lr { flex-wrap: wrap; margin: 6px 0 2px; }
 .w-lr .w-prec-b { flex: 1 1 0; min-width: 0; padding: 3px 4px; line-height: 1.15; }
 .w-lr .w-prec-b small { display: block; font: 600 9px Inter, sans-serif; opacity: .8; }
-.w-lr > small { flex-basis: 100%; min-height: 3.9em; } /* the longest LR tip is 3 lines: no jump under the Train button */
+.w-lr > small { flex-basis: 100%; }
+.w-lr-tip { min-height: 4.1em; } /* the longest LR tip is 3 lines: picking one doesn't move the Train button */
 @media (prefers-reduced-motion: reduce) { .w-lab-run.spiked { animation: none; } }
 #w-dlg-img.sprite { background: #0b0618; border-color: #22e8ff; box-shadow: 0 0 10px rgba(34, 232, 255, .35); image-rendering: pixelated; object-fit: contain; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 2px #ff3b5c, 0 0 16px #ff3b5c; } }

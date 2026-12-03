@@ -5340,7 +5340,7 @@ b2.onclick = () => { if (pick === id) return; send({ t: "ai", op: "lr", lr: id }
 pr.appendChild(b2);
 }
 card.appendChild(pr);
-card.appendChild(el("p", "w-prec-tip", `${lrOf(pick).name}: ${lrOf(pick).tip}`));
+card.appendChild(el("p", "w-prec-tip w-lr-tip", `${lrOf(pick).name}: ${lrOf(pick).tip}`));
 }
 if (isNext && !cur && m.finale) {
 const F = ECON.finale || {};
@@ -5367,6 +5367,18 @@ card.appendChild(bt);
 }
 box.appendChild(card);
 });
+// "Keep playing" on the finale screen used to be a one-way door: New Game+ lives here too
+const finId = (ECON.finale && ECON.finale.model) || "frontier";
+if ((L.got || []).includes(finId) && !L.cur) {
+const lg = (bizOf() && bizOf().legacy) || {};
+const ngc = el("div", "w-lab-m next");
+ngc.appendChild(el("p", "w-prec-tip", `You beat it. Start over in Mom's garage with a Legacy star: ${(bizOf() && bizOf().ai) || "your AI"} keeps its name, and rigs rent and train ${Math.round(((ECON.prestige || {}).bonus || 0) * 100)}% faster per star.`));
+const ngb = el("button", "w-btn", `New Game+ ★${(lg.n || 0) + 1}`);
+ngb.type = "button";
+ngb.onclick = () => { if (confirm("Start over from Mom's garage? Your cash, parts, sites and models reset. Your AI's name and your Legacy stars stay.")) send({ t: "ai", op: "prestige" }); };
+ngc.appendChild(ngb);
+box.appendChild(ngc);
+}
 const how = el("details", "w-lab-how");
 how.innerHTML = `<summary>How the Lab works (the real math)</summary><ul><li><b>Training compute ≈ 6 × parameters × training tokens.</b> That's the rule labs use to budget runs. The FLOP counts above are the real published or estimated numbers.</li><li><b>VRAM ≈ 16 bytes per parameter</b> to train with the Adam optimizer in mixed precision (weights, gradients and optimizer state). That's why GPT-2 wants 24 GB and GPT-3 wants about 35 A100s.</li><li><b>MFU</b> (model FLOPs utilization) is the share of peak FLOPS you actually use. Real runs hit 30–55%. A slow CPU, little RAM or a floppy drive starves the GPU.</li><li><b>Chatbots are memory-bound:</b> each new token reads every weight once, so tokens/sec ≈ memory bandwidth ÷ model size in bytes. That's why quantizing to INT8 or INT4 speeds them up.</li><li>Lab time is a montage: 1 real second = ${Math.round((ECON.sim.warp || 3600) / 3600)} hour${Math.round((ECON.sim.warp || 3600) / 3600) === 1 ? "" : "s"} of rig time.</li><li><b>Data matters:</b> ${esc(ECON.lab.qualityAbout || "")}</li><li><b>Benchmarks</b> are the real scores from each paper. Your run scores chance level + (paper − chance) × data quality: a simplification, but the direction is true.</li><li><b>Learning rate</b> is the size of each training step. Too small is slow; too big and the loss spikes to NaN. Labs then roll back to a checkpoint and lower it, which is why checkpointing to fast storage matters.</li><li><b>Serving is cheaper than training:</b> about 2 bytes per parameter (FP16 weights) instead of 16. A GPU too small to train GPT-2 can still run it.</li></ul>`;
 box.appendChild(how);
@@ -5738,8 +5750,7 @@ st.innerHTML = `<span>Run time <b>${fmtDur(S.secs)}</b></span><span>Models <b>${
 body.appendChild(st);
 const lb = el("ol", "w-fin-lb");
 for (const r of m.lb || []) lb.appendChild(el("li", r.name === hero.name ? "me" : "", `${r.name} & ${r.ai}${r.stars ? " " + "★".repeat(r.stars) : ""} · ${fmtDur(r.secs)}`));
-body.appendChild(el("div", "w-q-head", "Fastest to frontier"));
-body.appendChild(lb);
+if ((m.lb || []).length) { body.appendChild(el("div", "w-q-head", "Fastest to frontier")); body.appendChild(lb); }
 const row = el("div", "w-fin-acts");
 const ng = el("button", "w-btn", `New Game+ ★${(m.stars || 0) + 1}`);
 ng.type = "button";
@@ -7496,7 +7507,7 @@ if (params.has("dbg")) window.__w.cas = { rig: (r) => send({ t: "cas", op: "dbg"
 if (params.has("dbg")) window.__w.stage = (v) => send({ t: "dev", op: "stage", v });
 if (params.has("dbg")) window.__w.chase = { heat: (v, cool) => send({ t: "chase", op: "dbgheat", v, cool: cool ? 1 : 0 }), tier: () => send({ t: "chase", op: "dbgtier" }), get state() { return chase; }, get mons() { return [...mons.values()].filter((e) => /^chase-/.test(e.type)).map((e) => [e.type, e.tx, e.ty]); }, sirens: () => (OA ? OA._sirens() : []), get lights() { return chaseLights ? chaseLights.map((l) => [l.intensity, l.position.x.toFixed(1), l.position.z.toFixed(1)]) : null; } };
 // reckless choices go through send(): catch them on the way out
-const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush"))) || (m.t === "crew" && m.cut === "stingy") || (m.t === "cas" && m.big);
+const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush") || (m.op === "call" && /^(ride|hot|ship|keep)$/.test(m.pick || "")))) || (m.t === "crew" && m.cut === "stingy") || (m.t === "cas" && m.big);
 // small talk: gibberish blips pitched per speaker; named NPCs shout their catchphrase now and then
 let shoutT = performance.now() + 60000;
 setInterval(() => {

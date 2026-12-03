@@ -5240,7 +5240,7 @@ const angles = ["a fake one-star Yelp review of them", "a nature-documentary nar
 const angle = angles[Math.floor(Math.random() * angles.length)];
 const prev = p.lastRoast ? ` Your last roast was: "${p.lastRoast}". Do not repeat its wording or structure.` : "";
 this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game where the player is building their own AI, from a garage rig up to a frontier model, and hustles on the side to pay for GPUs. Say ONE short, savage, funny roast of the player under 22 words, written as ${angle}. Aim it at one concrete detail from the context (their AI's name or model, their rig, their cash, their Heat, what they're doing right now). Get every fact right: never call them broke if they have money, never call their AI untrained if it is trained. Do not start with "You're" or "Great". Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, no addiction jokes, never real drugs. Second person. No em dashes, no hashtags, no quotes.${prev}`, ctx, 60)
-.then((t) => { if (t && this.players.get(p.key) === p) { p.lastRoast = String(t).slice(0, 160); this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); } })
+.then((t) => { if (t && /wet dream|\bsex|horny|porn|nude|junkie|addict/i.test(t)) return; if (t && this.players.get(p.key) === p) { p.lastRoast = String(t).slice(0, 160); this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); } })
 .catch(() => {});
 }
 
