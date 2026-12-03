@@ -4959,14 +4959,14 @@ if (b && ECON && b.tut < ECON.tutorial.length) {
 const T = ECON.tutorial[b.tut];
 const tg = T.target || "";
 const me = players.get(myId);
-let x = null, y = null, bid = "";
+let x = null, y = null, bid = "", oid = "";
 if (tg.startsWith("npc:")) { const e = npcs.get(tg.slice(4)); if (e) { x = Math.floor(e.obj.position.x); y = Math.floor(e.obj.position.z); } }
-else if (tg.startsWith("obj:")) { const o = MAP.objects.find((q) => q.id === tg.slice(4)); if (o) { x = o.x; y = o.y; } }
+else if (tg.startsWith("obj:")) { const o = MAP.objects.find((q) => q.id === tg.slice(4)); if (o) { x = o.x; y = o.y; oid = o.id; } }
 else if (tg === "buyer" && me) {
 let bd = 1e9;
 for (const [id, w] of Object.entries(WANTS)) { const e = npcs.get(id); if (!e) continue; const have = b.stash[w[0]] && b.stash[w[0]].n > 0; const d = Math.hypot(e.obj.position.x - me.pos.x, e.obj.position.z - me.pos.z) + (have ? 0 : 1000); if (d < bd) { bd = d; bid = id; x = Math.floor(e.obj.position.x); y = Math.floor(e.obj.position.z); } }
 }
-return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false, npc: tg.startsWith("npc:") ? tg.slice(4) : bid, phone: !tg && /Phone/.test(T.goal) ? "ai" : "" };
+return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false, npc: tg.startsWith("npc:") ? tg.slice(4) : bid, obj: oid, phone: !tg && /Phone/.test(T.goal) ? "ai" : "" };
 }
 if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 const lab = b && b.lab, LM = ECON && ECON.lab && ECON.lab.models;
@@ -4990,6 +4990,7 @@ if (!ob || !connected) return;
 activity();
 if (ob.phone) { phTab = ob.phone; if (activeTab !== "phone") setTab("phone"); else renderPhone(); return; }
 if (ob.npc && npcs.get(ob.npc)) { const e2 = npcs.get(ob.npc); send({ t: "act", k: "npc", id: ob.npc }); showMarker(Math.floor(e2.obj.position.x), Math.floor(e2.obj.position.z), true); return; }
+if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); return; }
 if (ob.x != null) { send({ t: "move", x: ob.x, y: ob.y }); showMarker(ob.x, ob.y, true); }
 });
 const vt2 = new THREE.Vector3();

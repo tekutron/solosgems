@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v8)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v9)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -4331,7 +4331,7 @@ if (away > 60) made = this.bizSim(p, away, true);
 hero.biz.last = Date.now();
 const players = [];
 for (const k of a.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, things: this.thingList(a), npcpos: this.npcPos(a), mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(a), news: this.newsList(), now: Date.now(), ver: 8 });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, things: this.thingList(a), npcpos: this.npcPos(a), mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES, wants: this.wantList(a), news: this.newsList(), now: Date.now(), ver: 9 });
 this.toArea(a.id, { t: "pinfo", p: this.pub(p) }, p);
 this.game(p, this.bark("welcome", { name: hero.name }), "herald");
 if (made > 0) this.send(p, { t: "msg", k: "ear", text: `Welcome back. While you were gone your rig made $${made}. It also made a weird noise. Probably fine.` });
@@ -4569,6 +4569,21 @@ if (this.tickN % 33 === 0) {
 this.gmTick();
 const now = Date.now();
 for (const a of this.areas.values()) for (const n of a.npcs.values()) if (n.buyer && !n.want && !(n.coolUntil > now)) this.wantRoll(n);
+// cravings drift, and word gets around: if you're holding product nobody in the area
+// wants, a buyer whose type uses it starts asking for it (no more dead stock)
+for (const a of this.areas.values()) {
+const buyers = [...a.npcs.values()].filter((n) => n.buyer);
+for (const n of buyers) if (n.want && now - (n.wantT || 0) > 240000 && !(n.talkUntil > now) && Math.random() < 0.25) this.wantRoll(n);
+for (const k of a.keys) {
+const q = this.players.get(k), st = q && q.hero.biz && q.hero.biz.stash;
+if (!st) continue;
+for (const pid of Object.keys(st)) {
+if (!(st[pid].n > 0) || !this.econ.products[pid] || buyers.some((n) => n.want && n.want.p === pid)) continue;
+const cand = buyers.filter((n) => !(n.talkUntil > now) && !(n.coolUntil > now) && this.econ.archetypes[n.buyer] && this.econ.archetypes[n.buyer].wants.includes(pid));
+if (cand.length) this.wantRoll(worldPick(cand), pid);
+}
+}
+}
 }
 // Save changed heroes every 3 seconds, so a restart (a deploy) loses little.
 if (this.tickN % 5 === 0) for (const p of this.players.values()) if (p.saveDirty) this.save(p);
@@ -6056,11 +6071,12 @@ if (why && n >= 1) this.send(p, { t: "heat", n: Math.round(n * 10) / 10, why });
 this.send(p, this.bzMsg(p));
 }
 // ---- customers ----
-wantRoll(npc) {
+wantRoll(npc, force) {
 const E = this.econ;
 const arch = E.archetypes[npc.buyer];
 if (!arch) return;
-const pid = worldPick(arch.wants);
+const pid = force && E.products[force] ? force : worldPick(arch.wants);
+npc.wantT = Date.now();
 const pr = E.products[pid];
 npc.want = { p: pid, n: pr.tier >= 3 ? 1 : 1 + Math.floor(Math.random() * 3) };
 this.toArea(this.areaOfNpc(npc), { t: "want", id: npc.id, p: pid, n: npc.want.n });

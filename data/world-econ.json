@@ -770,7 +770,7 @@
    "name": "Network Switch",
    "icon": "📶",
    "cat": "network",
-   "cash": 30,
+   "cash": 20,
    "power": 1,
    "range": 3,
    "noise": 1,
