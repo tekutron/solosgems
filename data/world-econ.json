@@ -550,9 +550,7 @@
     "drive-nvme",
     "ram-hbm"
    ],
-   "mythic": [
-    "proto-tpu"
-   ]
+   "mythic": []
   },
   "grave": {
    "common": [
@@ -622,6 +620,11 @@
   }
  },
  "scav": {
+  "gates": {
+   "rare": "alexnet",
+   "mythic": "gpt2",
+   "about": "A rarity tier can only drop once you've trained this model; until then the roll steps down a tier. Keeps datacenter silicon out of the tutorial pile."
+  },
   "ewaste": {
    "dc": 8,
    "pulls": 3,
@@ -1384,6 +1387,36 @@
     "fail": 0.12,
     "tip": "4-bit weights: a quarter of the VRAM and about 4x tokens/s. Your garage uses quick round-to-nearest quantization, which hurts at 4 bits (good labs use GPTQ-style methods to keep the loss small)."
    }
+  },
+  "jobFloor": 1.5,
+  "lr": {
+   "safe": {
+    "name": "Cautious",
+    "val": "1e-4",
+    "speed": 0.75,
+    "spike": 0,
+    "tip": "Small steps. The loss creeps down and never blows up, but the run takes a third longer."
+   },
+   "std": {
+    "name": "Standard",
+    "val": "3e-4",
+    "speed": 1,
+    "spike": 0.12,
+    "tip": "The textbook Adam learning rate. Usually fine. Usually."
+   },
+   "hot": {
+    "name": "Aggressive",
+    "val": "1e-3",
+    "speed": 1.4,
+    "spike": 0.45,
+    "tip": "Big steps: about 40% faster if it holds, but the loss often spikes to NaN and you restart from a checkpoint."
+   }
+  },
+  "lrFrom": "alexnet",
+  "ckpt": {
+   "fast": 0.08,
+   "slow": 0.3,
+   "about": "When a run's loss spikes, labs roll back to the last checkpoint and retry with a smaller learning rate. Meta's OPT-175B logbook records dozens of restarts like this. How much you lose depends on how often you could checkpoint: an SSD or NVMe drive saves often, a floppy array barely saves at all."
   },
   "dataQ": {
    "buy": 1,

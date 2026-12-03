@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v10)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v11)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -4223,8 +4223,8 @@ renownCheck(p, before) {
 const after = worldLevel(p.hero.renown);
 if (after > before) {
 const pts = Math.floor(after / 5) - Math.floor(before / 5);
-if (pts > 0) { p.hero.tp += pts; this.game(p, `Renown ${after}: +${pts} skill tree point${pts > 1 ? "s" : ""}. Spend it in the Tree tab.`, "quest"); }
-this.herald(this.bark("renown", { name: p.hero.name, level: after }), p, "area");
+// Renown and the skill tree are D&D-era leftovers: points still accrue quietly, no announcements
+if (pts > 0) p.hero.tp += pts;
 this.toArea(p.hero.area, { t: "pinfo", p: this.pub(p) });
 }
 }
@@ -4773,7 +4773,7 @@ if (mon.temp && h.biz) {
 const tab = this.econ.partTables.drone;
 const n = mon.type === "compliance-enforcer" ? 2 : 1;
 const got = [];
-for (let i = 0; i < n; i++) { const tier = this.rollTier(this.mods(h).luck + 1); const id = worldPick(tab[tier] && tab[tier].length ? tab[tier] : tab.common); h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1); got.push(id); }
+for (let i = 0; i < n; i++) { const tier = this.scavTier(h.biz, tab, this.rollTier(this.mods(h).luck + 1)); const id = worldPick(tab[tier] && tab[tier].length ? tab[tier] : tab.common); h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1); got.push(id); }
 this.send(p, { t: "parts", got, why: "drone" });
 h.biz.heat = Math.max(0, h.biz.heat - 20);
 this.game(p, `You scrap the ${def.name} for parts: ${got.map((id) => this.econ.parts[id].name).join(", ")}. Heat -20 (you jammed its uplink).`, "quest");
@@ -5333,7 +5333,10 @@ this.aiSpend(null);
 const b = h.biz || {};
 const doing = p.garage ? "tinkering in their garage data center" : p.anim === "fish" ? "fishing" : p.anim === "cook" ? "digging through junk for parts" : p.act && p.act.k === "mon" ? "fighting" : p.path.length ? "walking somewhere" : "standing around";
 const stash = Object.entries(b.stash || {}).map(([id, st]) => `${st.n} ${(this.econ.products[id] || {}).name || id}`).join(", ") || "nothing";
-const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, at ${h.hp} of ${this.maxHp(h)} HP, with $${h.gold} cash, Heat ${Math.round(b.heat || 0)}/100, carrying ${stash}, rig making ${Math.round((b.flops || 0) * 10) / 10} TFLOPS${b.ai && b.ai.name ? `, their AI is named ${b.ai.name}` : ""}. It is ${worldClock(this.econ).night ? "night" : "day"}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-4).join(", ")}.`;
+const L = b.lab || {}, bm = b.grid ? this.labBest(b) : null, lm = L.cur ? this.labModel(L.cur) : null, jt = L.job ? this.jobTpl(L.job.tpl) : null;
+const rig = b.grid ? this.gridCalc(b) : null;
+const aiTxt = `${b.ai && b.ai.name ? `their AI ${b.ai.name}` : "their unnamed AI"} is ${bm ? `a ${bm.name} (${bm.year})` : "untrained random weights"}${lm ? `, currently ${L.spike ? "stuck: its training loss just spiked to NaN on" : "training"} ${lm.name}` : jt ? `, currently working a contract: ${jt.title}` : ""}`;
+const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}${h.hp < this.maxHp(h) ? ", a bit roughed up by a drone" : ""}, with $${h.gold} cash, Heat ${Math.round(b.heat || 0)}/100, carrying ${stash}, garage rig at ${rig ? Math.round(rig.flops * 10) / 10 : 0} TFLOPS; ${aiTxt}. It is ${worldClock(this.econ).night ? "night" : "day"}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-4).join(", ")}.`;
 this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game about hustling fictional stims and stolen tech to fund a garage AI data center. Say ONE short, funny, crude remark or roast to the player about what they are doing, or a sneaky useful tip, under 20 words. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, never real drugs. Second person. No em dashes, no hashtags, no quotes.`, ctx, 50)
 .then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); })
 .catch(() => {});
@@ -5600,7 +5603,7 @@ t.got = t.got || {};
 if (t.got[p.key]) return this.game(p, "You already stripped this one. Leave some for the other vultures.");
 t.got[p.key] = 1;
 const tab = this.econ.partTables.drone;
-const id = worldPick(tab[this.rollTier(this.mods(h).luck + 2)] || tab.common);
+const id = worldPick(tab[this.scavTier(h.biz, tab, this.rollTier(this.mods(h).luck + 2))] || tab.common);
 h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1);
 this.send(p, { t: "parts", got: [id], why: "drone" });
 this.sfx(p, "+" + this.econ.parts[id].name.toUpperCase(), "rare", t.x, t.y);
@@ -6298,8 +6301,8 @@ this.sfx(p, "JACKPOT!", "mythic");
 this.send(p, { t: "parts", got: E.starterKit.slice(), why: "starter" });
 this.game(p, "You drag a whole busted gaming PC out of the pile: CPU, GPU, RAM, drive and PSU. That's a server, baby.", "quest");
 } else {
-const tier = this.rollTier(this.mods(h).luck + (night ? 2 : 0) + Math.floor(this.lvl(h, "salvage") / 8));
 const tab = E.partTables[o.src] || E.partTables.ewaste;
+const tier = this.scavTier(b, tab, this.rollTier(this.mods(h).luck + (night ? 2 : 0) + Math.floor(this.lvl(h, "salvage") / 8)));
 const id = worldPick(tab[tier] && tab[tier].length ? tab[tier] : tab.common);
 const pt = E.parts[id];
 b.parts[id] = Math.min(99, (b.parts[id] || 0) + 1);
@@ -6317,6 +6320,19 @@ if (st.n >= S.pulls) { st.n = 0; st.until = now + S.cooldown * 1000; this.game(p
 b.scav[o.id] = st;
 this.milestone(p, "scav");
 this.touch(p);
+}
+// Rarer drops unlock with progress (scav.gates: tier -> the model you must have trained), so a
+// lucky first dig can't hand a tutorial player a datacenter GPU. Gated or empty tiers step down.
+scavTier(b, tab, tier) {
+const order = ["common", "uncommon", "rare", "mythic"], G = (this.econ.scav && this.econ.scav.gates) || {};
+let i = order.indexOf(tier);
+while (i > 0) {
+const t = order[i], g = G[t];
+const locked = g && this.bestIdx(b) < this.modelIdx(g);
+if (!locked && tab[t] && tab[t].length) break;
+i--;
+}
+return order[Math.max(0, i)];
 }
 // ---- garage grid ----
 gridLoc(b) {
@@ -6405,14 +6421,14 @@ if (temp > S.throttle) iss.push("HOT");
 }
 const on = run && cool > 0;
 const f = on ? rs.tf * pf * thr : 0;
-if (on) { online++; vram += rs.vram; rent += rs.rent * pf * thr; eflops += f * rs.mfu; bw += rs.bw * thr; }
+if (on) { online++; vram += rs.vram; rent += rs.rent * pf * thr * thr; eflops += f * rs.mfu; bw += rs.bw * thr; }
 flops += f;
 st[r.id] = { temp, on, f: Math.round(f * 10) / 10, iss, hp: r.hp };
 for (const i of iss) issues.push([i, r]);
 }
 const noiseNet = Math.max(0, noise - damp);
 const order = ["FRIED", "NO POWER", "NO NETWORK", "NO COOLING", "HOT", "LOW POWER"];
-const tips = { "FRIED": "a rack is fried: tap it and Repair", "NO POWER": "no power: place a Grid Tap, Generator or Solar", "NO NETWORK": "no network: put a Switch within 3 tiles of every rack", "NO COOLING": "no cooling: put a Fan or AC next to the rack", "HOT": "overheating: add cooling next to the hot rack", "LOW POWER": `power short (${Math.round(supply)}/${Math.round(draw)}): add supply or a battery` };
+const tips = { "FRIED": "a rack is fried: tap it and Repair", "NO POWER": "no power: place a Grid Tap, Generator or Solar", "NO NETWORK": "no network: put a Switch within 3 tiles of every rack", "NO COOLING": "no cooling: put a Fan or AC next to the rack", "HOT": "overheating: add cooling next to the hot rack (throttled GPUs miss their SLA, so renters pay a lot less)", "LOW POWER": `power short (${Math.round(supply)}/${Math.round(draw)}): add supply or a battery` };
 let bott = "";
 for (const o of order) if (issues.some((x) => x[0] === o)) { bott = tips[o]; break; }
 if (!bott && !racks.length) bott = "no racks yet: build one from 5 parts";
@@ -6443,8 +6459,18 @@ return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity;
 // rentMult, times your best trained model's serve bonus. Training pauses it.
 cashMin(b, c) {
 if (b.lab && (b.lab.cur || b.lab.job)) return 0;
+return this.rentMin(b, c);
+}
+// What the rig rents for when idle, busy or not.
+rentMin(b, c) {
 const best = this.labBest(b);
 return Math.round(c.rent * (this.econ.sim.rentMult || 60) * (best ? best.serve : 1) * 10) / 10;
+}
+// A client must beat the rent you give up while the rig works their job (pay floor = rent x jobFloor),
+// otherwise nobody sane would take contracts on a big rig.
+jobPay(b, c, o, t) {
+const secs = this.jobSecs(b, c, t);
+return Math.max(o.pay, Math.round((this.rentMin(b, c) * secs) / 60 * ((this.econ.lab && this.econ.lab.jobFloor) || 1.5)));
 }
 labPriv(b, c) {
 const L = b.lab || {};
@@ -6454,7 +6480,7 @@ const pr = this.labPrec(b);
 const q = {}, dq = {};
 for (const id of Object.keys(L.got || {})) q[id] = this.labQ(b, id);
 for (const id of Object.keys(L.data || {})) dq[id] = this.dataQOf(L.data[id]);
-return { cur: L.cur || "", ft: !!L.ft, q, dq, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16" } : null };
+return { cur: L.cur || "", ft: !!L.ft, lr: L.lr || "std", lrPick: L.lrPick || "std", spike: !!L.spike, spikes: L.spikes || 0, ckpt: this.ckptLoss(b), q, dq, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: t ? this.jobPay(b, c, o, t) : o.pay, base: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16" } : null };
 }
 // Advance the current run. Returns true while the rig is busy training (so it earns no rent).
 labStep(p, c, secs, offline) {
@@ -6470,11 +6496,47 @@ const need = this.labNeedGb(m);
 let why = "";
 if (!(c.eflops > 0)) why = "rig offline";
 else if (c.vram < need) why = `needs ${need} GB VRAM, you have ${c.vram} GB`;
+if (!why && L.spike) why = "loss spiked to NaN: roll back to a checkpoint";
 L.why = why;
 if (why) return true;
-L.frac = Math.min(1, (L.frac || 0) + (secs * (offline ? this.econ.sim.offlineRate : 1)) / (this.labSecs(m, c) * (L.ft ? this.ftFrac() : 1)));
+L.frac = Math.min(1, (L.frac || 0) + (secs * (offline ? this.econ.sim.offlineRate : 1)) / (this.labSecs(m, c) * (L.ft ? this.ftFrac() : 1) / this.lrOf(L.lr).speed));
+if (L.spikeAt && L.frac >= L.spikeAt) {
+// the run diverged: progress halts until the player rolls back to a checkpoint
+L.frac = L.spikeAt; L.spikeAt = 0; L.spike = true; L.spikes = (L.spikes || 0) + 1;
+L.why = "loss spiked to NaN: roll back to a checkpoint";
+p.privDirty = true;
+if (!offline) {
+this.sfx(p, "LOSS SPIKE!", "fumble");
+const ai = (b.ai && b.ai.name) || "Your AI";
+this.send(p, { t: "msg", k: "herald", text: `${ai}'s loss just shot to NaN at ${Math.round(L.frac * 100)}%. The ${this.lrOf(L.lr).name.toLowerCase()} learning rate took one step too many. Roll back to a checkpoint in Phone > AI > Lab; real labs do this constantly.` });
+}
+return true;
+}
 if (L.frac >= 1) this.labDone(p, m, offline);
 return true;
+}
+lrOf(id) { const LR = (this.econ.lab && this.econ.lab.lr) || {}; return LR[id] || LR.std || { name: "Standard", speed: 1, spike: 0 }; }
+// Checkpoints: a rack with an SSD or NVMe drive saves often, so a spike costs little.
+ckptLoss(b) {
+const K = (this.econ.lab && this.econ.lab.ckpt) || { fast: 0.08, slow: 0.3 };
+const fast = (b.grid.items || []).some((r) => r.k === "rack" && !r.dead && (r.parts || []).some((pid) => pid === "drive-ssd" || pid === "drive-nvme"));
+return fast ? K.fast : K.slow;
+}
+labRollback(p) {
+const b = p.hero.biz, L = b.lab;
+if (!L.cur || !L.spike) return;
+const lost = this.ckptLoss(b);
+L.frac = Math.max(0, (L.frac || 0) - lost);
+L.spike = false; L.why = "";
+const was = this.lrOf(L.lr).name;
+const LR = (this.econ.lab && this.econ.lab.lr) || {};
+L.lr = L.lr === "hot" && LR.std ? "std" : "safe";
+// a calmer learning rate can still wobble, but rarely twice
+const sp = this.lrOf(L.lr).spike * 0.5;
+L.spikeAt = Math.random() < sp ? Math.min(0.97, L.frac + 0.1 + Math.random() * 0.4) : 0;
+this.game(p, `Rolled back to the last checkpoint (lost ${Math.round(lost * 100)}% of the run${lost > 0.15 ? ": a floppy array can't checkpoint often, an SSD would" : ""}) and dropped the learning rate from ${was} to ${this.lrOf(L.lr).name}. Training resumes.`);
+p.privDirty = true;
+this.touch(p);
 }
 labDone(p, m, offline) {
 const h = p.hero, b = h.biz;
@@ -6492,6 +6554,7 @@ this.send(p, { t: "msg", k: "herald", text: `Fine-tuned ${m.name} on licensed da
 return;
 }
 b.lab.got[m.id] = Date.now();
+b.lab.spike = false; b.lab.spikeAt = 0;
 b.lab.q[m.id] = this.dataQOf(b.lab.data[m.id]);
 b.lab.cur = "";
 b.lab.frac = 0;
@@ -6510,10 +6573,12 @@ this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}. ${m.year}
 labOp(p, m) {
 const b = p.hero.biz;
 const L = b.lab;
-if (m.op === "stop") { if (L.cur) { const md = this.labModel(L.cur); L.cur = ""; L.frac = 0; L.why = ""; L.ft = false; this.game(p, `Training stopped${md ? `: ${md.name}` : ""}. Progress lost. The rig goes back to renting.`); } p.privDirty = true; return; }
+if (m.op === "stop") { if (L.cur) { const md = this.labModel(L.cur); L.cur = ""; L.frac = 0; L.why = ""; L.ft = false; L.spike = false; L.spikeAt = 0; this.game(p, `Training stopped${md ? `: ${md.name}` : ""}. Progress lost. The rig goes back to renting.`); } p.privDirty = true; return; }
 if (m.op === "data") return this.labData(p, m);
 if (m.op === "prec") { const P = (this.econ.lab && this.econ.lab.prec) || {}; if (P[m.prec]) { L.prec = m.prec; this.game(p, `Serving precision: ${P[m.prec].name}. ${P[m.prec].tip}`); } p.privDirty = true; return; }
 if (m.op === "clean") return this.labClean(p, m);
+if (m.op === "rollback") return this.labRollback(p);
+if (m.op === "lr") { const LR = (this.econ.lab && this.econ.lab.lr) || {}; if (LR[m.lr]) L.lrPick = m.lr; p.privDirty = true; return; }
 if (m.op === "take") return this.jobTake(p, m);
 if (m.op === "quit") { if (L.job) { const t = this.jobTpl(L.job.tpl); L.job = null; this.game(p, `Contract dropped${t ? `: ${t.client} is NOT leaving a review` : ""}. The rig goes back to renting.`); } p.privDirty = true; return; }
 if (m.op !== "train") return;
@@ -6529,9 +6594,14 @@ const need = this.labNeedGb(md);
 if (c.vram < need) return this.send(p, { t: "aierr", text: `${md.name} needs about ${need} GB of VRAM to train (16 bytes per parameter). Your online racks have ${c.vram} GB.` });
 if (md.dataset && !L.data[md.id]) return this.send(p, { t: "aierr", text: `${md.name} needs data first: ${md.dataset.name} (${md.dataset.size}). License it, scrape it or burn a Leaked Data.` });
 if (L.job) return this.send(p, { t: "aierr", text: "The rig is busy with a contract. Finish it or quit it first." });
-L.cur = md.id; L.frac = 0; L.why = "";
-const secs = this.labSecs(md, c);
-this.game(p, `Training ${md.name} (${md.year}): about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your rig. Rent pauses while it trains.`);
+L.cur = md.id; L.frac = 0; L.why = ""; L.spike = false; L.spikeAt = 0;
+// learning rate: only deep nets (AlexNet on) are touchy enough to diverge
+const lrOn = this.modelIdx(md.id) >= this.modelIdx((this.econ.lab && this.econ.lab.lrFrom) || "alexnet");
+L.lr = lrOn && L.lrPick ? L.lrPick : "std";
+const lr = this.lrOf(L.lr);
+if (lrOn && Math.random() < (lr.spike || 0)) L.spikeAt = 0.25 + Math.random() * 0.55;
+const secs = this.labSecs(md, c) / lr.speed;
+this.game(p, `Training ${md.name} (${md.year})${lrOn ? ` at the ${lr.name.toLowerCase()} learning rate (${lr.val})` : ""}: about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your rig. Rent pauses while it trains.`);
 p.privDirty = true;
 this.touch(p);
 }
@@ -6582,7 +6652,7 @@ const need = this.labNeedGb(md);
 if (c.vram < need) return this.send(p, { t: "aierr", text: `Fine-tuning ${md.name} still needs about ${need} GB of VRAM. Your online racks have ${c.vram} GB.` });
 h.gold -= cost;
 L.data[md.id] = { t: Date.now(), q: 1 };
-L.cur = md.id; L.frac = 0; L.why = ""; L.ft = true;
+L.cur = md.id; L.frac = 0; L.why = ""; L.ft = true; L.lr = "std"; L.spike = false; L.spikeAt = 0;
 this.game(p, `Licensed clean ${ds ? ds.name : "data"} for $${cost} and started fine-tuning ${md.name}: about ${Math.round(this.labSecs(md, c) * this.ftFrac())} s. Rent pauses while it trains.`);
 p.privDirty = true;
 this.touch(p);
@@ -6664,7 +6734,7 @@ const t = this.jobTpl(o.tpl);
 L.offers = L.offers.filter((x) => x !== o);
 const secs = this.jobSecs(b, c, t);
 const fail = this.jobFail(b, t);
-L.job = { tpl: t.id, pay: o.pay, secs, frac: 0, why: "", fail, prec: this.labPrec(b) };
+L.job = { tpl: t.id, pay: this.jobPay(b, c, o, t), secs, frac: 0, why: "", fail, prec: this.labPrec(b) };
 this.milestone(p, "contract");
 this.game(p, `Contract: ${t.title} for ${t.client}. About ${secs} s on your rig in ${this.precOf(b).name}, ${Math.round(fail * 100)}% chance it hallucinates. Rent pauses while you work it.`);
 p.privDirty = true;
@@ -6785,7 +6855,13 @@ const used = [];
 for (const [slot, n] of Object.entries(d.parts)) {
 const have = Object.entries(b.parts).filter(([pid, c]) => c > 0 && E.parts[pid] && E.parts[pid].slot === slot).sort((u, v) => ["common", "uncommon", "rare", "mythic"].indexOf(E.parts[u[0]].rarity) - ["common", "uncommon", "rare", "mythic"].indexOf(E.parts[v[0]].rarity));
 const tot = have.reduce((s, r) => s + r[1], 0);
-if (tot < n) return this.send(p, { t: "gerr", text: `${d.name} needs ${n} ${slot} part${n > 1 ? "s" : ""}.` });
+if (tot < n) {
+// say exactly what counts and who sells the cheapest one, instead of a riddle
+const ok = Object.entries(E.parts).filter(([, pt]) => pt.slot === slot).map(([, pt]) => pt.name);
+let cheap = null;
+for (const sp of Object.values(E.suppliers || {})) for (const [pid, price] of Object.entries(sp.parts || {})) if (E.parts[pid] && E.parts[pid].slot === slot && (!cheap || price < cheap[2])) cheap = [sp.name, E.parts[pid].name, price];
+return this.send(p, { t: "gerr", text: `${d.name} is built from ${n} ${slot} part${n > 1 ? "s" : ""} (any of: ${ok.join(", ")}). You have ${tot}.${cheap ? ` ${cheap[0]} sells a ${cheap[1]} for $${cheap[2]}, or scavenge one.` : " Scavenge one."}` });
+}
 let left = n;
 for (const [pid] of have) while (left > 0 && b.parts[pid] > 0) { b.parts[pid]--; used.push(pid); left--; if (!b.parts[pid]) delete b.parts[pid]; }
 }

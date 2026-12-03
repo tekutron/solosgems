@@ -587,3 +587,14 @@ button, input { font: inherit; }
 .w-q-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 5px; font: 800 10px Inter, sans-serif; color: #ffd23f; border: 1px solid rgba(255, 210, 63, .6); }
 .w-lab-src { color: #7f77a0; font-size: 10px; }
 .w-lab-dbtns .w-btn small { display: block; font-size: 9px; font-weight: 600; opacity: .8; }
+/* round 4: training loss curve, learning-rate picker, loss-spike rollback */
+.w-lab-run .w-loss { grid-column: 1; width: 100%; height: 56px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(94, 242, 196, .25); border-radius: 6px; image-rendering: pixelated; }
+.w-lab-run.spiked { border-color: #ff4d6d; background: rgba(255, 77, 109, .1); animation: w-spike 1.2s ease-in-out infinite alternate; }
+@keyframes w-spike { from { box-shadow: 0 0 0 rgba(255, 77, 109, 0); } to { box-shadow: 0 0 14px rgba(255, 77, 109, .45); } }
+.w-lab-run.spiked > .w-btn:not(.warn), .w-lab-run > .w-prec-tip { grid-column: 1 / -1; grid-row: auto; }
+.w-lr { flex-wrap: wrap; margin: 6px 0 2px; }
+.w-lr .w-prec-b { flex: 1 1 0; min-width: 0; padding: 3px 4px; line-height: 1.15; }
+.w-lr .w-prec-b small { display: block; font: 600 9px Inter, sans-serif; opacity: .8; }
+.w-lr > small { flex-basis: 100%; }
+@media (prefers-reduced-motion: reduce) { .w-lab-run.spiked { animation: none; } }
+#w-dlg-img.sprite { background: #0b0618; border-color: #22e8ff; box-shadow: 0 0 10px rgba(34, 232, 255, .35); image-rendering: pixelated; object-fit: contain; }

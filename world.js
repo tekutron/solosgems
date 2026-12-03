@@ -3086,10 +3086,11 @@ const d = el("div", "w-skill" + (cls ? " " + cls : ""));
 d.innerHTML = `<div class="w-skill-top">${icon} ${esc(name)}<span>${lvl} / 99</span></div><div class="w-bar"><i style="width:${pct}%"></i></div><small>${xp.toLocaleString()} XP${lvl < 99 ? ` · ${(nextXp - xp).toLocaleString()} to level ${lvl + 1}` : ""}</small>`;
 box.appendChild(d);
 };
-row("Renown", "⭐", hero.renown.xp, hero.renown.lvl, "renown");
+// Octane only uses two street skills; the old RPG ones (fishing, cooking, fighting, Renown) stay hidden.
+const what = { hustle: "Adds to your haggle roll: push for more and win more often.", salvage: "Adds to your scavenge roll and slightly improves rare finds." };
 let total = 0;
-for (const [k, n, i] of SKILLS) { const s = hero.skills[k]; total += s.lvl; row(n, i, s.xp, s.lvl); }
-$("#w-total").textContent = `Total level ${total}`;
+for (const [k, n, i] of SKILLS) { if (!what[k]) continue; const s = hero.skills[k]; total += s.lvl; row(n, i, s.xp, s.lvl); box.lastChild.appendChild(el("small", "w-skill-what", what[k])); }
+$("#w-total").textContent = `Street skills: level ${total}`;
 }
 function renderLedger() {
 const box = $("#w-ledger");
@@ -3175,13 +3176,41 @@ toastT = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
 // ---------- dialog & windows ----------
+// Dialog portraits come from the NPC's own in-world sprite (head and shoulders, on a neon
+// backdrop), so the face in the dialog is the person you clicked, in the game's own style.
+const PORTRAITS = new Map();
+function npcPortrait(id) {
+if (!id) return "";
+if (PORTRAITS.has(id)) return PORTRAITS.get(id);
+const sh = SHEETS.get("npc:" + id);
+let url = "";
+if (sh && sh.tex && sh.tex.image) {
+const src = sh.tex.image, fw = sh.fw, S = 96, c = document.createElement("canvas");
+c.width = c.height = S;
+const g = c.getContext("2d");
+const bg = g.createLinearGradient(0, 0, 0, S);
+bg.addColorStop(0, "#2a0f4a"); bg.addColorStop(1, "#0b0618");
+g.fillStyle = bg; g.fillRect(0, 0, S, S);
+g.strokeStyle = "rgba(34,232,255,.18)";
+for (let y = 3; y < S; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+g.imageSmoothingEnabled = false;
+// crop the top ~62% of the idle frame (figures stand at y=76 of 80)
+const cw = fw * 0.62, ch = fw * 0.62, cx = (fw - cw) / 2, cy = fw * 0.04;
+g.drawImage(src, cx, cy, cw, ch, 0, 4, S, S);
+try { url = c.toDataURL(); } catch (e) { url = ""; }
+}
+PORTRAITS.set(id, url);
+return url;
+}
 let dlgNpc = null;
 function openDlg(m) {
 dlgNpc = m.npc;
 $("#w-dlg").hidden = false;
 const img = $("#w-dlg-img");
-img.hidden = !m.img;
-if (m.img) img.src = "/" + m.img.replace(/^\//, "");
+const pic = npcPortrait(m.npc);
+img.hidden = !pic && !m.img;
+img.classList.toggle("sprite", !!pic);
+if (pic) img.src = pic; else if (m.img) img.src = "/" + m.img.replace(/^\//, "");
 $("#w-dlg-name").textContent = m.name;
 const t = $("#w-dlg-text");
 t.textContent = m.text;
@@ -3921,7 +3950,8 @@ return;
 }
 case "sfx": burst(m.x, m.y, m.text, m.kind); return;
 case "xp":
-xpDrop(m.s, m.n);
+// only the two skills that still matter in Octane get a floating number (no "+N Renown" bursts)
+if (m.s === "hustle" || m.s === "salvage") xpDrop(m.s, m.n);
 if (m.s === "fishing") chatter("catch", 0.3);
 else if (m.s === "cooking") chatter("cookOk", 0.3);
 return;
@@ -4044,6 +4074,26 @@ function fmtDur(s) { if (!isFinite(s)) return "never"; if (s < 90) return Math.r
 function fmtW(units) { const w = Math.round(units * 100); return w >= 1000 ? +(w / 1000).toFixed(1) + " kW" : w + " W"; }
 function labNeedGb(m) { return Math.round((m.params * (ECON.lab.bytesPerParam || 16)) / 1e9 * 100) / 100; }
 function labSecs(m, L) { const rate = (L.eflops || 0) * 1e12 * (ECON.sim.warp || 3600); return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity; }
+function lrOf(id) { const LR = (ECON.lab && ECON.lab.lr) || {}; return LR[id] || LR.std || { name: "Standard", speed: 1, spike: 0 }; }
+function lrOn(m) { const M = ECON.lab.models, i = M.findIndex((x) => x.id === (ECON.lab.lrFrom || "alexnet")); return i >= 0 && M.indexOf(m) >= i; }
+// The training loss curve: what ML people actually stare at during a run. Shape is illustrative
+// (fast drop, slow tail, noisier at a hot learning rate); a spike shoots it off the chart.
+function drawLoss(cv, L) {
+if (!cv || !cv.getContext) return;
+const W = cv.width, H = cv.height, g = cv.getContext("2d");
+g.clearRect(0, 0, W, H);
+g.strokeStyle = "rgba(120,255,220,0.18)"; g.lineWidth = 1;
+for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (H * i) / 4); g.lineTo(W, (H * i) / 4); g.stroke(); }
+const f = Math.max(0, Math.min(1, L.frac || 0)), noise = L.lr === "hot" ? 0.12 : L.lr === "safe" ? 0.025 : 0.06;
+const loss = (x) => 0.12 + 0.85 * Math.exp(-4.2 * x) + noise * Math.sin(x * 97) * Math.sin(x * 23) * (1 - x * 0.6);
+g.strokeStyle = L.spike ? "#ff4d6d" : "#5ef2c4"; g.lineWidth = 2; g.beginPath();
+const n = Math.max(2, Math.round(f * 120));
+for (let i = 0; i <= n; i++) { const x = (i / 120); const y = H - 4 - (H - 8) * Math.min(1, loss(x)); i ? g.lineTo(x * W, y) : g.moveTo(x * W, y); }
+if (L.spike) { g.lineTo(f * W + 3, 2); }
+g.stroke();
+g.fillStyle = L.spike ? "#ff4d6d" : "rgba(220,255,245,0.7)"; g.font = "10px monospace";
+g.fillText(L.spike ? "loss = NaN" : `loss ${loss(f).toFixed(2)}`, Math.min(W - 70, f * W + 6), L.spike ? 12 : Math.max(12, H - 4 - (H - 8) * Math.min(1, loss(f)) - 4));
+}
 function labJob(id) { return ((ECON && ECON.lab && ECON.lab.jobs) || []).find((j) => j.id === id) || null; }
 function labModelOf(id) { return ((ECON && ECON.lab && ECON.lab.models) || []).find((m) => m.id === id) || null; }
 // Every tick: nudge the progress bar in place (a full re-render would eat what you're typing).
@@ -4058,7 +4108,8 @@ const pc = Math.round((L.frac || 0) * 100);
 bar.querySelector("i").style.width = pc + "%";
 bar.querySelector("span").textContent = pc + "%";
 const m = ECON.lab.models.find((x) => x.id === L.cur), eta = document.querySelector(".w-lab-run:not(.w-job-run) .w-lab-eta");
-if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) * (1 - (L.frac || 0)))} left at ${L.eflops} useful TF.`;
+if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) / lrOf(L.lr).speed * (1 - (L.frac || 0)))} left at ${L.eflops} useful TF.`;
+drawLoss(document.querySelector(".w-lab-run:not(.w-job-run) .w-loss"), L);
 }
 // Phone > AI has three screens: Contracts (the money), Lab (the ladder) and Chat.
 let aiTab = "";
@@ -4070,15 +4121,25 @@ function renderRuns(box, L, M) {
 if (L.cur) {
 const m = M.find((x) => x.id === L.cur);
 if (m) {
-const secs = labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1), left = secs * (1 - (L.frac || 0));
-const run = el("div", "w-lab-run");
-run.innerHTML = `<b>${L.ft ? "Fine-tuning" : "Training"} ${esc(m.name)} (${m.year})</b><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">Paused: ${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} left at ${L.eflops} useful TF.</span>`} ${L.ft ? "Clean, licensed data this time." : `Data: ${esc(m.data)}.`}</small>`;
+const secs = labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) / lrOf(L.lr).speed, left = secs * (1 - (L.frac || 0));
+const run = el("div", "w-lab-run" + (L.spike ? " spiked" : ""));
+const lrTxt = !L.ft && lrOn(m) ? ` · LR ${esc(lrOf(L.lr).val || "")} (${esc(lrOf(L.lr).name)})` : "";
+run.innerHTML = `<b>${L.ft ? "Fine-tuning" : "Training"} ${esc(m.name)} (${m.year})</b><canvas class="w-loss" width="300" height="64" aria-label="Training loss curve"></canvas><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">${L.spike ? "" : "Paused: "}${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} left at ${L.eflops} useful TF.</span>`} ${L.ft ? "Clean, licensed data this time." : `Data: ${esc(m.data)}${lrTxt}.`}</small>`;
+if (L.spike) {
+const rb = el("button", "w-btn sm", `Roll back to checkpoint (−${Math.round((L.ckpt || 0.3) * 100)}%) + lower LR`);
+rb.type = "button";
+rb.title = (ECON.lab.ckpt && ECON.lab.ckpt.about) || "Restart from the last saved checkpoint with a smaller learning rate.";
+rb.onclick = () => send({ t: "ai", op: "rollback" });
+run.appendChild(rb);
+if ((L.ckpt || 0) > 0.15) run.appendChild(el("small", "w-prec-tip", "Tip: a Salvaged SSD or NVMe in a rack checkpoints often, so a spike only costs 8%."));
+}
 const st = el("button", "w-btn sm warn", "Stop");
 st.type = "button";
 st.title = "Stop training (progress is lost) and go back to renting";
 st.onclick = () => send({ t: "ai", op: "stop" });
 run.appendChild(st);
 box.appendChild(run);
+drawLoss(run.querySelector(".w-loss"), L);
 }
 }
 const J = L.job, t = J && labJob(J.tpl);
@@ -4126,7 +4187,7 @@ const gb = (md.params * bytes) / 1e9;
 const tps = L.bw > 0 ? Math.round((L.bw * 1e9) / (md.params * bytes)) : 0;
 const mins = Math.max(0, Math.round((o.until - now) / 60000));
 const f = o.fail || 0;
-c.innerHTML = `<b>${o.why ? "🔒" : "💼"} ${esc(t2.title)} <em>${esc(t2.client)}</em></b><small class="w-lab-fact">${esc(t2.flavor)}</small><div class="w-job-nums"><span>💵 <b>${money(o.pay)}</b></span><span>⏱ ${fmtDur(o.secs || t2.secs)}</span>${o.why ? "" : `<span class="${failCls(f)}" title="Chance your AI hallucinates and the client pays nothing. Dirty training data and aggressive quantization raise it; a newer model on an old job lowers it.">🎲 ${f}% fail</span>`}${t2.heat > 0 ? `<span class="bad">🔥 +${t2.heat} Heat</span>` : t2.heat < 0 ? `<span class="good">🧊 ${t2.heat} Heat</span>` : ""}<span>⌛ ${mins} min</span></div><small>Needs <b>${esc(md.name)}</b> · ${fmtN(t2.units)} ${esc(t2.unit)} × ${fmtSci(t2.flopPer)} = ${fmtSci(total)} FLOPs · ${gb < 0.1 ? "<0.1" : +gb.toFixed(1)} GB to serve${t2.tps ? ` · live chat: ≥${t2.tps} tok/s (you: ${tps})` : ""}${o.why ? ` · <span class="bad">${esc(o.why)}</span>` : ""}</small>`;
+c.innerHTML = `<b>${o.why ? "🔒" : "💼"} ${esc(t2.title)} <em>${esc(t2.client)}</em></b><small class="w-lab-fact">${esc(t2.flavor)}</small><div class="w-job-nums"><span${o.base && o.pay > o.base ? ` title="The client's budget was ${money(o.base)}, but your rig rents for more than that while it works. They pay 1.5x the rent you give up, or you'd just idle."` : ""}>💵 <b>${money(o.pay)}</b>${o.base && o.pay > o.base ? " <small>(rent-matched)</small>" : ""}</span><span>⏱ ${fmtDur(o.secs || t2.secs)}</span>${o.why ? "" : `<span class="${failCls(f)}" title="Chance your AI hallucinates and the client pays nothing. Dirty training data and aggressive quantization raise it; a newer model on an old job lowers it.">🎲 ${f}% fail</span>`}${t2.heat > 0 ? `<span class="bad">🔥 +${t2.heat} Heat</span>` : t2.heat < 0 ? `<span class="good">🧊 ${t2.heat} Heat</span>` : ""}<span>⌛ ${mins} min</span></div><small>Needs <b>${esc(md.name)}</b> · ${fmtN(t2.units)} ${esc(t2.unit)} × ${fmtSci(t2.flopPer)} = ${fmtSci(total)} FLOPs · ${gb < 0.1 ? "<0.1" : +gb.toFixed(1)} GB to serve${t2.tps ? ` · live chat: ≥${t2.tps} tok/s (you: ${tps})` : ""}${o.why ? ` · <span class="bad">${esc(o.why)}</span>` : ""}</small>`;
 if (!o.why) {
 const bt = el("button", "w-btn sm", "Take it");
 bt.type = "button";
@@ -4177,6 +4238,21 @@ dr.appendChild(row);
 }
 card.appendChild(dr);
 }
+if (isNext && !cur && lrOn(m) && ECON.lab.lr) {
+const pick = L.lrPick || "std";
+const pr = el("div", "w-prec w-lr");
+pr.appendChild(el("small", "", "Learning rate"));
+for (const [id, d] of Object.entries(ECON.lab.lr)) {
+const b2 = el("button", "w-prec-b" + (pick === id ? " on" : ""), "");
+b2.innerHTML = `${esc(d.name)}<small>${esc(d.val)} · ${fmtDur(secs / d.speed)}${d.spike ? ` · ${Math.round(d.spike * 100)}% spike` : " · safe"}</small>`;
+b2.type = "button"; b2.title = d.tip;
+b2.setAttribute("aria-pressed", pick === id ? "true" : "false");
+b2.onclick = () => { if (pick === id) return; send({ t: "ai", op: "lr", lr: id }); const BL = bizOf() && bizOf().lab; if (BL) { BL.lrPick = id; renderPhone(); } };
+pr.appendChild(b2);
+}
+card.appendChild(pr);
+card.appendChild(el("p", "w-prec-tip", `${lrOf(pick).name}: ${lrOf(pick).tip}`));
+}
 if (isNext && !cur) {
 const bt = el("button", "w-btn sm", "Train");
 bt.type = "button";
@@ -4188,7 +4264,7 @@ card.appendChild(bt);
 box.appendChild(card);
 });
 const how = el("details", "w-lab-how");
-how.innerHTML = `<summary>How the Lab works (the real math)</summary><ul><li><b>Training compute ≈ 6 × parameters × training tokens.</b> That's the rule labs use to budget runs. The FLOP counts above are the real published or estimated numbers.</li><li><b>VRAM ≈ 16 bytes per parameter</b> to train with the Adam optimizer in mixed precision (weights, gradients and optimizer state). That's why GPT-2 wants 24 GB and GPT-3 wants about 35 A100s.</li><li><b>MFU</b> (model FLOPs utilization) is the share of peak FLOPS you actually use. Real runs hit 30–55%. A slow CPU, little RAM or a floppy drive starves the GPU.</li><li><b>Chatbots are memory-bound:</b> each new token reads every weight once, so tokens/sec ≈ memory bandwidth ÷ model size in bytes. That's why quantizing to INT8 or INT4 speeds them up.</li><li>Lab time is a montage: 1 real second = ${Math.round((ECON.sim.warp || 3600) / 3600)} hour${Math.round((ECON.sim.warp || 3600) / 3600) === 1 ? "" : "s"} of rig time.</li><li><b>Data matters:</b> ${esc(ECON.lab.qualityAbout || "")}</li><li><b>Benchmarks</b> are the real scores from each paper. Your run scores chance level + (paper − chance) × data quality: a simplification, but the direction is true.</li><li><b>Serving is cheaper than training:</b> about 2 bytes per parameter (FP16 weights) instead of 16. A GPU too small to train GPT-2 can still run it.</li></ul>`;
+how.innerHTML = `<summary>How the Lab works (the real math)</summary><ul><li><b>Training compute ≈ 6 × parameters × training tokens.</b> That's the rule labs use to budget runs. The FLOP counts above are the real published or estimated numbers.</li><li><b>VRAM ≈ 16 bytes per parameter</b> to train with the Adam optimizer in mixed precision (weights, gradients and optimizer state). That's why GPT-2 wants 24 GB and GPT-3 wants about 35 A100s.</li><li><b>MFU</b> (model FLOPs utilization) is the share of peak FLOPS you actually use. Real runs hit 30–55%. A slow CPU, little RAM or a floppy drive starves the GPU.</li><li><b>Chatbots are memory-bound:</b> each new token reads every weight once, so tokens/sec ≈ memory bandwidth ÷ model size in bytes. That's why quantizing to INT8 or INT4 speeds them up.</li><li>Lab time is a montage: 1 real second = ${Math.round((ECON.sim.warp || 3600) / 3600)} hour${Math.round((ECON.sim.warp || 3600) / 3600) === 1 ? "" : "s"} of rig time.</li><li><b>Data matters:</b> ${esc(ECON.lab.qualityAbout || "")}</li><li><b>Benchmarks</b> are the real scores from each paper. Your run scores chance level + (paper − chance) × data quality: a simplification, but the direction is true.</li><li><b>Learning rate</b> is the size of each training step. Too small is slow; too big and the loss spikes to NaN. Labs then roll back to a checkpoint and lower it, which is why checkpointing to fast storage matters.</li><li><b>Serving is cheaper than training:</b> about 2 bytes per parameter (FP16 weights) instead of 16. A GPU too small to train GPT-2 can still run it.</li></ul>`;
 box.appendChild(how);
 }
 function renderChat(box, b, best) {
@@ -4440,6 +4516,7 @@ else if (o) { send({ t: "act", k: "obj", id: "garage" }); showMarker(o.x, o.y, t
 });
 const ISS = { "NO POWER": "⚡✕", "LOW POWER": "⚡?", "NO NETWORK": "📶✕", "NO COOLING": "❄✕", "HOT": "🔥", "FRIED": "💀" };
 function gItemAt(x, y) { return GRID && GRID.items.find((i) => i.x === x && i.y === y); }
+function slotSellers(slot) { const who = Object.values(ECON.suppliers || {}).filter((sp) => Object.keys(sp.parts || {}).some((pid) => ECON.parts[pid] && ECON.parts[pid].slot === slot)).map((sp) => sp.name); return who.length ? "scavenge, or buy from " + esc(who.join(", ")) : "scavenge one"; }
 function partsHave(slot) { const b = bizOf(); return Object.entries((b && b.parts) || {}).filter(([id, n]) => n > 0 && ECON.parts[id] && ECON.parts[id].slot === slot).reduce((s, r) => s + r[1], 0); }
 function gCost(k) { return k === "rack" ? ECON.rack.cash : ECON.grid[k].cash || 0; }
 function gCanBuild(k) {
@@ -4500,7 +4577,7 @@ const k = GS.sel, d = ECON.grid[k];
 const p = el("div", "w-g-desc");
 let need = "";
 if (k === "rack") need = "Uses: " + ECON.rack.slots.map((s) => `<span class="${partsHave(s) ? "good" : "bad"}">${s.toUpperCase()} ${partsHave(s) ? "✓" : "✕"}</span>`).join(" ");
-else if (d.parts) need = "Uses: " + Object.entries(d.parts).map(([s, n]) => `<span class="${partsHave(s) >= n ? "good" : "bad"}">${n} ${s} part${n > 1 ? "s" : ""} ${partsHave(s) >= n ? "✓" : "✕"}</span>`).join(" ");
+else if (d.parts) need = "Uses: " + Object.entries(d.parts).map(([s, n]) => `<span class="${partsHave(s) >= n ? "good" : "bad"}">${n} ${s} part${n > 1 ? "s" : ""} ${partsHave(s) >= n ? "✓" : "✕"}</span>${partsHave(s) >= n ? "" : ` <small>(${esc(Object.values(ECON.parts).filter((pt) => pt.slot === s).map((pt) => pt.name).slice(0, 3).join(" / "))}: ${slotSellers(s)})</small>`}`).join(" ");
 p.innerHTML = `<b>${d.icon} ${esc(d.name)} · ${money(gCost(k))}</b><small>${esc(d.desc)}</small>${need ? `<small>${need}</small>` : ""}<small class="hint">Tap an empty floor tile to place it.${d.range ? ` Dashed box = its ${d.range}-tile reach.` : ""}</small>`;
 info.appendChild(p);
 } else {
@@ -5037,16 +5114,20 @@ for (const [id, w] of Object.entries(WANTS)) { const e = npcs.get(id); if (!e) c
 }
 return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false, npc: tg.startsWith("npc:") ? tg.slice(4) : bid, obj: oid, phone: !tg && /Phone/.test(T.goal) ? "ai" : "", sub: /contract/i.test(T.goal) ? "jobs" : /train/i.test(T.goal) ? "lab" : "" };
 }
-if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
+// After the tutorial the AI is the main goal, so the Lab outranks side errands (tap an order in
+// the phone to track it instead). Errands still show when the Lab has nothing to say.
 const lab = b && b.lab, LM = ECON && ECON.lab && ECON.lab.models;
-if (lab && LM) {
+if (lab && LM && lab.spike && lab.cur) return { x: null, text: "⚠ Loss spike! Tap to roll back to a checkpoint", side: false, phone: "ai", sub: "lab" };
+if (lab && LM && (lab.got || []).length) {
 if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "lab" }; }
 if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract: ${t.title} ${Math.round((lab.job.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "jobs" }; }
 const ready = (lab.offers || []).filter((o) => !o.why);
 if (ready.length && !lab.cur) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
 const nx = LM.find((m) => !(lab.got || []).includes(m.id));
+if (nx && side[0] && lab.vram < labNeedGb(nx)) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 if (nx) { const need = labNeedGb(nx); const nd = nx.dataset && !(lab.data || []).includes(nx.id); return { x: null, text: lab.vram < need ? `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}). The Freed Intern sells GPUs.` : nd ? `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" }; }
 }
+if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 const kill = (hero.side || [])[0];
 if (kill) return { x: null, text: `${kill.title} (${kill.have || 0}/${kill.n})`, side: true };
 return { x: null, text: "Hustle, fill phone orders, grow your rig. Or ask the Herald for something stupid.", side: false };
@@ -5063,7 +5144,20 @@ if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, t
 if (ob.x != null) { send({ t: "move", x: ob.x, y: ob.y }); showMarker(ob.x, ob.y, true); }
 });
 const vt2 = new THREE.Vector3();
+// Walk away from someone and the conversation (or their stall) closes, like real life.
+let farT = 0;
+function closeFarDialogs() {
+const now = performance.now();
+if (now - farT < 400) return;
+farT = now;
+const me = players.get(myId);
+if (!me) return;
+const far = (id) => { const e = id && npcs.get(id); return e && Math.hypot(e.obj.position.x - me.pos.x, e.obj.position.z - me.pos.z) > 7; };
+if (dlgNpc && far(dlgNpc)) closeDlg();
+if (winMode === "supply" && lastSupply && far(lastSupply.npc)) closeWin();
+}
 function stepTracker() {
+closeFarDialogs();
 const ob = objective();
 const box = $("#w-track");
 if (!ob || battle || !connected) { box.hidden = true; $("#w-edge").hidden = true; if (world.beam) world.beam.g.visible = false; return; }
