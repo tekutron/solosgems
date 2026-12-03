@@ -683,7 +683,9 @@ const pud = { m: 0.5, s: 0.9, c: 0.14, p: 0.1, y: 0.06, w: 0.02 };
 for (let i = 0; i < 900; i++) {
 const gx = 2 + rr() * (W - 4), gy = 2 + rr() * (H - 4), dd = distAt(gx, gy);
 if (rr() > (pud[dd] || 0) || !free(gx, gy)) continue;
-const R = (0.35 + rr() * 0.9) * TP, s0 = rr() * 1e6;
+const onRoad = roadDist(gx, gy) < 0.2;
+if (onRoad && rr() < 0.6) continue;
+const R = (onRoad ? 0.25 + rr() * 0.4 : 0.35 + rr() * 0.8) * TP, s0 = rr() * 1e6;
 let q = s0; const r2 = () => ((q = (q * 16807) % 2147483647) / 2147483647);
 x.fillStyle = "rgba(10,8,18,.25)"; blob(x, gx * TP, gy * TP, R * 1.2, r2, 14); x.fill();
 q = s0; x.fillStyle = "rgba(128,136,170,.9)"; blob(x, gx * TP, gy * TP, R, r2, 14); x.fill();
@@ -6726,8 +6728,8 @@ crispSheet(lookOffX, 120, 120);
 const c = $("#w-look-c"), x = c.getContext("2d");
 x.clearRect(0, 0, c.width, c.height);
 x.imageSmoothingEnabled = false;
-x.fillStyle = "rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(120, 226, 46, 9, 0, 0, 7); x.fill();
-x.drawImage(lookOff, 0, 0, 120, 120, 0, 0, 240, 240);
+x.fillStyle = "rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(120, 226, 52, 10, 0, 0, 7); x.fill();
+x.drawImage(lookOff, 12, 22, 96, 96, 0, 0, 240, 240);
 }
 document.querySelectorAll(".w-look-anim button").forEach((b) => b.addEventListener("click", () => { lookPv = b.dataset.pv; document.querySelectorAll(".w-look-anim button").forEach((q) => q.classList.toggle("on", q === b)); }));
 $("#w-look-rand").addEventListener("click", () => { lookDraft = randLook(); renderLookRows(); lookQuip("rand"); snd.wake(); snd.roast("scratch"); });
