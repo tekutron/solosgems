@@ -1576,6 +1576,27 @@
   "casBroke": [
    "You're out of cash at a casino. That's not a bug, that's the business model.",
    "Broke. In a casino. Somebody write this down as a case study."
+  ],
+  "train": [
+   "Your AI is reading the internet. All of it. Even the comments. Pray for it.",
+   "Somewhere in there a GPU is multiplying two matrices for the nine-billionth time and nobody has ever thanked it.",
+   "Watching a loss curve is like watching paint dry, if the paint cost more than your car.",
+   "Real researchers stare at this exact curve for weeks. Then they post it like it's a baby photo.",
+   "Hear the fans? That's the sound of money turning into math.",
+   "Don't touch anything. Every great training run dies because somebody 'just tweaked one thing'.",
+   "Your power bill just became self-aware. Your AI is still working on it.",
+   "Your AI just learned what a sandwich is. It has opinions now. Bad ones.",
+   "Loss goes down, rent goes up. That's the whole AI industry, kid.",
+   "Every token it reads makes it a bit less stupid. Can't say the same for you and your phone.",
+   "Fun fact: nobody fully knows why this works. They just keep making it bigger. You're doing science.",
+   "Training is ninety percent waiting and ten percent panicking. You're in the good part.",
+   "Your AI just read a forum argument from 2009 and took a side. God help us."
+  ],
+  "trainLabel": [
+   "Bored? Phone > AI > Lab has answers that need a human to judge them. That's you. Lowest bar in history.",
+   "The reward model needs labels and you're the only human on payroll. Go pick the less stupid answer.",
+   "While it cooks: label a few answers in the Lab. That's real RLHF, humans picking the better reply. Every lab on Earth pays people to do it.",
+   "Your AI's manners are being decided right now, by whoever labels the answers. That's you. Terrifying. Go to the Lab."
   ]
  },
  "lookRoast": {

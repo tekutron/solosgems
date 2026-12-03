@@ -3659,7 +3659,7 @@ const hits = ray.intersectObjects(pickables, false);
 for (const h of hits) {
 const u = h.object.userData;
 if (u.off) continue;
-if (u.kind === "mon") { const m = mons.get(u.id); if (!m || m.dead) continue; }
+if (u.kind === "mon") { const m = mons.get(u.id); if (!m || m.dead || /^chase-/.test(m.type)) continue; } // a pursuer's sprite never eats a "run there" click
 if (u.kind === "player" && u.id === myId) continue;
 return { thing: u };
 }
@@ -4822,7 +4822,7 @@ if (me) { cam.x = me.pos.x; cam.z = me.pos.z; }
 world.step = -1;
 applyWorldState();
 paintJoy();
-if (hero && !hero.look && $("#w-look").hidden) setTimeout(() => openLook(null, true), 400);
+if (hero && !hero.look && $("#w-look").hidden) openLook(null, true); // at once, before the world takes a tap
 else if ($("#w-look").hidden) setTimeout(() => showTips(false), 1200);
 renderHud();
 $("#w-start").hidden = true;
@@ -5149,6 +5149,24 @@ row.appendChild(bt);
 }
 cd.appendChild(row);
 cd.appendChild(el("small", "w-prec-tip", `Training waits for you. In ${left} s the safe call (${(C.opts.find((o) => o.id === C.def) || {}).name || "default"}) gets made for you.`));
+run.appendChild(cd);
+}
+if (L.rl && !L.call && (L.rl.pair || L.rl.last)) {
+const R = L.rl, cd = el("div", "w-call w-rl");
+cd.innerHTML = `<b>🏷️ Label for the reward model <em>${R.n}/${R.per}</em></b>${R.last ? `<small class="${R.last.ok ? "good" : "bad"}">${R.last.ok ? "✓" : "✗"} <b>${esc(R.last.tag)}:</b> ${esc(R.last.why)}</small>` : `<small>${esc(ECON.lab.rlhfAbout || "Pick the better answer.")}</small>`}`;
+if (R.pair) {
+cd.appendChild(el("small", "w-rl-q", `Prompt: ${R.pair.p}`));
+const row = el("div", "w-call-row w-rl-row");
+for (const k of ["a", "b"]) {
+const bt = el("button", "w-btn sm", "");
+bt.type = "button";
+bt.innerHTML = `<small>${k.toUpperCase()}</small>${esc(R.pair[k])}`;
+bt.onclick = () => { bt.disabled = true; send({ t: "ai", op: "rl", pick: k }); };
+row.appendChild(bt);
+}
+cd.appendChild(row);
+cd.appendChild(el("small", "w-prec-tip", `Pick the better answer. Right: +${Math.round((R.q || 0.005) * 1000) / 10}% run quality. ${R.left} left this run.`));
+} else cd.appendChild(el("small", "w-prec-tip", `Done: ${R.ok} of ${R.n} right. That's the run's labeling budget.`));
 run.appendChild(cd);
 }
 if (L.spike) {
@@ -6014,6 +6032,8 @@ const now = performance.now();
 if (garageOpen && GRID) { const bt = GRID.calc.bott || ""; if (/HOT|overheat|cooling/i.test(bt)) return "overheat"; if (/power/i.test(bt)) return "noPower"; return Math.random() < 0.5 ? "garage" : "tip"; }
 if ((b.heat || 0) >= ECON.heat.drone) return "heatHigh";
 if ((b.heat || 0) >= ECON.heat.drone * 0.6 && Math.random() < 0.5) return "heatUp";
+const RL = b.lab;
+if (RL && (RL.cur || RL.job)) return RL.cur && RL.rl && RL.rl.pair && Math.random() < 0.4 ? "trainLabel" : "train";
 if (now - lastActivity > 30000) return "idle";
 if (stashN(b) > 0 && Math.random() < 0.35) return "carrying";
 if (hero.gold < 12 && !stashN(b)) return "broke";
@@ -6026,7 +6046,8 @@ if (now - lastEar < nextYap) return;
 const yk = yapKind();
 if (eggHeraldMaybe(false) || (yk === "tip" && eggLifeTip())) { nextYap = (earMode === "chatty" ? 6000 + Math.random() * 7000 : 11000 + Math.random() * 12000); return; }
 chatter(yk, 1, true);
-nextYap = (earMode === "chatty" ? 6000 + Math.random() * 7000 : 11000 + Math.random() * 12000);
+// during a run the Herald comments on the run, and less often: waiting isn't idling
+nextYap = (earMode === "chatty" ? 6000 + Math.random() * 7000 : 11000 + Math.random() * 12000) * (yk === "train" || yk === "trainLabel" ? 2.5 : 1);
 }, 3000);
 
 // ---------- garage: the grid builder ----------
@@ -6851,7 +6872,7 @@ if (lab && lab.deliver) { const D = lab.deliver, left = Math.round((D.until - Da
 if (lab && LM && lab.call && lab.cur) return { x: null, text: `⚖️ ${lab.call.title}: your call (tap)`, side: false, phone: "ai", sub: "lab" };
 if (lab && LM && lab.spike && lab.cur) return { x: null, text: "⚠ Loss spike! Tap to roll back to a checkpoint", side: false, phone: "ai", sub: "lab" };
 if (lab && LM && (lab.got || []).length) {
-if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "lab" }; }
+if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%${lab.rl && lab.rl.pair ? ` · 🏷️ ${lab.rl.left} answers to judge (tap)` : ""}`, side: false, phone: "ai", sub: "lab" }; }
 if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract: ${t.title} ${Math.round((lab.job.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "jobs" }; }
 const ready = (lab.offers || []).filter((o) => !o.why);
 const nx = LM.find((m) => !(lab.got || []).includes(m.id));
