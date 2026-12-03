@@ -54,7 +54,7 @@ let renderer, scene, camera, groundMesh, waterTex, clock, moon, composer = null,
 const pickables = [];
 const cam = { yaw: Math.PI * 0.25, pitch: 0.78, dist: 15, x: 0, z: 0 };
 // ?dbg exposes a few handles for testing the scene from the console.
-if (params.has("dbg")) window.__w = { cam, get world() { return world; }, get hero() { return hero; }, set hero(h) { hero = h; }, get apply() { return applyWorldState; } };
+if (params.has("dbg")) window.__w = { cam, get world() { return world; }, get hero() { return hero; }, set hero(h) { hero = h; }, get apply() { return applyWorldState; }, send: (m) => send(m), get grid() { return GRID; }, get players() { return players; }, get myId() { return myId; } };
 const gradTex = (() => {
 const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 t.minFilter = t.magFilter = THREE.NearestFilter;
@@ -4174,8 +4174,9 @@ closeDlg();
 const d = gDims();
 gcan.width = d.cw;
 gcan.height = d.ch;
-gFit();
 renderGarageUi();
+gFit();
+requestAnimationFrame(gFit);
 if (!(store.get("octane-garage-seen"))) { store.set("octane-garage-seen", "1"); chatter("garage", 1, true); }
 requestAnimationFrame(gLoop);
 }
@@ -4189,10 +4190,11 @@ if (tell) send({ t: "g", op: "leave" });
 $("#w-g-x").addEventListener("click", () => closeGarage(true));
 $("#w-g-heat").addEventListener("click", () => { GS.heat = !GS.heat; $("#w-g-heat").classList.toggle("on", GS.heat); });
 window.addEventListener("resize", () => { if (garageOpen) gFit(); });
+if (window.ResizeObserver) new ResizeObserver(() => { if (garageOpen) gFit(); }).observe($("#w-g-stage"));
 function gFit() {
 const st = $("#w-g-stage").getBoundingClientRect();
 const d = gDims();
-const k = Math.max(1, Math.min((st.width - 8) / d.cw, (st.height - 8) / d.ch));
+const k = Math.max(0.5, Math.min((st.width - 8) / d.cw, (st.height - 8) / d.ch));
 gcan.style.width = Math.floor(d.cw * k) + "px";
 gcan.style.height = Math.floor(d.ch * k) + "px";
 }
