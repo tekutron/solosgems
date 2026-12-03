@@ -4310,7 +4310,7 @@ const d = gDims();
 const px = ((ev.clientX - r.left) / r.width) * d.cw, py = ((ev.clientY - r.top) / r.height) * d.ch;
 // items stand up out of their tile: test the tall ones first, front row first
 if (!GS.sel && GRID) {
-for (const it of [...G.items].sort((u, v) => v.y - u.y)) {
+for (const it of [...GRID.items].sort((u, v) => v.y - u.y)) {
 const x0 = PADX + it.x * CW, y1 = TOPY + (it.y + 1) * CD;
 const hgt = gH(it.k);
 if (px >= x0 && px < x0 + CW && py >= y1 - hgt - 4 && py < y1) return [it.x, it.y];
@@ -4413,7 +4413,7 @@ X.fillRect(PADX + hv[0] * CW, TOPY + hv[1] * CD, CW - 1, CD - 1);
 if (dd.range) { X.strokeStyle = "#22e8ff"; X.setLineDash([2, 2]); X.strokeRect(PADX + (hv[0] - dd.range) * CW + 0.5, TOPY + (hv[1] - dd.range) * CD + 0.5, (dd.range * 2 + 1) * CW - 1, (dd.range * 2 + 1) * CD - 1); X.setLineDash([]); }
 }
 // items, back row first
-const items = [...G.items].sort((u, v) => u.y - v.y || u.x - v.x);
+const items = [...GRID.items].sort((u, v) => u.y - v.y || u.x - v.x);
 for (const it of items) gDrawItem(it, t, c);
 if (hv && GS.sel && !gItemAt(hv[0], hv[1])) { X.globalAlpha = 0.5 + Math.sin(t * 8) * 0.15; gDrawItem({ k: GS.sel, x: hv[0], y: hv[1], id: -1 }, t, c); X.globalAlpha = 1; }
 if (GS.item != null) { const it = GRID.items.find((i) => i.id === GS.item); if (it) { X.strokeStyle = "#ff2ec4"; X.lineWidth = 1; X.strokeRect(PADX + it.x * CW + 0.5, TOPY + it.y * CD + 0.5, CW - 2, CD - 2); } }
