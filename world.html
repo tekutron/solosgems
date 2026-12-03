@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=7aad41b2">
+<link rel="stylesheet" href="world.css?v=ff2a4a00">
 </head>
 <body>
 <div id="w-root">
@@ -43,8 +43,13 @@
     </div>
     <label class="w-set-vol">Herald <select id="w-ear"><option value="chatty">Chatty</option><option value="normal">Normal</option><option value="off">Shut up</option></select></label>
     <label class="w-set-vol">Volume <input type="range" id="w-vol" min="0" max="100" value="35"></label>
+    <label class="w-set-vol">Music <input type="range" id="w-vol-music" min="0" max="100" value="50"></label>
+    <label class="w-set-vol">SFX <input type="range" id="w-vol-sfx" min="0" max="100" value="80"></label>
+    <label class="w-set-vol">Voices <input type="range" id="w-vol-voice" min="0" max="100" value="90"></label>
+    <label class="w-set-vol">Speech <select id="w-voicemode"><option value="key">Key lines</option><option value="all">Every line</option><option value="off">Text only</option></select></label>
+    <div class="w-set-np" id="w-np"></div>
     <div class="w-set-row"><button type="button" id="w-tips-again">Show the tips again</button><button type="button" id="w-look-again">Change your look</button></div>
-    <p>WASD move &middot; Q/E turn &middot; M map &middot; 1-4 skills &middot; Enter chat</p>
+    <p>WASD move &middot; Q/E turn &middot; M map &middot; R or [ ] radio (driving) &middot; Enter chat</p>
   </div>
   <div id="w-track" hidden><i id="w-track-arrow">&#10148;</i><span id="w-track-text"></span><b id="w-track-dist"></b></div>
   <div id="w-edge" hidden>&#10148;</div>
@@ -52,6 +57,7 @@
   <div id="w-tips" hidden></div>
   <div id="w-joy" hidden><i id="w-joy-knob"></i></div>
   <div id="w-narr" aria-live="polite" hidden></div>
+  <div id="w-radio" hidden><button type="button" id="w-radio-prev" aria-label="Previous station">&#9664;</button><div><b id="w-radio-name">RADIO</b><small id="w-radio-now"></small></div><button type="button" id="w-radio-next" aria-label="Next station">&#9654;</button></div>
   <div id="w-hover" hidden></div>
   <div id="w-mapbox">
     <canvas id="w-mini" width="150" height="150" title="Minimap: tap to walk"></canvas>
@@ -224,6 +230,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=3f349cfb" defer></script>
+<script src="world-audio.js?v=2484e528" defer></script>
+<script src="world.js?v=90373f63" defer></script>
 </body>
 </html>

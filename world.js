@@ -4305,7 +4305,9 @@ box.appendChild(d);
 }
 let activeTab = null;
 function setTab(name) {
+const wasTab = activeTab;
 activeTab = name && activeTab !== name ? name : null;
+if (typeof snd !== "undefined" && wasTab !== activeTab) snd.fx(activeTab ? "tabOpen" : "tabClose", { gap: 150 });
 document.querySelectorAll(".w-tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === activeTab); if (b.dataset.tab === activeTab) b.classList.remove("ping"); });
 document.querySelectorAll(".w-pane-body").forEach((p) => { p.hidden = p.dataset.pane !== activeTab; });
 $("#w-pop").hidden = !activeTab;
@@ -4324,6 +4326,7 @@ setTimeout(() => d.remove(), 1800);
 }
 let toastT = 0;
 function showToast(text) {
+if (typeof snd !== "undefined") snd.fx("blip", { gap: 400 });
 const t = $("#w-toast");
 t.textContent = text;
 t.hidden = false;
@@ -4368,7 +4371,12 @@ return url;
 }
 let dlgNpc = null;
 function openDlg(m) {
+const fresh = dlgNpc !== m.npc || $("#w-dlg").hidden;
 dlgNpc = m.npc;
+if (!String(m.npc || "").startsWith("cl:") || fresh) {
+const say = OA && OA.voiceMode === "all" ? m.text : fresh && !/\d/.test(m.text || "") ? m.text : "";
+if (say || fresh) npcVoice(m.npc, say.length < 240 ? say : "", m.buyer, { greet: fresh });
+}
 $("#w-dlg").hidden = false;
 const img = $("#w-dlg-img");
 const pic = npcPortrait(m.npc);
@@ -4388,7 +4396,7 @@ b.type = "button";
 b.addEventListener("click", () => {
 if (o.id === "ask") { $("#w-dlg-form").hidden = false; $("#w-dlg-input").focus(); return; }
 if (o.fn) return o.fn();
-if (o.id === "bye") { if (!String(dlgNpc || "").startsWith("cl:")) send({ t: "opt", npc: dlgNpc, opt: "bye" }); return closeDlg(); }
+if (o.id === "bye") { if (OA && OA.G && Math.random() < 0.3) { const who = voiceFor(dlgNpc, m.buyer), cp = OA.catchphrase(who, Math.random() < 0.4), e = npcs.get(String(dlgNpc)); if (cp && who !== "herald") { if (e) bubble(e, cp, true); if (OA.voiceMode !== "off") OA.speak(who, cp); } } if (!String(dlgNpc || "").startsWith("cl:")) send({ t: "opt", npc: dlgNpc, opt: "bye" }); return closeDlg(); }
 send({ t: "opt", npc: dlgNpc, opt: o.id });
 });
 box.appendChild(b);
@@ -4410,6 +4418,7 @@ $("#w-dlg-text").classList.add("typing");
 });
 let winMode = null;
 function openWin(title, mode, body) {
+if ($("#w-win").hidden && typeof snd !== "undefined") snd.fx("tabOpen", { gap: 150 });
 winMode = mode;
 $("#w-win-title").textContent = title;
 const b = $("#w-win-body");
@@ -4423,6 +4432,7 @@ function renderInvIfHero() { if (hero) renderInv(); }
 function closeWin() {
 if ($("#w-win").hidden) return;
 $("#w-win").hidden = true;
+snd.fx("tabClose", { gap: 150 });
 if (winMode === "shop" || winMode === "bank") send({ t: "close" });
 winMode = null;
 renderInvIfHero();
@@ -4520,7 +4530,9 @@ const line = (list.length ? list : LOOT.chatter[kind])[Math.floor(Math.random() 
 lastLines.push(line);
 if (lastLines.length > 12) lastLines.shift();
 earLine(line);
+heraldVoice(line, kind);
 if (ROAST_SEV[kind]) roastSfx(ROAST_SEV[kind]);
+if (kind === "firstDeal" || kind === "firstRack" || kind === "firstOnline" || kind === "firstScav") snd.fx("milestone");
 }
 // how hard each kind of roast lands: 1 a jab, 2 a burn, 3 a total wipeout
 const ROAST_SEV = { idle: 1, wall: 1, walk: 1, carrying: 1, noPower: 1, heatUp: 1, miss: 1, burn: 1, haggleFail: 2, badDeal: 2, broke: 2, overheat: 2, heatHigh: 2, crewSloppy: 2, patrol: 2, look: 1, lookDone: 2, contractFail: 3, busted: 3 };
@@ -4534,7 +4546,10 @@ const pool = sev >= 3 ? ["airhorn", "micdrop", "laugh", "trombone"] : sev === 2 
 const opts = pool.filter((k) => k !== lastRoastKind);
 const k = opts[Math.floor(Math.random() * opts.length)];
 lastRoastKind = k;
-snd.roast(k);
+// the signature futuristic sting every time; a classic stinger on top now and then
+if (OA) OA.roastSting(sev);
+if (Math.random() < 0.4) snd.roast(k);
+if (sev >= 3 && Math.random() < 0.3) setTimeout(() => holdMyBeer("roast"), 4200);
 const n = $("#w-narr");
 if (!n.hidden && n.classList.contains("ear")) n.insertAdjacentHTML("beforeend", ` <i class="w-sfxtag">${SFX_WORD[k]}</i>`);
 }
@@ -4580,6 +4595,7 @@ narrTimer = setTimeout(() => { n.hidden = true; n.classList.remove("ai"); }, Mat
 
 // ---------- network ----------
 function send(m) {
+if (m && typeof RECKLESS === "function" && RECKLESS(m)) holdMyBeer("reckless");
 if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
 }
 function connect() {
@@ -4619,6 +4635,7 @@ NEWS = m.news || [];
 if (m.now) clockOff = m.now - Date.now();
 allTags();
 send({ t: "pref", ear: earMode });
+if (!loginBeer) { loginBeer = true; let tries = 0; const lb = setInterval(() => { if (OA && OA.G && OA.G.ctx.state === "running") { clearInterval(lb); setTimeout(() => holdMyBeer("login", true), 3500); } else if (++tries > 120) clearInterval(lb); }, 1000); }
 const me = players.get(myId);
 if (me) { cam.x = me.pos.x; cam.z = me.pos.z; }
 world.step = -1;
@@ -4670,6 +4687,7 @@ case "leave": removePlayer(m.id); updateOnline(); return;
 case "me": {
 const prev = hero;
 hero = m.hero;
+if (prev && prev.biz && hero.biz && (hero.biz.tut || 0) > (prev.biz.tut || 0)) snd.fx("tutorial");
 renderHud();
 allTags();
 eggTabSync();
@@ -4684,15 +4702,15 @@ if (me) { me.hp = hero.hp; me.max = hero.max; }
 return;
 }
 case "bz":
-if (hero && hero.biz) { hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; if (hero.biz.lab) { const HL = hero.biz.lab, key = () => HL.cur + "|" + (HL.why || "") + "|" + (HL.job ? HL.job.tpl + (HL.job.why || "") : ""); const was = key(); if (m.lab) Object.assign(HL, m.lab); else { HL.cur = ""; HL.why = ""; HL.ft = false; } HL.job = m.job || null; labTick(was !== key()); } renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
+if (hero && hero.biz) { { const h0 = hero.biz.heat || 0; for (const th of [60, 80]) if (h0 < th && m.heat >= th) snd.fx("heat", { gap: 3000 }); } hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; if (hero.biz.lab) { const HL = hero.biz.lab, key = () => HL.cur + "|" + (HL.why || "") + "|" + (HL.job ? HL.job.tpl + (HL.job.why || "") : ""); const was = key(); if (m.lab) Object.assign(HL, m.lab); else { HL.cur = ""; HL.why = ""; HL.ft = false; } HL.job = m.job || null; labTick(was !== key()); } renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
 return;
 case "want":
 if (m.p) WANTS[m.id] = [m.p, m.n]; else delete WANTS[m.id];
 wantTag(m.id);
 return;
 case "supply": openSupply(m); chatter("shop", 0.4); return;
-case "bought": snd.chime(); chatter("buy", 0.35); return;
-case "deal": snd.chime(); if (m.bad && !m.first) chatter("badDeal", 1, true); else chatter(m.first ? "firstDeal" : "deal", m.first ? 1 : 0.6, !!m.first); { const me = players.get(myId); if (me) floaty(me, "+" + money(m.cash), "ok"); } return;
+case "bought": snd.fx("buy"); chatter("buy", 0.35); return;
+case "deal": snd.fx("cash"); if (m.bad && !m.first) chatter("badDeal", 1, true); else chatter(m.first ? "firstDeal" : "deal", m.first ? 1 : 0.6, !!m.first); { const me = players.get(myId); if (me) floaty(me, "+" + money(m.cash), "ok"); } return;
 case "heat": { const me = players.get(myId); if (me && m.n >= 1) floaty(me, `+${m.n} Heat (${m.why})`, "no"); if (m.crew && /sloppy/.test(m.why)) chatter("crewSloppy", 0.7, true); else if (m.n >= 3) chatter("heatUp", 0.3); return; }
 case "parts": {
 const names = m.got.map((id) => ECON.parts[id] ? ECON.parts[id].icon + " " + ECON.parts[id].name : id);
@@ -4700,12 +4718,12 @@ showToast("Parts: " + names.join(", "));
 pingTab("phone");
 const rare = m.got.some((id) => ECON.parts[id] && RAR.indexOf(ECON.parts[id].rarity) >= 2);
 if (m.why === "starter") chatter("firstScav", 1, true); else chatter(rare ? "scavRare" : m.why === "drone" ? "droneKill" : "scavGot", rare ? 1 : 0.5, rare);
-snd.chime();
+snd.fx(rare ? "unlock" : "chime");
 return;
 }
 case "grid": onGrid(m); return;
 case "gclose": closeGarage(false); return;
-case "gerr": GS.err = m.text; GS.errT = performance.now(); snd.bonk(); if (garageOpen) renderGarageUi(); else game(m.text); return;
+case "gerr": GS.err = m.text; GS.errT = performance.now(); snd.fx("error"); if (garageOpen) renderGarageUi(); else game(m.text); return;
 case "gfx": {
 if (!garageOpen) return;
 const px = PADX + m.x * CW + CW / 2, py = TOPY + (m.y + 1) * CD - 10;
@@ -4713,31 +4731,31 @@ gPuff(px, py, m.op === "del" ? "#888" : "#ffd23f", 14, 0.6);
 if (m.op === "place") { snd.poof(); GS.sel = m.k === "rack" ? null : GS.sel; chatter(GRID && !GRID.items.some((i) => i.k === "rack") && m.k === "rack" ? "firstRack" : "build", m.k === "rack" ? 0.8 : 0.25); }
 return;
 }
-case "jobdone": { const t = labJob(m.tpl); if (m.deliver) dropWalker(); burst2(`+${money(m.pay)}`); showToast(`💼 Contract done${t ? `: ${t.title}` : ""}. +${money(m.pay)}${m.heat > 0 ? `, +${m.heat} Heat` : m.heat < 0 ? `, ${m.heat} Heat` : ""}. Rating ${STARS(m.rep)}`); snd.chime(); if (activeTab === "phone") renderPhone(); return; }
+case "jobdone": { const t = labJob(m.tpl); if (m.deliver) dropWalker(); burst2(`+${money(m.pay)}`); showToast(`💼 Contract done${t ? `: ${t.title}` : ""}. +${money(m.pay)}${m.heat > 0 ? `, +${m.heat} Heat` : m.heat < 0 ? `, ${m.heat} Heat` : ""}. Rating ${STARS(m.rep)}`); snd.fx("contract"); if (activeTab === "phone") renderPhone(); return; }
 case "jobfail": { const t = labJob(m.tpl); burst2("HALLUCINATED"); setTimeout(() => chatter("contractFail", 1, true), 1800); showToast(`🫠 ${t ? t.client : "The client"} isn't paying: your AI ${m.oops}. Rating ${STARS(m.rep)}`); if (activeTab === "phone") renderPhone(); return; }
 case "call": {
-snd.chime();
+snd.fx("ring");
 if (clientWalkUp(m)) showToast(`🚶 ${m.client} is walking over: "${m.title}" for ${money(m.pay)}.`);
 else showToast(`📞 ${m.client} is calling: "${m.title}" for ${money(m.pay)}.${m.ok ? " Phone > AI > Contracts." : " Your AI can't do it yet."}`);
 if (m.ok) pingTab("phone");
 return;
 }
-case "enc": if (m.open || enc) { if (m.open && enc) enc.ch = null; openEnc(m); } return;
+case "enc": if (m.open && !enc && OA && OA.G) setTimeout(() => { if (OA.voiceMode !== "off") OA.speak("drone", OA.catchphrase("drone", Math.random() < 0.4)); }, 600); if (m.open || enc) { if (m.open && enc) enc.ch = null; openEnc(m); } return;
 case "encend": endEnc(m); return;
 case "finale": openFinale(m); return;
-case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.bench ? `📊 ${m.bench}. ` : ""}+${money(m.reward)}, rent now ×${m.serve}.`); snd.chime(); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
-case "online": chatter(bizOf() && bizOf().ms && bizOf().ms.online ? "rackOnline" : "firstOnline", 1, true); burst2("COMPUTE ONLINE!"); return;
-case "patrol": chatter("patrol", 1, true); shakeCam(0.25); snd.hit(true); return;
+case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.bench ? `📊 ${m.bench}. ` : ""}+${money(m.reward)}, rent now ×${m.serve}.`); snd.fx("trained"); setTimeout(() => holdMyBeer("milestone"), 2600); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
+case "online": chatter(bizOf() && bizOf().ms && bizOf().ms.online ? "rackOnline" : "firstOnline", 1, true); burst2("COMPUTE ONLINE!"); snd.fx("milestone"); return;
+case "patrol": chatter("patrol", 1, true); shakeCam(0.25); snd.fx("heat"); return;
 case "busted": chatter("busted", 1, true); showToast(`BUSTED: -${money(m.cash)}, -${m.units} units`); return;
-case "buzz": showToast("📱 Bzzt! New order: " + m.title); pingTab("phone"); snd.chime(); chatter("order", 0.6); return;
+case "buzz": showToast("📱 Bzzt! New order: " + m.title); pingTab("phone"); snd.fx("ring"); chatter("order", 0.6); return;
 case "news": NEWS = m.list || []; if (activeTab === "phone") renderPhone(); return;
 case "aityping": return;
-case "aierr": showToast(m.text); return;
+case "aierr": showToast(m.text); snd.fx("error"); return;
 case "monadd": { const [id, type, x, y, hp, max, dead] = m.m; addMon(id, type, x, y, hp, max, dead); return; }
 case "mondel": removeMon(m.id); return;
 case "msg":
 if (m.k === "ai") { aiLog.push({ text: m.text }); if (aiLog.length > 30) aiLog.shift(); aiSay(m.name, m.text); if (activeTab === "phone") renderPhone(); return; }
-if (m.k === "ear") { earLine(m.text, true); if (m.ai && Math.random() < 0.6) roastSfx(1); }
+if (m.k === "ear") { earLine(m.text, true); heraldVoice(m.text, null, !!m.ai); if (m.ai && Math.random() < 0.6) roastSfx(1); }
 else if (m.k === "herald") narrate(m.text);
 else addLog(m.k === "quest" ? "quest" : "game", esc(m.text));
 return;
@@ -4752,7 +4770,7 @@ return;
 }
 case "say": {
 const npc = npcs.get(String(m.id).replace(/^n:/, ""));
-if (npc) { bubble(npc, m.text, true); if (m.s && npc.bubble) npc.bubble.classList.add("sincere"); if (m.face != null && !npc.goal) npc.face = m.face; }
+if (npc) { bubble(npc, m.text, true); if (m.s && npc.bubble) npc.bubble.classList.add("sincere"); if (m.face != null && !npc.goal) npc.face = m.face; const dx = npc.obj.position.x - cam.x, dz = npc.obj.position.z - cam.z, d = Math.hypot(dx, dz); if (OA && d < 16) OA.babble(String(m.id), Math.min(24, Math.ceil(m.text.length / 5)), Math.max(-1, Math.min(1, dx / 8)), Math.min(0.9, d / 18)); }
 return;
 }
 case "sfx": burst(m.x, m.y, m.text, m.kind); return;
@@ -4777,7 +4795,7 @@ return;
 }
 case "dlg": openDlg(m); return;
 case "npcsay": {
-if (dlgNpc === m.npc) { const t = $("#w-dlg-text"); t.classList.remove("typing"); t.textContent = m.text; }
+if (dlgNpc === m.npc) { const t = $("#w-dlg-text"); t.classList.remove("typing"); t.textContent = m.text; if (m.text && m.text.length < 200) npcVoice(m.npc, m.text); }
 addLog("npc", `<b>${esc(m.name)}:</b> ${esc(m.text)}`);
 const npc = npcs.get(m.npc);
 if (npc) bubble(npc, m.text.slice(0, 90), true);
@@ -4796,7 +4814,7 @@ case "kicked": wantClose = true; game(m.why); return;
 case "pong": return;
 }
 }
-let totalOnline = 0;
+let totalOnline = 0, loginBeer = false;
 function updateOnline() {
 online = players.size;
 $("#w-online").textContent = `${online} nearby${totalOnline > online ? ` · ${totalOnline} online` : ""}`;
@@ -5424,6 +5442,7 @@ if (good) snd.chime(); else snd.bonk();
 // ---------- the finale and New Game+ ----------
 function openFinale(m) {
 closeDlg(); closeWin(); setTab(null);
+setTimeout(() => holdMyBeer("finale", true), 1200);
 if (garageOpen) closeGarage(true);
 const box = $("#w-fin");
 box.hidden = false;
@@ -6539,170 +6558,175 @@ if (!e.target.closest("#w-more-btn")) $("#w-more").hidden = true;
 if (e.target.closest("button")) snd.click();
 });
 
-// ---------- sound: everything synthesized with WebAudio ----------
+// ---------- sound: world-audio.js (OctAudio) does the synthesis; this is the game's side ----------
+const OA = window.OctAudio || null;
 const snd = (() => {
-const VKEY = "herald-world-vol";
-let ac = null, master = null, noise = null, amb = {}, vol = store.get(VKEY) != null ? +store.get(VKEY) : 0.35, lastEvt = 0, stepT = 0, eng = null;
-const ok = () => ac && vol > 0;
+const V = OA ? OA.vols : { master: 0 };
+const ok = () => OA && OA.on();
+const fx = (k, o) => { if (ok()) OA.sfx(k, o); };
+let packLoaded = false;
 function wake() {
-if (ac) { if (ac.state === "suspended") ac.resume(); return; }
-const AC = window.AudioContext || window.webkitAudioContext;
-if (!AC) return;
-ac = new AC();
-master = ac.createGain();
-master.gain.value = vol;
-master.connect(ac.destination);
-noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-const d = noise.getChannelData(0);
-for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+if (!OA) return;
+const first = !OA.G;
+OA.wake();
+if (first) {
+paintVol();
+if (!packLoaded) { packLoaded = true; fetch("/data/world-audio.json").then((r) => r.json()).then((j) => { OA.setPack(j); }).catch(() => {}); }
 }
-function src() { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; return s; }
-function env(node, a, peak, dec, at) {
-const g = ac.createGain();
-const t = at || ac.currentTime;
-g.gain.setValueAtTime(0.0001, t);
-g.gain.exponentialRampToValueAtTime(peak, t + a);
-g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
-node.connect(g);
-g.connect(master);
-return g;
 }
-function tone(type, f, peak, dec, f2) {
-if (!ok()) return;
-const o = ac.createOscillator();
-o.type = type;
-o.frequency.value = f;
-if (f2) o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dec);
-env(o, 0.005, peak, dec);
-o.start();
-o.stop(ac.currentTime + dec + 0.05);
-}
-function burst(fType, f, q, peak, dec) {
-if (!ok()) return;
-const s = src(), b = ac.createBiquadFilter();
-b.type = fType; b.frequency.value = f; b.Q.value = q || 1;
-s.connect(b);
-env(b, 0.003, peak, dec);
-s.start(ac.currentTime, Math.random());
-s.stop(ac.currentTime + dec + 0.05);
-}
-// one looping bed per district, crossfaded by gain
-function bed(c) {
-if (amb[c]) return amb[c];
-const g = ac.createGain();
-g.gain.value = 0;
-g.connect(master);
-const add = (n) => { n.connect(g); if (n.start) n.start(); return n; };
-const nf = (type, f, q, gain) => { const s = src(), b = ac.createBiquadFilter(), k = ac.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q || 0.7; k.gain.value = gain; s.connect(b); b.connect(k); k.connect(g); s.start(0, Math.random()); return b; };
-const osc = (type, f, gain) => { const o = ac.createOscillator(), k = ac.createGain(); o.type = type; o.frequency.value = f; k.gain.value = gain; o.connect(k); k.connect(g); o.start(); return o; };
-if (c === "m") { osc("sawtooth", 55, 0.02); osc("sawtooth", 55.6, 0.02); nf("bandpass", 700, 0.6, 0.05); nf("lowpass", 200, 0.7, 0.12); }
-else if (c === "s") { nf("lowpass", 500, 0.7, 0.16); nf("bandpass", 2500, 2, 0.02); }
-else if (c === "y") { nf("lowpass", 350, 0.7, 0.18); osc("triangle", 41, 0.03); }
-else if (c === "c") { osc("sine", 7800, 0.006); osc("sine", 120, 0.04); nf("bandpass", 1800, 1.2, 0.05); }
-else if (c === "w") { nf("lowpass", 260, 0.7, 0.22); }
-else { osc("triangle", 220, 0.012); osc("triangle", 277, 0.01); osc("triangle", 330, 0.008); nf("lowpass", 300, 0.7, 0.05); }
-amb[c] = g;
-return g;
-}
+let sceneT = 0, crowdT = 0, crowd = 0, walkers = [], neonNear = 0;
 function step(dt, district, moving, driving) {
-if (!ok()) return;
-for (const c of "mcsywp") {
-const want = c === district ? 1 : 0;
-if (!amb[c] && !want) continue;
-const g = bed(c);
-g.gain.value += (want - g.gain.value) * Math.min(1, dt * 1.2);
+if (!OA || !OA.G) return;
+sceneT -= dt;
+if (sceneT <= 0) {
+sceneT = 0.5;
+OA.scene({ district, garage: garageOpen, driving, finale: !$("#w-fin").hidden, chase: false, casino: false });
+$("#w-radio").hidden = !driving || !ok();
 }
-// little events on top of the bed
-const now = ac.currentTime;
-if (now - lastEvt > 0.35 && Math.random() < 0.25) {
-lastEvt = now;
-if (district === "s" && Math.random() < 0.6) tone("sine", 1200 + Math.random() * 900, 0.05, 0.12, 700);
-else if (district === "y" && Math.random() < 0.4) { burst("bandpass", 1800 + Math.random() * 2500, 14, 0.08, 0.35); tone("square", 180 + Math.random() * 300, 0.012, 0.2); }
-else if (district === "m" && Math.random() < 0.2) tone("square", [523, 659, 784, 880][Math.floor(Math.random() * 4)], 0.01, 0.08);
-else if (district === "c" && Math.random() < 0.15) tone("sine", 3000 + Math.random() * 2000, 0.008, 0.25);
-else if (district === "w" && Math.random() < 0.05) burst("lowpass", 120, 0.7, 0.12, 1.4);
+// who's around: crowd murmur, passerby footsteps, neon buzz (refreshed 4x a second)
+crowdT -= dt;
+if (crowdT <= 0) {
+crowdT = 0.25;
+let n = 0;
+walkers = [];
+const yaw = cam.yaw || 0, cx = Math.cos(yaw), sz = Math.sin(yaw);
+for (const e of npcs.values()) {
+const dx = e.obj.position.x - cam.x, dz = e.obj.position.z - cam.z, d = Math.hypot(dx, dz);
+if (d < 14) n++;
+if (d < 6 && e.goal) walkers.push({ pan: Math.max(-1, Math.min(1, (dx * cx - dz * sz) / 6)), dist: d });
 }
-// footsteps, or an engine when driving
-stepT -= dt;
-if (moving && !driving && stepT <= 0) { stepT = 0.26; burst("lowpass", 700 + Math.random() * 300, 1, 0.07, 0.06); }
-if (driving && !eng) {
-eng = ac.createOscillator(); eng.type = "sawtooth"; eng.frequency.value = 52;
-const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 380;
-const g = ac.createGain(); g.gain.value = 0.06;
-const lfo = ac.createOscillator(); lfo.frequency.value = 9; const lg = ac.createGain(); lg.gain.value = 8; lfo.connect(lg); lg.connect(eng.frequency); lfo.start();
-eng.connect(f); f.connect(g); g.connect(master); eng.start();
-eng.userData = { g, lfo };
-} else if (!driving && eng) { eng.stop(); eng.userData.lfo.stop(); eng = null; }
-if (eng) eng.frequency.value = moving ? 78 : 50;
+for (const p of peds) { if (p.g && Math.hypot(p.g.position.x - cam.x, p.g.position.z - cam.z) < 14) n += 0.6; }
+crowd = Math.min(1, n / 9);
+neonNear = 0;
+for (const sgn of (MAP && MAP.neon) || []) neonNear = Math.max(neonNear, 1 - Math.hypot(sgn.x - cam.x, sgn.y - cam.z) / 7);
 }
-function setVol(v) {
-vol = Math.max(0, Math.min(1, v));
-store.set(VKEY, String(vol));
-if (master) master.gain.value = vol;
+OA.tick(dt, { district, moving, driving, rain: atmo.rain > 0.3, crowd, walkers: walkers.slice(0, 2), neon: neonNear, inside: garageOpen });
+}
+function paintVol() {
+const vol = V.master;
 const b = $("#w-snd");
 b.querySelector("span").textContent = vol > 0 ? "🔊" : "🔇";
 b.title = vol > 0 ? "Sound on. Tap to mute." : "Muted. Tap for sound.";
 $("#w-vol").value = Math.round(vol * 100);
+$("#w-vol-music").value = Math.round(V.music * 100);
+$("#w-vol-sfx").value = Math.round(V.sfx * 100);
+$("#w-vol-voice").value = Math.round(V.voice * 100);
+$("#w-voicemode").value = OA ? OA.voiceMode : "off";
 }
-// ---- roast stingers, all synthesized ----
-function at(dt) { return ac.currentTime + dt; }
-function note(type, f, t0, dur, peak, opt) {
-const o = ac.createOscillator(), g = ac.createGain();
-o.type = type; o.frequency.setValueAtTime(f, t0);
-if (opt && opt.to) o.frequency.exponentialRampToValueAtTime(opt.to, t0 + dur);
-if (opt && opt.vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = opt.vib; lg.gain.value = f * 0.03; l.connect(lg); lg.connect(o.frequency); l.start(t0); l.stop(t0 + dur + 0.1); }
-let node = o;
-if (opt && opt.lp) { const b = ac.createBiquadFilter(); b.type = "lowpass"; b.frequency.setValueAtTime(opt.lp, t0); if (opt.lp2) b.frequency.linearRampToValueAtTime(opt.lp2, t0 + dur); b.Q.value = opt.q || 1; o.connect(b); node = b; }
-if (opt && opt.bp) { const b = ac.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = opt.bp; b.Q.value = opt.q || 4; node.connect(b); node = b; }
-const a = (opt && opt.a) || 0.01;
-g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.setValueAtTime(peak, t0 + Math.max(a, dur - 0.06)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.05);
-node.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.1);
-}
-function hiss(t0, dur, peak, type, f, q, f2) {
-const s = src(), b = ac.createBiquadFilter(), g = ac.createGain();
-b.type = type; b.frequency.setValueAtTime(f, t0); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t0 + dur); b.Q.value = q || 1;
-g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-s.connect(b); b.connect(g); g.connect(master); s.start(t0, Math.random()); s.stop(t0 + dur + 0.05);
-return g;
-}
-const ROAST = {
-// ba-dum-tss: two toms and a crash
-rimshot: () => { note("sine", 190, at(0), 0.16, 0.5, { to: 110 }); hiss(at(0), 0.05, 0.25, "bandpass", 1800, 2); note("sine", 150, at(0.16), 0.16, 0.5, { to: 85 }); hiss(at(0.16), 0.05, 0.22, "bandpass", 1500, 2); hiss(at(0.36), 0.9, 0.28, "highpass", 6500, 0.7); hiss(at(0.36), 0.25, 0.18, "bandpass", 9000, 3); },
-// wah wah wah waaaah
-trombone: () => { [293.7, 277.2, 261.6].forEach((f, i) => note("sawtooth", f, at(i * 0.38), 0.34, 0.18, { lp: 500, lp2: 1400, q: 3, a: 0.04 })); note("sawtooth", 246.9, at(1.14), 1.0, 0.18, { lp: 1400, lp2: 400, q: 3, a: 0.04, vib: 6, to: 233 }); },
-// stadium air horn: three stabs of a detuned square chord
-airhorn: () => { for (const [t0, d] of [[0, 0.16], [0.22, 0.16], [0.44, 0.6]]) for (const f of [415, 420, 523, 528]) note("sawtooth", f, at(t0), d, 0.07, { lp: 3200, a: 0.006 }); },
-// vinyl scratch: a pitch-swept buzz through a moving bandpass, twice
-scratch: () => { for (const t0 of [0, 0.2]) { note("sawtooth", 180, at(t0), 0.09, 0.16, { to: 900, lp: 2500 }); note("sawtooth", 900, at(t0 + 0.09), 0.09, 0.16, { to: 150, lp: 2500 }); hiss(at(t0), 0.18, 0.18, "bandpass", 600, 3, 3000); } },
-// a crowd going "ooooh": many voices, an "oo" formant, sliding down
-ooh: () => { for (let i = 0; i < 9; i++) { const f = 190 + Math.random() * 120; note(i % 2 ? "sawtooth" : "triangle", f, at(Math.random() * 0.08), 1.3, 0.05, { to: f * 0.72, bp: 520, q: 5, a: 0.18, vib: 4 + Math.random() * 3 }); } hiss(at(0), 1.2, 0.04, "bandpass", 700, 1.5); },
-// mic drop: thud, boom and a little PA feedback whine
-micdrop: () => { note("sine", 90, at(0), 0.4, 0.7, { to: 32 }); hiss(at(0), 0.35, 0.4, "lowpass", 400, 1); hiss(at(0.02), 0.08, 0.25, "bandpass", 2500, 4); note("sine", 2350, at(0.15), 0.9, 0.04, { vib: 7, a: 0.3 }); },
-// laugh track: overlapping "ha-ha-ha" pulses from a few voices
-laugh: () => { for (let v = 0; v < 5; v++) { const f = 180 + v * 45 + Math.random() * 30, n = 4 + Math.floor(Math.random() * 3), off = Math.random() * 0.15; for (let k = 0; k < n; k++) note("sawtooth", f * (1 - k * 0.04), at(off + k * 0.15), 0.09, 0.045, { bp: 900 + v * 120, q: 4, a: 0.01 }); } hiss(at(0), 1.0, 0.03, "bandpass", 1500, 1); },
-};
+function setVol(v) { if (!OA) return; OA.setVol("master", v); if (v === 0) OA.hush(); paintVol(); }
 return {
-roast: (k) => { if (ok() && ROAST[k]) { try { ROAST[k](); } catch (e) { /* audio is best-effort */ } } },
-wake, step, setVol, get vol() { return vol; },
-click: () => tone("square", 880, 0.03, 0.05),
-hit: (big) => { burst("lowpass", big ? 900 : 1600, 1, big ? 0.5 : 0.3, big ? 0.25 : 0.12); tone("sine", big ? 140 : 220, 0.25, 0.18, 50); },
-swing: () => burst("highpass", 3000, 0.7, 0.06, 0.1),
-splash: () => { burst("bandpass", 900, 1.5, 0.22, 0.35); tone("sine", 600, 0.04, 0.2, 200); },
-chime: () => { tone("triangle", 880, 0.08, 0.25); setTimeout(() => tone("triangle", 1320, 0.08, 0.35), 90); },
-poof: () => { burst("bandpass", 1200, 0.8, 0.2, 0.3); tone("sine", 400, 0.08, 0.3, 1600); },
-bonk: () => tone("square", 160, 0.06, 0.12, 90),
-sizzle: () => burst("highpass", 5000, 0.7, 0.08, 0.6),
-horn: () => { tone("square", 330, 0.08, 0.3); tone("square", 415, 0.06, 0.3); },
-// a low, slightly detuned bell with a sub drone: something found you
-egg: () => { if (!ok()) return; try { for (const [f, d] of [[220, 2.4], [221.5, 2.4], [330, 1.6], [55, 2.8]]) note(f === 55 ? "sine" : "triangle", f, at(0), d, f === 55 ? 0.12 : 0.06, { a: 0.02, lp: 1800 }); note("sine", 880, at(0.35), 1.2, 0.025, { vib: 5 }); } catch (e) { /* best-effort */ } },
-// an old payphone bell, two short trills
-ring: () => { if (!ok()) return; try { for (const t0 of [0, 0.5]) for (let k = 0; k < 6; k++) note("square", k % 2 ? 1180 : 1320, at(t0 + k * 0.05), 0.045, 0.02, { lp: 2600 }); } catch (e) { /* best-effort */ } },
+wake, step, setVol, paintVol, get vol() { return V.master; },
+roast: (k) => { if (ok()) OA.classic(k, 0.55); },
+click: () => fx("click", { gap: 40 }),
+hit: (big) => fx("hit"),
+swing: () => fx("swing"),
+splash: () => fx("splash"),
+chime: () => fx("chime"),
+poof: () => fx("poof"),
+bonk: () => fx("bonk"),
+sizzle: () => fx("sizzle"),
+horn: () => fx("horn"),
+egg: () => fx("egg"),
+ring: () => fx("ring", { gap: 900 }),
+fx,
 };
 })();
 $("#w-snd").addEventListener("click", () => { snd.wake(); snd.setVol(snd.vol > 0 ? 0 : 0.35); });
 $("#w-vol").addEventListener("input", (e) => { snd.wake(); snd.setVol(+e.target.value / 100); });
-snd.setVol(snd.vol);
+for (const k of ["music", "sfx", "voice"]) $("#w-vol-" + k).addEventListener("input", (e) => { snd.wake(); if (OA) OA.setVol(k, +e.target.value / 100); if (k === "sfx") snd.fx("blip"); });
+$("#w-voicemode").addEventListener("change", (e) => { if (OA) OA.setVoiceMode(e.target.value); });
+snd.paintVol();
 window.addEventListener("pointerdown", () => snd.wake(), { once: false, passive: true });
+setInterval(() => { const np = OA && OA.G ? OA.nowPlaying() : ""; const el2 = $("#w-np"); if (el2) el2.textContent = np ? "♪ " + np : ""; }, 1500);
+
+// ---------- car radio: 4 stations, a DJ and fake ads (world-audio.js runs them) ----------
+if (OA) {
+let radioToastT = 0;
+OA.onRadio((st, first, song, line) => {
+$("#w-radio-name").textContent = st.name;
+const now = $("#w-radio-now");
+if (song) now.textContent = "♪ " + song;
+else if (line) now.textContent = line.length > 70 ? line.slice(0, 68) + "…" : line;
+else now.textContent = st.tag;
+if (!song && !line) {
+const r = $("#w-radio"); r.classList.remove("tune"); void r.offsetWidth; r.classList.add("tune");
+if (performance.now() - radioToastT > 800) { radioToastT = performance.now(); showToast(`📻 ${st.name}: ${st.tag}`); }
+}
+});
+const tuneBy = (d) => { snd.wake(); OA.radioNext(d); };
+$("#w-radio-prev").addEventListener("click", (e) => { e.stopPropagation(); tuneBy(-1); });
+$("#w-radio-next").addEventListener("click", (e) => { e.stopPropagation(); tuneBy(1); });
+window.addEventListener("keydown", (e) => {
+if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+if ($("#w-radio").hidden) return;
+if (e.key === "]" || (e.key.toLowerCase() === "r" && !e.shiftKey && !e.metaKey && !e.ctrlKey)) tuneBy(1);
+else if (e.key === "[" || (e.key === "R" && e.shiftKey)) tuneBy(-1);
+});
+}
+
+// ---------- voices: who sounds like whom ----------
+function voiceFor(npcId, buyer) {
+if (buyer && ECON && ECON.archetypes) for (const [k, a] of Object.entries(ECON.archetypes)) if (a.name === buyer) return k;
+const id = String(npcId || "");
+const map = { grubbins: "grubbins", mags: "mags", sparky: "sparky", intern: "intern", moxie: "moxie", doc: "doc", pete: "pete", rivet: "rivet", deb: "deb", vex: "vex", glo: "glo", brad: "brad", rusty: "rusty", lilbyte: "lilbyte", nana: "nana", clippy: "clippy", kai: "kai", herald: "herald" };
+if (map[id]) return map[id];
+if (/^ghost/.test(id)) return "ghost";
+if (/drone/.test(id)) return "drone";
+const pool = ["coder", "raver", "suit", "ghoul", "courier", "vex", "deb", "kai", "moxie", "rivet"];
+return pool[(OA ? OA.hash(id) : 0) % pool.length];
+}
+const lastCatch = {};
+// say a line in a character's voice; sometimes lead with their catchphrase
+function npcVoice(npcId, text, buyer, opt) {
+if (!OA || !OA.G || OA.voiceMode === "off") return;
+const who = voiceFor(npcId, buyer);
+const now = Date.now();
+const cp = OA.catchphrase(who, Math.random() < 0.3);
+if (cp && (opt && opt.greet) && now - (lastCatch[who] || 0) > 180000 && Math.random() < 0.3) {
+lastCatch[who] = now;
+const npc = npcs.get(String(npcId));
+if (npc) setTimeout(() => bubble(npc, cp, true), 50);
+addLog("npc", `<b>${esc(npcName(npcId) || who)}:</b> <i>${esc(cp)}</i>`);
+OA.speak(who, cp).then((done) => { if (done && dlgNpc === npcId && text) OA.speak(who, text); });
+return;
+}
+if (text) OA.speak(who, text, opt);
+}
+function npcName(id) { const e = npcs.get(String(id)); return e && e.n && e.n.name; }
+// The Herald speaks key lines (roasts and big moments) or every line, per Settings
+const KEY_KINDS = new Set(["firstDeal", "firstScav", "firstRack", "firstOnline", "rackOnline", "busted", "patrol", "contractFail", "badDeal", "overheat", "heatHigh", "broke", "crewSloppy", "lookDone", "haggleFail", "wall", "idle", "scavRare", "orderDone"]);
+function heraldVoice(text, kind, ai) {
+if (!OA || !OA.G || OA.voiceMode === "off") return;
+if (OA.voiceMode === "all" || (kind && (KEY_KINDS.has(kind) || ROAST_SEV[kind])) || (ai && Math.random() < 0.35)) OA.speak("herald", text);
+}
+// "Hold my beer." The Herald's catchphrase, right before something reckless or big
+function holdMyBeer(kind, force) {
+if (!OA || !OA.G || earMode === "off") return;
+const line = OA.beer(kind, force);
+if (!line) return;
+const n = $("#w-narr");
+addLog("ear", `<b>Herald:</b> ${esc(line)}`);
+n.classList.remove("ai", "sincere"); n.classList.add("ear");
+n.innerHTML = `<b>&#127866; Herald</b>${esc(line)} <i class="w-sfxtag">*pssht*</i>`;
+n.hidden = false; n.style.animation = "none"; void n.offsetWidth; n.style.animation = "";
+clearTimeout(narrTimer); narrTimer = setTimeout(() => { n.hidden = true; }, 3800);
+lastEar = performance.now();
+}
+// reckless choices go through send(): catch them on the way out
+const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush"))) || (m.t === "crew" && m.cut === "stingy");
+// small talk: gibberish blips pitched per speaker; named NPCs shout their catchphrase now and then
+let shoutT = performance.now() + 60000;
+setInterval(() => {
+if (!OA || !OA.G || !connected || document.hidden || performance.now() < shoutT) return;
+shoutT = performance.now() + 70000 + Math.random() * 80000;
+let best = null, bd = 10;
+for (const [id, e] of npcs) { const d = Math.hypot(e.obj.position.x - cam.x, e.obj.position.z - cam.z); const who = voiceFor(id); if (d < bd && d > 2 && OA.catchphrase(who) && who !== "herald") { bd = d; best = [id, e, who]; } }
+if (!best) return;
+const [id, e, who] = best, cp = OA.catchphrase(who, Math.random() < 0.35);
+bubble(e, cp, true);
+if (OA.voiceMode !== "off") OA.speak(who, cp, { dist: Math.min(0.75, bd / 12), pan: Math.max(-1, Math.min(1, (e.obj.position.x - cam.x) / 8)) });
+}, 5000);
+
 
 // ---------- your hero fidgets when you stop: random idle emotes (others see them too) ----------
 let myIdleSince = performance.now(), nextMyEmote = 0, lastMyEmote = "";
