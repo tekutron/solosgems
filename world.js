@@ -6938,7 +6938,7 @@ OA.sirens(list);
 }
 $("#w-ch-jam").addEventListener("click", () => { snd.click(); send({ t: "chase", op: "jam" }); });
 $("#w-ch-hide").addEventListener("click", () => { const o = chaseHideSpot; if (!o) return; snd.click(); send({ t: "act", k: "obj", id: o.id }); showMarker(o.x, o.y, true); });
-if (params.has("dbg")) window.__w.chase = { heat: (v, cool) => send({ t: "chase", op: "dbgheat", v, cool: cool ? 1 : 0 }), get state() { return chase; }, sirens: () => (OA ? OA._sirens() : []), get lights() { return chaseLights ? chaseLights.map((l) => [l.intensity, l.position.x.toFixed(1), l.position.z.toFixed(1)]) : null; } };
+if (params.has("dbg")) window.__w.chase = { heat: (v, cool) => send({ t: "chase", op: "dbgheat", v, cool: cool ? 1 : 0 }), get state() { return chase; }, get mons() { return [...mons.values()].filter((e) => /^chase-/.test(e.type)).map((e) => [e.type, e.tx, e.ty]); }, sirens: () => (OA ? OA._sirens() : []), get lights() { return chaseLights ? chaseLights.map((l) => [l.intensity, l.position.x.toFixed(1), l.position.z.toFixed(1)]) : null; } };
 // reckless choices go through send(): catch them on the way out
 const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush"))) || (m.t === "crew" && m.cut === "stingy");
 // small talk: gibberish blips pitched per speaker; named NPCs shout their catchphrase now and then

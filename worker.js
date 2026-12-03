@@ -7778,6 +7778,7 @@ this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
 // a disconnect isn't an escape: no cooldown, the chase resumes when you're back
 if (how === "gone") return;
 b.chaseCool = now + C.cool * 1000;
+p.patrolT = now + 60000; // let them enjoy the getaway: no scan drone right after
 b.heat = Math.max(0, b.heat + C.escapeHeat);
 b.chill = now + C.chill * 1000;
 b.escapes = (b.escapes || 0) + 1;
