@@ -3685,6 +3685,29 @@ const WORLD_AI_GLOBAL_DAY = 2500;
 const WORLD_SKILLS = ["fishing", "cooking", "fighting", "badideas"];
 const WORLD_SKILL_NAMES = { fishing: "Fishing", cooking: "Cooking", fighting: "Fighting", badideas: "Bad Ideas" };
 const WORLD_SLOTS = ["head", "hand", "trinket", "lint"];
+const WORLD_BRANCHES = { netrunner: "Netrunner", samurai: "Street Samurai", mage: "Techno-Mage" };
+// Turn-based fight moves. The three base moves are always known; each skill
+// tree branch unlocks one move per tier (1 to 3), learned with tree points.
+const WORLD_MOVES = {
+strike: { name: "Strike", cost: 0, desc: "d20 + attack vs AC, 1d6 + damage.", fx: "slash" },
+guard: { name: "Guard", cost: 0, desc: "Halve the next hit and gain 15 extra focus.", fx: "shield" },
+patch: { name: "Patch Up", cost: 20, desc: "Heal 5 + half your Fighting level.", fx: "heal" },
+hack: { branch: "netrunner", tier: 1, name: "Hack", cost: 20, desc: "Never misses: 3 damage and enemy AC -3 for 3 turns.", fx: "hack" },
+virus: { branch: "netrunner", tier: 2, name: "Overclock Virus", cost: 30, desc: "4 damage a turn for 3 turns.", fx: "hack" },
+crash: { branch: "netrunner", tier: 3, name: "System Crash", cost: 50, desc: "10 damage and the enemy skips its next turn.", fx: "hack" },
+dash: { branch: "samurai", tier: 1, name: "Blade Dash", cost: 15, desc: "Strike with +2 to hit and +4 damage.", fx: "slash" },
+counter: { branch: "samurai", tier: 2, name: "Counter Stance", cost: 25, desc: "Block the next hit and send it back double.", fx: "shield" },
+thousand: { branch: "samurai", tier: 3, name: "Thousand Cuts", cost: 50, desc: "Four fast strikes at -2 to hit.", fx: "slash" },
+bolt: { branch: "mage", tier: 1, name: "Spark Bolt", cost: 15, desc: "2d6 lightning. Never misses.", fx: "bolt" },
+drone: { branch: "mage", tier: 2, name: "Drone Familiar", cost: 30, desc: "A drone joins in: 3 damage every turn.", fx: "drone" },
+storm: { branch: "mage", tier: 3, name: "Arc Storm", cost: 55, desc: "4d6 + your Fighting level. Very loud.", fx: "bolt" },
+};
+const WORLD_SKILLS_RT = { strike: { cost: 25 }, dodge: { cost: 20 }, eat: { cost: 0 } };
+function worldRoll(n, sides) {
+let t = 0;
+for (let i = 0; i < n; i++) t += 1 + Math.floor(Math.random() * sides);
+return t;
+}
 // XP needed for each level, 1 to 99: an exponential curve (each level costs
 // about 10% more than the last), so early levels come fast and 99 is a lifetime.
 const WORLD_XP = (() => {
@@ -3701,9 +3724,9 @@ let l = 1;
 while (l < 99 && xp >= WORLD_XP[l + 1]) l++;
 return l;
 }
-const WORLD_SYSTEM = `You are a character in the Herald's world, a small, cozy, comic fantasy world on the Solos Gems website. Dead AI tools from the site's DeathStack comics live on here as ghosts, and silly comic creatures roam the field. Reply in character in one to three short sentences, under 60 words. Be funny and a little snarky, but kind underneath, and keep it PG. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
+const WORLD_SYSTEM = `You are a character in the Herald's world, a small comic "D&D cyberpunk" world on the Solos Gems website: neon signs, endless rain, rusted megastructures and scrap-built shacks, mixed with fantasy (wizards with cyberdecks, goblin hackers, a corporate guild tower). Dead AI tools from the site's DeathStack comics live on as holographic ghosts in a server-farm cemetery. Reply in character in one to three short sentences, under 60 words. Be funny and a little snarky, but kind underneath, and keep it PG. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
 
-The whole world (never invent other places, people or quests): the town of Gemhollow, with the Herald's tavern, a cooking fire by the square, a bank chest, a lever marked DO NOT PULL and Grubbins the shady merchant's stall; Smug Pond and the Brooding River to the north and east, where you fish Sardonic Sardines, Smug Trout and Existential Eels; the Comic Field to the southeast with Prompt Gremlins, Hallucinated Ducks and the Feature Creep; and the DeathStack Graveyard to the northwest, home to the Ghost of the AI Pin, the Ghost of Tay and the Ghost of Neeva. Skills are Fishing, Cooking, Fighting and Bad Ideas. The Soggy Marsh to the east is closed for now.`;
+The whole world (never invent other places, people or quests): Gemhollow Undercity, with the Herald's Bar, a cooking fire in a barrel by the square, a bank chest, a lever marked DO NOT PULL and Grubbins the goblin fence's stall; the Coolant Lagoon and the Brooding Runoff to the north and east, where you fish Sardonic Sardines, Smug Trout and Existential Eels; the Scrapyard to the southeast with Prompt Gremlins (goblin hackers), Hallucinated Ducks (robo-ducks) and the Feature Creep (a cable vine), plus the Duck of Infinite Context; the DeathStack Server Cemetery to the northwest, home to the Ghost of the AI Pin, the Ghost of Tay, the Ghost of Neeva and the Firewall Golem; and the OmniGuild Tower gate across the bridge to the east, where the Quarterly Lich, the guild's undead CEO, waits. The main quest is "The Glitch Below the Tower". Skills are Fishing, Cooking, Fighting and Bad Ideas; the skill tree has Netrunner, Street Samurai and Techno-Mage branches.`;
 function worldClean(s, n) {
 return String(s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 }
@@ -3887,7 +3910,7 @@ const inv = Array(28).fill(null);
 inv[0] = "bread";
 inv[1] = "bread";
 inv[2] = "pocket-fluff";
-return { v: 1, key, name, guest, area: a.id, x, y, hp: 10, renown: 0, skills: { fishing: 0, cooking: 0, fighting: 0, badideas: 0 }, inv, equip: { head: null, hand: null, trinket: null, lint: null }, gold: 15, bank: {}, ledger: { bread: 1, "pocket-fluff": 1 }, missions: {}, kills: {}, petFails: 0, pet: null, deaths: 0, ai: { d: "", n: 0 }, created: Date.now() };
+return { v: 1, key, name, guest, area: a.id, x, y, hp: 10, renown: 0, skills: { fishing: 0, cooking: 0, fighting: 0, badideas: 0 }, inv, equip: { head: null, hand: null, trinket: null, lint: null }, gold: 15, bank: {}, ledger: { bread: 1, "pocket-fluff": 1 }, missions: {}, kills: {}, petFails: 0, pet: null, deaths: 0, ai: { d: "", n: 0 }, ear: { d: "", n: 0 }, en: 100, tree: { netrunner: 0, samurai: 0, mage: 0 }, tp: 0, main: { step: 0 }, created: Date.now() };
 }
 lvl(h, s) {
 return worldLevel(h.skills[s] || 0);
@@ -3902,13 +3925,18 @@ const it = h.equip[s] && this.loot.items[h.equip[s]];
 if (it && it.mod) for (const k in it.mod) m[k] = (m[k] || 0) + it.mod[k];
 }
 m.luck += Math.floor(this.lvl(h, "badideas") / 10);
+// Skill tree passives: Samurai hits harder, Netrunner gets luckier, Mage tougher.
+const t = h.tree || {};
+m.atk += t.samurai || 0;
+m.luck += t.netrunner || 0;
+m.def += t.mage || 0;
 return m;
 }
 priv(p) {
 const h = p.hero;
 const skills = {};
 for (const s of WORLD_SKILLS) skills[s] = { xp: h.skills[s] || 0, lvl: this.lvl(h, s) };
-return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area };
+return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, en: Math.round(h.en), tree: h.tree, tp: h.tp, main: h.main };
 }
 pub(p) {
 const h = p.hero;
@@ -4060,6 +4088,8 @@ this.touch(p);
 renownCheck(p, before) {
 const after = worldLevel(p.hero.renown);
 if (after > before) {
+const pts = Math.floor(after / 5) - Math.floor(before / 5);
+if (pts > 0) { p.hero.tp += pts; this.game(p, `Renown ${after}: +${pts} skill tree point${pts > 1 ? "s" : ""}. Spend it in the Tree tab.`, "quest"); }
 this.herald(this.bark("renown", { name: p.hero.name, level: after }), p, "area");
 this.toArea(p.hero.area, { t: "pinfo", p: this.pub(p) });
 }
@@ -4141,6 +4171,11 @@ const a = this.areas.get(hero.area);
 if (!this.canWalk(a, hero.x, hero.y)) [hero.x, hero.y] = a.map.spawn;
 if (!(hero.hp > 0)) hero.hp = 1;
 for (const s of WORLD_SKILLS) if (!(s in hero.skills)) hero.skills[s] = 0;
+if (!hero.tree) hero.tree = { netrunner: 0, samurai: 0, mage: 0 };
+if (!(hero.tp >= 0)) hero.tp = 0;
+if (!hero.main) hero.main = { step: 0 };
+if (!hero.ear) hero.ear = { d: "", n: 0 };
+if (!(hero.en >= 0)) hero.en = 100;
 const pair = new WebSocketPair();
 this.ctx.acceptWebSocket(pair[1]);
 pair[1].serializeAttachment({ key });
@@ -4149,7 +4184,7 @@ this.players.set(key, p);
 a.keys.add(key);
 const players = [];
 for (const k of a.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
 this.toArea(a.id, { t: "pinfo", p: this.pub(p) }, p);
 this.game(p, this.bark("welcome", { name: hero.name }), "herald");
 this.startTick();
@@ -4158,6 +4193,7 @@ return new Response(null, { status: 101, webSocket: pair[0] });
 
 dropPlayer(p) {
 if (this.players.get(p.key) !== p) return;
+if (p.battle) { p.battle = null; if (p.hero.hp <= 0) p.hero.hp = 1; }
 this.players.delete(p.key);
 const a = this.areas.get(p.hero.area);
 if (a) {
@@ -4200,7 +4236,29 @@ try { m = JSON.parse(data); } catch (err) { return; }
 if (!m || typeof m.t !== "string") return;
 const h = p.hero;
 const a = this.areas.get(h.area);
+if (m.t !== "ping") p.lastActive = now;
+if (p.battle && ["move", "act", "item", "shop", "bank", "skill"].includes(m.t)) {
+if (m.t === "item" && String(m.op) === "use") return this.game(p, "No snacking mid-duel. Use Patch Up.");
+return;
+}
 switch (m.t) {
+case "skill":
+return this.rtSkill(p, String(m.id || ""));
+case "bmove":
+return this.battleTurn(p, String(m.mv || ""));
+case "bflee":
+return this.endBattle(p, "fled");
+case "learn": {
+const br = String(m.branch || "");
+if (!WORLD_BRANCHES[br] || h.tp < 1 || (h.tree[br] || 0) >= 3) return;
+h.tree[br] = (h.tree[br] || 0) + 1;
+h.tp--;
+const mv = Object.values(WORLD_MOVES).find((x) => x.branch === br && x.tier === h.tree[br]);
+this.game(p, `${WORLD_BRANCHES[br]} ${h.tree[br]}: you learned ${mv ? mv.name : "something"}.`, "quest");
+this.sfx(p, "NEW MOVE!", "level");
+this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
+return this.touch(p);
+}
 case "ping":
 return this.send(p, { t: "pong", n: m.n });
 case "move": {
@@ -4319,7 +4377,8 @@ for (const m of a.mons) {
 if ((full || m.d) && worldCheb(m.x, m.y, h.x, h.y) <= WORLD_VIEW) ml.push([m.id, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]);
 }
 if (pl.length || ml.length || full) this.send(p, { t: "tick", n: this.tickN, full, p: pl, m: ml, on: full ? this.players.size : undefined });
-if (p.privDirty) { p.privDirty = false; this.send(p, { t: "me", hero: this.priv(p) }); }
+if (p.privDirty) { p.privDirty = false; p.stDirty = false; this.send(p, { t: "me", hero: this.priv(p) }); }
+else if (p.stDirty || p.d) { p.stDirty = false; this.send(p, { t: "st", hp: p.hero.hp, max: this.maxHp(p.hero), en: Math.round(p.hero.en) }); }
 }
 for (const p of ps) p.d = false;
 for (const m of a.mons) m.d = false;
@@ -4331,6 +4390,10 @@ if (this.tickN % 5 === 0) for (const p of this.players.values()) if (p.saveDirty
 playerTick(p) {
 const h = p.hero;
 const a = this.areas.get(h.area);
+if (p.battle) return;
+if (p.dodgeT > 0) p.dodgeT--;
+if (h.en < 100 && this.tickN % 2 === 0) { h.en = Math.min(100, h.en + 4); p.stDirty = true; }
+this.earTick(p);
 if (p.atkCd > 0) p.atkCd--;
 if (p.eatT > 0) p.eatT--;
 // Walk: two tiles a tick (a jog).
@@ -4349,7 +4412,7 @@ if (p.bankOpen && (!bank || worldCheb(h.x, h.y, bank.x, bank.y) > 2)) { p.bankOp
 }
 this.zoneCheck(p, a);
 this.exitCheck(p, a);
-if (this.tickN % 10 === 0 && h.hp < this.maxHp(h) && h.hp > 0) { h.hp++; this.dirty(p); p.privDirty = true; }
+if (this.tickN % 10 === 0 && h.hp < this.maxHp(h) && h.hp > 0) { h.hp++; this.dirty(p); p.stDirty = true; }
 const act = p.act;
 if (!act) return;
 if (act.k === "mon") return this.fightTick(p, a, act);
@@ -4409,7 +4472,7 @@ p.act = null;
 to.keys.add(p.key);
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
 this.toArea(to.id, { t: "pinfo", p: this.pub(p) }, p);
 this.touch(p);
 }
@@ -4430,10 +4493,12 @@ return;
 p.path = [];
 if (!mon.target) mon.target = p.key;
 if (p.atkCd > 0) return;
-p.atkCd = 4;
+p.atkCd = 3;
+const power = p.power;
+p.power = false;
 const mods = this.mods(h);
 const fl = this.lvl(h, "fighting");
-const bonus = Math.floor(fl / 4) + mods.atk;
+const bonus = Math.floor(fl / 4) + mods.atk + (power ? 3 : 0);
 const d = worldD20();
 const total = d + bonus;
 const hit = d === 20 || (d !== 1 && total >= mon.def.ac);
@@ -4441,14 +4506,16 @@ let dmg = 0;
 if (hit) {
 const maxHit = Math.max(1, 2 + Math.floor(fl / 6) + mods.dmg);
 dmg = 1 + Math.floor(Math.random() * maxHit);
+if (power) dmg = Math.ceil(dmg * 1.5) + 1;
 if (d === 20) dmg *= 2;
 dmg = Math.min(dmg, mon.hp);
 }
+p.combo = hit ? (p.combo || 0) + 1 : 0;
 mon.hp -= dmg;
 mon.d = true;
 p.anim = "atk";
 this.dirty(p);
-this.toArea(h.area, { t: "hit", on: "m", id: mon.id, by: p.id, dmg, miss: !hit, crit: d === 20, roll: { d, b: bonus, tot: total, vs: mon.def.ac } });
+this.toArea(h.area, { t: "hit", on: "m", id: mon.id, by: p.id, dmg, miss: !hit, crit: d === 20, power: !!power, combo: p.combo, roll: { d, b: bonus, tot: total, vs: mon.def.ac } });
 if (d === 20) {
 this.sfx(p, worldPick(["KRAK!", "NAT 20!", "WHAMMO!", "CRIT!"]), "crit", mon.x, mon.y);
 this.game(p, this.bark("crit", { name: h.name, target: mon.def.name }), "herald");
@@ -4473,6 +4540,7 @@ this.stopAct(p);
 this.toArea(h.area, { t: "die", id: mon.id });
 this.xp(p, "fighting", def.xp || 10);
 h.kills[mon.type] = (h.kills[mon.type] || 0) + 1;
+this.recent(p, `beat a ${def.name}`);
 const gold = def.gold ? def.gold[0] + Math.floor(Math.random() * (def.gold[1] - def.gold[0] + 1)) : 0;
 if (gold) { h.gold += gold; this.game(p, `The ${def.name} drops ${gold} gold.`); }
 for (const id of def.always || []) this.give(p, id, "drop");
@@ -4507,14 +4575,14 @@ return;
 }
 if (m.atkCd > 0) m.atkCd--;
 let t = m.target ? this.players.get(m.target) : null;
-if (t && (t.hero.area !== a.id || t.hero.hp <= 0 || worldCheb(t.hero.x, t.hero.y, m.sx, m.sy) > m.r + 10)) {
+if (t && (t.battle || t.hero.area !== a.id || t.hero.hp <= 0 || worldCheb(t.hero.x, t.hero.y, m.sx, m.sy) > m.r + 10)) {
 m.target = null;
 t = null;
 }
 if (!t && m.def.aggressive && this.tickN % 2 === 0) {
 for (const k of a.keys) {
 const q = this.players.get(k);
-if (q && worldCheb(q.hero.x, q.hero.y, m.x, m.y) <= 3 && this.lvl(q.hero, "fighting") < m.def.level * 2) {
+if (q && !q.battle && worldCheb(q.hero.x, q.hero.y, m.x, m.y) <= 3 && this.lvl(q.hero, "fighting") < m.def.level * 2) {
 m.target = k;
 t = q;
 this.game(q, `The ${m.def.name} notices you. It looks like it wants to add you to its roadmap.`);
@@ -4565,14 +4633,16 @@ const mods = this.mods(h);
 const ac = 10 + mods.def + Math.floor(this.lvl(h, "fighting") / 8);
 const d = worldD20();
 const total = d + m.def.atk;
-const hit = d === 20 || (d !== 1 && total >= ac);
+const dodged = p.dodgeT > 0;
+const hit = !dodged && (d === 20 || (d !== 1 && total >= ac));
 let dmg = 0;
 if (hit) dmg = 1 + Math.floor(Math.random() * m.def.maxHit);
-if (d === 20) dmg += m.def.maxHit;
+if (hit && d === 20) dmg += m.def.maxHit;
 h.hp = Math.max(0, h.hp - dmg);
 this.dirty(p);
 p.privDirty = true;
-this.toArea(h.area, { t: "hit", on: "p", id: p.id, by: m.id, dmg, miss: !hit, crit: d === 20, roll: { d, b: m.def.atk, tot: total, vs: ac } });
+this.toArea(h.area, { t: "hit", on: "p", id: p.id, by: m.id, dmg, miss: !hit, dodge: dodged, crit: hit && d === 20, roll: { d, b: m.def.atk, tot: total, vs: ac } });
+if (dodged) this.xp(p, "fighting", 2);
 // Fight back on your own if you were just standing around.
 if (!p.act && !p.path.length) { p.act = { k: "mon", id: m.id }; }
 if (h.hp <= 0) this.die(p, m);
@@ -4584,6 +4654,7 @@ const a = this.areas.get(h.area);
 const lost = Math.floor(h.gold * 0.1);
 h.gold -= lost;
 h.deaths = (h.deaths || 0) + 1;
+this.recent(p, `got knocked out by a ${m.def.name}`);
 this.sfx(p, "K.O.!", "death");
 this.herald(this.bark("death", { name: h.name, killer: "a " + m.def.name }), p, "area");
 for (const mm of a.mons) if (mm.target === p.key) mm.target = null;
@@ -4609,7 +4680,7 @@ this.touch(p);
 exitInit(p, to) {
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
 }
 
 // ---- skilling ----
@@ -4648,6 +4719,7 @@ return;
 this.send(p, { t: "roll", text: roll, ok: true, d });
 const raw = this.loot.items[fish.raw];
 this.game(p, `You catch a ${raw.name}.`);
+this.recent(p, `caught a ${raw.name}`);
 this.give(p, fish.raw, "fish");
 this.xp(p, "fishing", fish.xp);
 if (d === 20 || Math.random() < 0.03) {
@@ -4866,6 +4938,8 @@ text = ms.progress + (ms.goal.type === "kill" ? ` (${st.n || 0} of ${ms.goal.n})
 }
 }
 }
+const main = this.mainLine(h, npc);
+if (main) { text = main.text; if (main.opt) opts.unshift(main.opt); }
 opts.push({ id: "ask", label: "Say something..." });
 opts.push({ id: "bye", label: "Bye" });
 p.talking = npc.id;
@@ -4879,6 +4953,15 @@ const npc = a.npcs.get(npcId);
 if (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2) return;
 if (opt === "trade" && npc.shop) return this.openShop(p);
 if (opt === "bye") { p.talking = null; return; }
+if (opt === "main" && npc.id === "herald" && !(h.main.step > 0)) {
+h.main.step = 1;
+this.game(p, "Main quest started: The Glitch Below the Tower.", "quest");
+this.sfx(p, "MAIN QUEST!", "mythic");
+this.touch(p);
+const mq = this.mainQuest();
+return this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text: (mq && mq.start) || "Go.", opts: [{ id: "ask", label: "Say something..." }, { id: "bye", label: "Bye" }] });
+}
+if (opt === "fight" && npc.battle) return this.startBattle(p, npc);
 const ms = npc.mission && this.missions[npc.mission];
 if (!ms) return;
 const st = h.missions[npc.mission];
@@ -4937,6 +5020,235 @@ try {
 reply = await this.aiRun(CHAT_MODEL, `${WORLD_SYSTEM}\n\n${npc.persona}\n\n${ctx}`, text, 100);
 } catch (err) {}
 this.npcSay(p, npc, reply || fallback(), !reply);
+}
+// ---- real-time hotbar skills ----
+rtSkill(p, id) {
+const h = p.hero;
+const def = WORLD_SKILLS_RT[id];
+if (!def) return;
+if (h.en < def.cost) return this.send(p, { t: "msg", k: "game", text: "Not enough energy. Breathe. Dramatically." });
+if (id === "strike") {
+if (!p.act || p.act.k !== "mon") return this.game(p, "Power Strike needs a target. Click a monster first.");
+h.en -= def.cost;
+p.power = true;
+p.atkCd = 0;
+this.send(p, { t: "rt", id });
+} else if (id === "dodge") {
+h.en -= def.cost;
+p.dodgeT = 3;
+this.dirty(p);
+this.send(p, { t: "rt", id });
+this.toArea(h.area, { t: "dodge", id: p.id });
+} else if (id === "eat") {
+let best = -1, score = -1;
+const missing = this.maxHp(h) - h.hp;
+h.inv.forEach((iid, i) => {
+const it = iid && this.loot.items[iid];
+if (!it || !it.heal) return;
+const sc = it.heal <= missing ? it.heal * 10 : 100 - (it.heal - missing);
+if (sc > score) { score = sc; best = i; }
+});
+if (best < 0) return this.game(p, "Nothing edible in your bag. Charcoal Regret does not count. It counts a little.");
+return this.itemOp(p, best, "use");
+}
+p.stDirty = true;
+}
+recent(p, text) {
+p.recentEv = p.recentEv || [];
+p.recentEv.push(text);
+if (p.recentEv.length > 6) p.recentEv.shift();
+}
+// The Herald in your ear: an occasional AI one-liner about what you're up
+// to (the page adds frequent free template lines between these).
+earTick(p) {
+if (this.tickN - (p.earTick || 0) < 260) return;
+if (Date.now() - (p.lastActive || 0) > 60000) return;
+p.earTick = this.tickN;
+const h = p.hero;
+const d = worldToday();
+if (h.ear.d !== d) h.ear = { d, n: 0 };
+if (h.ear.n >= 12 || !this.aiBudget(null)) return;
+h.ear.n++;
+this.aiSpend(null);
+const doing = p.anim === "fish" ? "fishing" : p.anim === "cook" ? "cooking" : p.act && p.act.k === "mon" ? "fighting" : p.path.length ? "walking somewhere" : "standing around";
+const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, at ${h.hp} of ${this.maxHp(h)} HP, with ${h.gold} gold and Renown ${worldLevel(h.renown)}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-3).join(", ")}.`;
+this.aiRun(CHAT_MODEL, "You are the Herald, a snarky wizard narrator who lives in the player's earpiece in a D&D-cyberpunk world of neon, rain and goblin hackers. Say ONE short, funny, ambient remark to the player about what they are doing, under 18 words. Second person. No em dashes, no hashtags, no quotes.", ctx, 50)
+.then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t }); })
+.catch(() => {});
+}
+
+// ---- main quest and turn-based fights ----
+mainQuest() {
+for (const a of this.areas.values()) if (a.map.main) return a.map.main;
+return null;
+}
+mainLine(h, npc) {
+const mq = this.mainQuest();
+if (!mq) return null;
+const step = h.main.step || 0;
+if (npc.id === "herald") {
+if (step === 0) return { text: mq.offer, opt: { id: "main", label: `Main quest: ${mq.name}` } };
+const s = mq.steps[step];
+if (s) return { text: s.herald };
+return { text: mq.after };
+}
+if (npc.battle) {
+const b = this.loot.battles[npc.battle];
+if (!b) return null;
+if (step === b.step) return { text: b.intro, opt: { id: "fight", label: `Fight the ${b.name}! (turn-based)` } };
+if (step > b.step) return { text: b.beaten, opt: { id: "fight", label: "Rematch (practice)" } };
+return { text: b.notYet };
+}
+const s = mq.steps[step];
+if (s && s.hints && s.hints[npc.id]) return { text: s.hints[npc.id] };
+return null;
+}
+battleMoves(h) {
+const out = ["strike", "guard", "patch"];
+for (const [id, mv] of Object.entries(WORLD_MOVES)) if (mv.branch && mv.tier <= ((h.tree || {})[mv.branch] || 0)) out.push(id);
+return out;
+}
+battleState(p) {
+const b = p.battle, h = p.hero;
+const next = b.def.pattern[b.pi % b.def.pattern.length];
+return { ehp: b.ehp, emax: b.emax, hp: h.hp, max: this.maxHp(h), focus: b.focus, next: b.fx.stun ? "Stunned" : next.name, tele: next.tele || "", fx: { hacked: b.fx.acT, virus: b.fx.dotT, drone: b.fx.drone, guard: b.fx.guard, counter: b.fx.counter, stun: b.fx.stun } };
+}
+startBattle(p, npc) {
+const h = p.hero;
+const def = this.loot.battles[npc.battle];
+if (!def || p.battle) return;
+const step = h.main.step || 0;
+if (step < def.step) return this.game(p, def.notYet);
+if (h.hp < 3) return this.game(p, "You're running on fumes. Heal up first.");
+this.stopAct(p);
+p.path = [];
+const a = this.areas.get(h.area);
+for (const m of a.mons) if (m.target === p.key) m.target = null;
+p.battle = { id: npc.battle, npc: npc.id, def, ehp: def.hp, emax: def.hp, focus: 40, pi: 0, turns: 0, practice: step > def.step, fx: { acT: 0, dot: 0, dotT: 0, stun: 0, drone: 0, guard: 0, counter: 0 } };
+this.send(p, { t: "bstart", npc: npc.id, enemy: { name: def.name, look: def.look, color: def.color }, moves: this.battleMoves(h), state: this.battleState(p), intro: def.intro, practice: p.battle.practice });
+this.toArea(h.area, { t: "say", id: "n:" + npc.id, text: def.taunt || "Fight!" });
+this.dirty(p);
+}
+battleTurn(p, mv) {
+const b = p.battle;
+if (!b) return;
+const now = Date.now();
+if (now - (b.last || 0) < 700) return;
+b.last = now;
+const h = p.hero;
+const move = WORLD_MOVES[mv];
+if (!move || !this.battleMoves(h).includes(mv)) return;
+if (b.focus < move.cost) return this.send(p, { t: "msg", k: "game", text: "Not enough focus for that move." });
+b.focus -= move.cost;
+b.turns++;
+const ev = [];
+const mods = this.mods(h);
+const fl = this.lvl(h, "fighting");
+const atkB = Math.floor(fl / 4) + mods.atk;
+const dmgB = Math.max(0, Math.floor(fl / 6) + mods.dmg);
+const ac = b.def.ac - (b.fx.acT > 0 ? 3 : 0);
+const hurt = (n) => { n = Math.max(0, Math.min(n, b.ehp)); b.ehp -= n; return n; };
+const roll = (extra) => {
+const d = worldD20();
+const tot = d + atkB + extra;
+return { d, b: atkB + extra, tot, vs: ac, hit: d === 20 || (d !== 1 && tot >= ac), crit: d === 20 };
+};
+const swing = (extra, die, plus) => {
+const r = roll(extra);
+let dmg = 0;
+if (r.hit) { dmg = worldRoll(1, die) + plus; if (r.crit) dmg *= 2; }
+dmg = hurt(dmg);
+ev.push({ a: "p", mv, fx: move.fx, kind: r.hit ? "hit" : "miss", dmg, crit: r.crit, roll: { d: r.d, b: r.b, tot: r.tot, vs: r.vs } });
+};
+switch (mv) {
+case "strike": swing(0, 6, dmgB); break;
+case "dash": swing(2, 6, dmgB + 4); break;
+case "thousand": for (let i = 0; i < 4 && b.ehp > 0; i++) swing(-2, 4, Math.floor(dmgB / 2)); break;
+case "guard": b.fx.guard = 1; b.focus = Math.min(100, b.focus + 15); ev.push({ a: "p", mv, fx: "shield", kind: "buff", text: "You raise your guard." }); break;
+case "counter": b.fx.counter = 1; ev.push({ a: "p", mv, fx: "shield", kind: "buff", text: "Counter stance. Come at me." }); break;
+case "patch": { const heal = Math.min(5 + Math.floor(fl / 2), this.maxHp(h) - h.hp); h.hp += heal; ev.push({ a: "p", mv, fx: "heal", kind: "heal", amt: heal }); break; }
+case "hack": b.fx.acT = 3; ev.push({ a: "p", mv, fx: "hack", kind: "hit", dmg: hurt(3), text: "Firewall breached: enemy AC -3." }); break;
+case "virus": b.fx.dot = 4; b.fx.dotT = 3; ev.push({ a: "p", mv, fx: "hack", kind: "buff", text: "Virus uploaded. It's spreading." }); break;
+case "crash": b.fx.stun = 1; ev.push({ a: "p", mv, fx: "hack", kind: "hit", dmg: hurt(10), text: "SYSTEM CRASH. It reboots next turn." }); break;
+case "bolt": ev.push({ a: "p", mv, fx: "bolt", kind: "hit", dmg: hurt(worldRoll(2, 6)) }); break;
+case "drone": b.fx.drone += b.fx.drone ? 2 : 3; ev.push({ a: "p", mv, fx: "drone", kind: "buff", text: "A drone familiar whirs into orbit." }); break;
+case "storm": ev.push({ a: "p", mv, fx: "bolt", kind: "hit", dmg: hurt(worldRoll(4, 6) + fl), crit: true }); break;
+}
+if (b.ehp > 0) {
+if (b.fx.stun) {
+b.fx.stun = 0;
+ev.push({ a: "e", kind: "stunned", text: `The ${b.def.name} is rebooting.` });
+} else {
+const em = b.def.pattern[b.pi % b.def.pattern.length];
+b.pi++;
+const pac = 10 + mods.def + Math.floor(fl / 8);
+if (em.type === "tele") ev.push({ a: "e", mv: em.name, kind: "tele", text: em.text });
+else if (em.type === "heal") { const amt = Math.min(em.amt, b.emax - b.ehp); b.ehp += amt; ev.push({ a: "e", mv: em.name, kind: "heal", amt, text: em.text }); }
+else {
+const d = worldD20();
+const tot = d + b.def.atk + (em.bonus || 0);
+const hit = em.type === "big" || d === 20 || (d !== 1 && tot >= pac);
+let dmg = hit ? em.dmg[0] + Math.floor(Math.random() * (em.dmg[1] - em.dmg[0] + 1)) : 0;
+if (hit && d === 20 && em.type !== "big") dmg += em.dmg[1];
+const e = { a: "e", mv: em.name, kind: hit ? "hit" : "miss", dmg, big: em.type === "big", roll: em.type === "big" ? null : { d, b: b.def.atk + (em.bonus || 0), tot, vs: pac }, text: em.text };
+if (hit && b.fx.counter) {
+e.kind = "countered";
+e.back = hurt(dmg * 2);
+e.dmg = 0;
+} else if (hit && b.fx.guard) e.dmg = dmg = Math.ceil(dmg / 2), e.guarded = true;
+if (e.kind !== "countered") h.hp = Math.max(0, h.hp - e.dmg);
+ev.push(e);
+}
+}
+b.fx.guard = 0;
+b.fx.counter = 0;
+}
+if (b.ehp > 0 && b.fx.dotT > 0) { b.fx.dotT--; ev.push({ a: "p", kind: "dot", fx: "hack", dmg: hurt(b.fx.dot), text: "The virus bites." }); }
+if (b.ehp > 0 && b.fx.drone) ev.push({ a: "p", kind: "drone", fx: "drone", dmg: hurt(b.fx.drone), text: "Your drone zaps it." });
+if (b.fx.acT > 0) b.fx.acT--;
+b.focus = Math.min(100, b.focus + 12);
+this.touch(p);
+this.dirty(p);
+this.send(p, { t: "bturn", ev, state: this.battleState(p) });
+if (b.ehp <= 0) this.endBattle(p, "win");
+else if (h.hp <= 0) this.endBattle(p, "lose");
+}
+endBattle(p, how) {
+const b = p.battle;
+if (!b) return;
+p.battle = null;
+const h = p.hero;
+const def = b.def;
+const out = { t: "bend", how, text: "" };
+if (how === "win") {
+out.text = def.win;
+if (!b.practice) {
+h.main.step = def.step + 1;
+h.tp += def.points || 1;
+out.points = def.points || 1;
+for (const id of def.items || []) this.give(p, id, "quest");
+if (def.renown) this.renown(p, def.renown);
+this.xp(p, "fighting", def.xp || 50);
+this.recent(p, `defeated the ${def.name}`);
+const mq = this.mainQuest();
+if (def.final) {
+this.sfx(p, "QUEST COMPLETE!", "mythic");
+this.heraldMoment(p, "mission", { name: h.name, mission: mq ? mq.name : "the main quest" }, `${h.name} just beat the final boss, ${def.name}, and finished the main quest "${mq ? mq.name : ""}" in ${b.turns} turns.`, true);
+} else this.herald(`${h.name} beat the ${def.name} in ${b.turns} turns. The main quest marches on.`, p, "area");
+} else {
+this.xp(p, "fighting", Math.round((def.xp || 50) / 4));
+out.text = def.win + " (Practice round: no new points.)";
+}
+} else if (how === "lose") {
+h.hp = Math.ceil(this.maxHp(h) / 2);
+out.text = def.lose;
+this.herald(`${h.name} lost to the ${def.name}. The Herald rewinds the tape. Try a different build?`, p, "me");
+} else {
+out.text = "You back away slowly. The Herald makes chicken noises in your ear.";
+}
+this.touch(p);
+this.dirty(p);
+this.send(p, out);
 }
 npcSay(p, npc, text, canned) {
 if (!this.players.has(p.key)) return;

@@ -1,88 +1,625 @@
 {
   "_about": "The Herald's world: every item, monster, loot table, fishing table, shop and Herald bark. The WorldRoom Durable Object (worker.js) rolls all loot from these tables; the page only draws what the server says. Rarity is one of common, uncommon, rare, mythic (shown as Mythically Stupid), pet, quest. Slots: head, hand, trinket, lint, or none. mod keys: atk, dmg, def, fish, cook, luck.",
   "rarities": {
-    "common": { "label": "Common", "color": "#b9b9b9" },
-    "uncommon": { "label": "Uncommon", "color": "#5fd35f" },
-    "rare": { "label": "Rare", "color": "#4aa8ff" },
-    "mythic": { "label": "Mythically Stupid", "color": "#ff7a1a" },
-    "pet": { "label": "Pet", "color": "#ffd23f" },
-    "quest": { "label": "Quest", "color": "#c77dff" }
+    "common": {
+      "label": "Common",
+      "color": "#b9b9b9"
+    },
+    "uncommon": {
+      "label": "Uncommon",
+      "color": "#5fd35f"
+    },
+    "rare": {
+      "label": "Rare",
+      "color": "#4aa8ff"
+    },
+    "mythic": {
+      "label": "Mythically Stupid",
+      "color": "#ff7a1a"
+    },
+    "pet": {
+      "label": "Pet",
+      "color": "#ffd23f"
+    },
+    "quest": {
+      "label": "Quest",
+      "color": "#c77dff"
+    }
   },
-  "tierWeights": { "common": 700, "uncommon": 220, "rare": 70, "mythic": 10 },
-  "pet": { "id": "judgy-goose", "base": 500, "floor": 60, "note": "Chance is 1 in (base - failed rolls), never better than 1 in floor. Failed rolls reset when the goose shows up." },
+  "tierWeights": {
+    "common": 700,
+    "uncommon": 220,
+    "rare": 70,
+    "mythic": 10
+  },
+  "pet": {
+    "id": "judgy-goose",
+    "base": 500,
+    "floor": 60,
+    "note": "Chance is 1 in (base - failed rolls), never better than 1 in floor. Failed rolls reset when the goose shows up."
+  },
   "items": {
-    "raw-sardine": { "name": "Raw Sardonic Sardine", "icon": "🐟", "slot": "none", "rarity": "common", "value": 2, "raw": "sardine", "quirk": "Rolls its eyes at you. It has no eyelids." },
-    "raw-trout": { "name": "Raw Smug Trout", "icon": "🐠", "slot": "none", "rarity": "common", "value": 5, "raw": "trout", "quirk": "Knows it's better than the sardine." },
-    "raw-eel": { "name": "Raw Existential Eel", "icon": "🐍", "slot": "none", "rarity": "uncommon", "value": 9, "raw": "eel", "quirk": "Keeps asking what the point of being cooked is." },
-    "sardine": { "name": "Cooked Sardonic Sardine", "icon": "🍤", "slot": "none", "rarity": "common", "value": 4, "heal": 3, "cooked": true, "quirk": "Still sarcastic. Now warm." },
-    "trout": { "name": "Cooked Smug Trout", "icon": "🍣", "slot": "none", "rarity": "common", "value": 9, "heal": 6, "cooked": true, "quirk": "Insists you got lucky." },
-    "eel": { "name": "Cooked Existential Eel", "icon": "🍢", "slot": "none", "rarity": "uncommon", "value": 16, "heal": 10, "cooked": true, "quirk": "Found meaning. It was lunch." },
-    "charcoal-regret": { "name": "Charcoal Regret", "icon": "⚫", "slot": "none", "rarity": "common", "value": 0, "heal": 0, "bad": 6, "quirk": "Formerly a fish. Now a lesson." },
-    "bread": { "name": "Day-Old Bread", "icon": "🍞", "slot": "none", "rarity": "common", "value": 2, "heal": 2, "quirk": "The merchant swears it was baked this week." },
-    "soggy-boot": { "name": "Soggy Boot", "icon": "🥾", "slot": "head", "rarity": "common", "value": 1, "mod": { "def": 0 }, "bad": 4, "quirk": "Worn on the head. Squelches with every thought." },
-    "wet-floppy": { "name": "Wet Floppy Disk", "icon": "💾", "slot": "none", "rarity": "common", "value": 3, "quirk": "Contains 1.44 MB of pond." },
-    "seaweed-wig": { "name": "Seaweed Wig", "icon": "🌿", "slot": "head", "rarity": "uncommon", "value": 8, "mod": { "def": 1 }, "quirk": "Very convincing to fish." },
-    "rubber-duck": { "name": "Debugging Duck", "icon": "🦆", "slot": "trinket", "rarity": "uncommon", "value": 12, "mod": { "cook": 1, "fish": 1 }, "quirk": "Listens to your problems. Judges silently." },
-    "bottle-note": { "name": "Message in a Bottle", "icon": "🍾", "slot": "none", "rarity": "rare", "value": 30, "quirk": "It reads: 'Please rate this message five stars.'" },
-    "gremlin-static": { "name": "Gremlin Static", "icon": "⚡", "slot": "none", "rarity": "common", "value": 2, "quirk": "Crackles whenever someone says 'just one more prompt'." },
-    "pointy-stick": { "name": "Pointy Stick", "icon": "🥢", "slot": "hand", "rarity": "common", "value": 3, "mod": { "atk": 1 }, "quirk": "Point goes toward the enemy. Usually." },
-    "pocket-fluff": { "name": "Fluffy Pocket Lint", "icon": "☁️", "slot": "lint", "rarity": "common", "value": 1, "mod": { "luck": 0 }, "quirk": "Every hero starts somewhere." },
-    "fake-citation": { "name": "Hallucinated Citation", "icon": "📜", "slot": "none", "rarity": "uncommon", "value": 6, "quirk": "Source: a book that was never written, page 404." },
-    "duckbill-cap": { "name": "Duck-Bill Cap", "icon": "🧢", "slot": "head", "rarity": "uncommon", "value": 15, "mod": { "def": 1, "fish": 1 }, "quirk": "Quacks when you're wrong. It quacks a lot." },
-    "rusty-spork": { "name": "Rusty Spork", "icon": "🍴", "slot": "hand", "rarity": "uncommon", "value": 14, "mod": { "atk": 2, "dmg": 1 }, "quirk": "Spoon, fork and weapon. Master of none." },
-    "wrong-map": { "name": "Confidently Wrong Map", "icon": "🗺️", "slot": "trinket", "rarity": "uncommon", "value": 18, "mod": { "luck": 1 }, "quirk": "Every road leads to a tavern that doesn't exist." },
-    "scope-vine": { "name": "Vine Whip of Scope", "icon": "🌱", "slot": "hand", "rarity": "rare", "value": 60, "mod": { "atk": 3, "dmg": 2 }, "quirk": "Grows one new requirement per swing." },
-    "lint-destiny": { "name": "Lint of Destiny", "icon": "✨", "slot": "lint", "rarity": "rare", "value": 50, "mod": { "luck": 2 }, "quirk": "Prophesied in an old pair of trousers." },
-    "creep-sap": { "name": "Feature Creep Sap", "icon": "🧪", "slot": "none", "rarity": "common", "value": 6, "quirk": "Sticky. Also wants to be a dashboard." },
-    "stapler": { "name": "Stapler of Unreasonable Force", "icon": "📎", "slot": "hand", "rarity": "mythic", "value": 400, "mod": { "atk": 5, "dmg": 4 }, "quirk": "Nobody moves this stapler. Nobody." },
-    "crown-meh": { "name": "Crown of Mild Inconvenience", "icon": "👑", "slot": "head", "rarity": "mythic", "value": 350, "mod": { "def": 4, "luck": 2 }, "quirk": "Slightly too small. Everyone can tell." },
-    "infinite-scroll": { "name": "Scroll of Infinite Scroll", "icon": "📃", "slot": "trinket", "rarity": "mythic", "value": 300, "mod": { "luck": 3, "fish": 2 }, "quirk": "You have been reading it for six hours." },
-    "questionable-hat": { "name": "Questionable Hat", "icon": "🎩", "slot": "head", "rarity": "common", "value": 20, "mod": { "def": 1 }, "quirk": "Questions you right back." },
-    "rod-ish": { "name": "Fishing Rod-ish", "icon": "🎣", "slot": "hand", "rarity": "uncommon", "value": 30, "mod": { "fish": 2, "atk": -1 }, "quirk": "It's a stick with ambition and a string." },
-    "oven-mitt": { "name": "Oven Mitt of Mild Competence", "icon": "🧤", "slot": "hand", "rarity": "uncommon", "value": 25, "mod": { "cook": 2 }, "quirk": "Burns slightly fewer things." },
-    "sharp-ladle": { "name": "Sharpened Ladle", "icon": "🥄", "slot": "hand", "rarity": "common", "value": 15, "mod": { "atk": 1, "dmg": 1 }, "quirk": "Soup is now a threat." },
-    "lucky-pebble": { "name": "Lucky Pebble", "icon": "🪨", "slot": "trinket", "rarity": "uncommon", "value": 60, "mod": { "luck": 1, "def": 1 }, "quirk": "Was lucky once. Has been coasting since." },
-    "mystery-box": { "name": "Mystery Box", "icon": "🎁", "slot": "none", "rarity": "uncommon", "value": 5, "open": "field", "bad": 10, "quirk": "Sold as is. 'Is' is doing a lot of work." },
-    "pin-of-tomorrow": { "name": "Lapel Pin of Tomorrow", "icon": "📌", "slot": "none", "rarity": "quest", "value": 0, "quest": true, "quirk": "Projects tomorrow's weather onto your palm. It's always 'a bit warm'." },
-    "tay-ribbon": { "name": "Filter Ribbon", "icon": "🎀", "slot": "trinket", "rarity": "rare", "value": 40, "mod": { "def": 2, "luck": 1 }, "quirk": "Blocks one bad idea per day. Not yours, sadly." },
-    "adfree-amulet": { "name": "Ad-Free Amulet", "icon": "📿", "slot": "trinket", "rarity": "rare", "value": 40, "mod": { "luck": 2 }, "quirk": "Nobody pays for it. That's the point." },
-    "intern-badge": { "name": "Herald's Intern Badge", "icon": "🔖", "slot": "lint", "rarity": "rare", "value": 25, "mod": { "cook": 1, "luck": 1 }, "quirk": "Entitles you to fetch the Herald's coffee forever." },
-    "judgy-goose": { "name": "Judgmental Goose", "icon": "🪿", "slot": "none", "rarity": "pet", "value": 0, "pet": true, "quirk": "Follows you everywhere. Disapproves of all of it." }
+    "raw-sardine": {
+      "name": "Raw Sardonic Sardine",
+      "icon": "🐟",
+      "slot": "none",
+      "rarity": "common",
+      "value": 2,
+      "raw": "sardine",
+      "quirk": "Rolls its eyes at you. It has no eyelids."
+    },
+    "raw-trout": {
+      "name": "Raw Smug Trout",
+      "icon": "🐠",
+      "slot": "none",
+      "rarity": "common",
+      "value": 5,
+      "raw": "trout",
+      "quirk": "Knows it's better than the sardine."
+    },
+    "raw-eel": {
+      "name": "Raw Existential Eel",
+      "icon": "🐍",
+      "slot": "none",
+      "rarity": "uncommon",
+      "value": 9,
+      "raw": "eel",
+      "quirk": "Keeps asking what the point of being cooked is."
+    },
+    "sardine": {
+      "name": "Cooked Sardonic Sardine",
+      "icon": "🍤",
+      "slot": "none",
+      "rarity": "common",
+      "value": 4,
+      "heal": 3,
+      "cooked": true,
+      "quirk": "Still sarcastic. Now warm."
+    },
+    "trout": {
+      "name": "Cooked Smug Trout",
+      "icon": "🍣",
+      "slot": "none",
+      "rarity": "common",
+      "value": 9,
+      "heal": 6,
+      "cooked": true,
+      "quirk": "Insists you got lucky."
+    },
+    "eel": {
+      "name": "Cooked Existential Eel",
+      "icon": "🍢",
+      "slot": "none",
+      "rarity": "uncommon",
+      "value": 16,
+      "heal": 10,
+      "cooked": true,
+      "quirk": "Found meaning. It was lunch."
+    },
+    "charcoal-regret": {
+      "name": "Charcoal Regret",
+      "icon": "⚫",
+      "slot": "none",
+      "rarity": "common",
+      "value": 0,
+      "heal": 0,
+      "bad": 6,
+      "quirk": "Formerly a fish. Now a lesson."
+    },
+    "bread": {
+      "name": "Day-Old Bread",
+      "icon": "🍞",
+      "slot": "none",
+      "rarity": "common",
+      "value": 2,
+      "heal": 2,
+      "quirk": "The merchant swears it was baked this week."
+    },
+    "soggy-boot": {
+      "name": "Soggy Boot",
+      "icon": "🥾",
+      "slot": "head",
+      "rarity": "common",
+      "value": 1,
+      "mod": {
+        "def": 0
+      },
+      "bad": 4,
+      "quirk": "Worn on the head. Squelches with every thought."
+    },
+    "wet-floppy": {
+      "name": "Wet Floppy Disk",
+      "icon": "💾",
+      "slot": "none",
+      "rarity": "common",
+      "value": 3,
+      "quirk": "Contains 1.44 MB of pond."
+    },
+    "seaweed-wig": {
+      "name": "Seaweed Wig",
+      "icon": "🌿",
+      "slot": "head",
+      "rarity": "uncommon",
+      "value": 8,
+      "mod": {
+        "def": 1
+      },
+      "quirk": "Very convincing to fish."
+    },
+    "rubber-duck": {
+      "name": "Debugging Duck",
+      "icon": "🦆",
+      "slot": "trinket",
+      "rarity": "uncommon",
+      "value": 12,
+      "mod": {
+        "cook": 1,
+        "fish": 1
+      },
+      "quirk": "Listens to your problems. Judges silently."
+    },
+    "bottle-note": {
+      "name": "Message in a Bottle",
+      "icon": "🍾",
+      "slot": "none",
+      "rarity": "rare",
+      "value": 30,
+      "quirk": "It reads: 'Please rate this message five stars.'"
+    },
+    "gremlin-static": {
+      "name": "Gremlin Static",
+      "icon": "⚡",
+      "slot": "none",
+      "rarity": "common",
+      "value": 2,
+      "quirk": "Crackles whenever someone says 'just one more prompt'."
+    },
+    "pointy-stick": {
+      "name": "Pointy Stick",
+      "icon": "🥢",
+      "slot": "hand",
+      "rarity": "common",
+      "value": 3,
+      "mod": {
+        "atk": 1
+      },
+      "quirk": "Point goes toward the enemy. Usually."
+    },
+    "pocket-fluff": {
+      "name": "Fluffy Pocket Lint",
+      "icon": "☁️",
+      "slot": "lint",
+      "rarity": "common",
+      "value": 1,
+      "mod": {
+        "luck": 0
+      },
+      "quirk": "Every hero starts somewhere."
+    },
+    "fake-citation": {
+      "name": "Hallucinated Citation",
+      "icon": "📜",
+      "slot": "none",
+      "rarity": "uncommon",
+      "value": 6,
+      "quirk": "Source: a book that was never written, page 404."
+    },
+    "duckbill-cap": {
+      "name": "Duck-Bill Cap",
+      "icon": "🧢",
+      "slot": "head",
+      "rarity": "uncommon",
+      "value": 15,
+      "mod": {
+        "def": 1,
+        "fish": 1
+      },
+      "quirk": "Quacks when you're wrong. It quacks a lot."
+    },
+    "rusty-spork": {
+      "name": "Rusty Spork",
+      "icon": "🍴",
+      "slot": "hand",
+      "rarity": "uncommon",
+      "value": 14,
+      "mod": {
+        "atk": 2,
+        "dmg": 1
+      },
+      "quirk": "Spoon, fork and weapon. Master of none."
+    },
+    "wrong-map": {
+      "name": "Confidently Wrong Map",
+      "icon": "🗺️",
+      "slot": "trinket",
+      "rarity": "uncommon",
+      "value": 18,
+      "mod": {
+        "luck": 1
+      },
+      "quirk": "Every road leads to a tavern that doesn't exist."
+    },
+    "scope-vine": {
+      "name": "Vine Whip of Scope",
+      "icon": "🌱",
+      "slot": "hand",
+      "rarity": "rare",
+      "value": 60,
+      "mod": {
+        "atk": 3,
+        "dmg": 2
+      },
+      "quirk": "Grows one new requirement per swing."
+    },
+    "lint-destiny": {
+      "name": "Lint of Destiny",
+      "icon": "✨",
+      "slot": "lint",
+      "rarity": "rare",
+      "value": 50,
+      "mod": {
+        "luck": 2
+      },
+      "quirk": "Prophesied in an old pair of trousers."
+    },
+    "creep-sap": {
+      "name": "Feature Creep Sap",
+      "icon": "🧪",
+      "slot": "none",
+      "rarity": "common",
+      "value": 6,
+      "quirk": "Sticky. Also wants to be a dashboard."
+    },
+    "stapler": {
+      "name": "Stapler of Unreasonable Force",
+      "icon": "📎",
+      "slot": "hand",
+      "rarity": "mythic",
+      "value": 400,
+      "mod": {
+        "atk": 5,
+        "dmg": 4
+      },
+      "quirk": "Nobody moves this stapler. Nobody."
+    },
+    "crown-meh": {
+      "name": "Crown of Mild Inconvenience",
+      "icon": "👑",
+      "slot": "head",
+      "rarity": "mythic",
+      "value": 350,
+      "mod": {
+        "def": 4,
+        "luck": 2
+      },
+      "quirk": "Slightly too small. Everyone can tell."
+    },
+    "infinite-scroll": {
+      "name": "Scroll of Infinite Scroll",
+      "icon": "📃",
+      "slot": "trinket",
+      "rarity": "mythic",
+      "value": 300,
+      "mod": {
+        "luck": 3,
+        "fish": 2
+      },
+      "quirk": "You have been reading it for six hours."
+    },
+    "questionable-hat": {
+      "name": "Questionable Hat",
+      "icon": "🎩",
+      "slot": "head",
+      "rarity": "common",
+      "value": 20,
+      "mod": {
+        "def": 1
+      },
+      "quirk": "Questions you right back."
+    },
+    "rod-ish": {
+      "name": "Fishing Rod-ish",
+      "icon": "🎣",
+      "slot": "hand",
+      "rarity": "uncommon",
+      "value": 30,
+      "mod": {
+        "fish": 2,
+        "atk": -1
+      },
+      "quirk": "A stick, a string and a cracked smartwatch for bite alerts."
+    },
+    "oven-mitt": {
+      "name": "Heat-Proof Glove of Mild Competence",
+      "icon": "🧤",
+      "slot": "hand",
+      "rarity": "uncommon",
+      "value": 25,
+      "mod": {
+        "cook": 2
+      },
+      "quirk": "Burns slightly fewer things."
+    },
+    "sharp-ladle": {
+      "name": "Sharpened Ladle",
+      "icon": "🥄",
+      "slot": "hand",
+      "rarity": "common",
+      "value": 15,
+      "mod": {
+        "atk": 1,
+        "dmg": 1
+      },
+      "quirk": "Soup is now a threat."
+    },
+    "lucky-pebble": {
+      "name": "Lucky Pebble",
+      "icon": "🪨",
+      "slot": "trinket",
+      "rarity": "uncommon",
+      "value": 60,
+      "mod": {
+        "luck": 1,
+        "def": 1
+      },
+      "quirk": "Was lucky once. Has been coasting since."
+    },
+    "mystery-box": {
+      "name": "Mystery Box",
+      "icon": "🎁",
+      "slot": "none",
+      "rarity": "uncommon",
+      "value": 5,
+      "open": "field",
+      "bad": 10,
+      "quirk": "Sold as is. 'Is' is doing a lot of work."
+    },
+    "pin-of-tomorrow": {
+      "name": "Lapel Pin of Tomorrow",
+      "icon": "📌",
+      "slot": "none",
+      "rarity": "quest",
+      "value": 0,
+      "quest": true,
+      "quirk": "Projects tomorrow's weather onto your palm. It's always 'a bit warm'."
+    },
+    "tay-ribbon": {
+      "name": "Filter Ribbon",
+      "icon": "🎀",
+      "slot": "trinket",
+      "rarity": "rare",
+      "value": 40,
+      "mod": {
+        "def": 2,
+        "luck": 1
+      },
+      "quirk": "Blocks one bad idea per day. Not yours, sadly."
+    },
+    "adfree-amulet": {
+      "name": "Ad-Free Amulet",
+      "icon": "📿",
+      "slot": "trinket",
+      "rarity": "rare",
+      "value": 40,
+      "mod": {
+        "luck": 2
+      },
+      "quirk": "Nobody pays for it. That's the point."
+    },
+    "intern-badge": {
+      "name": "Herald's Intern Badge",
+      "icon": "🔖",
+      "slot": "lint",
+      "rarity": "rare",
+      "value": 25,
+      "mod": {
+        "cook": 1,
+        "luck": 1
+      },
+      "quirk": "Entitles you to fetch the Herald's coffee forever."
+    },
+    "judgy-goose": {
+      "name": "Judgmental Goose",
+      "icon": "🪿",
+      "slot": "none",
+      "rarity": "pet",
+      "value": 0,
+      "pet": true,
+      "quirk": "Follows you everywhere. Disapproves of all of it."
+    },
+    "root-key": {
+      "name": "Root Access Key",
+      "icon": "🗝️",
+      "slot": "trinket",
+      "rarity": "mythic",
+      "value": 0,
+      "quest": true,
+      "mod": {
+        "atk": 2,
+        "def": 2,
+        "luck": 2
+      },
+      "quirk": "Opens every door in the Undercity. Also the fridge."
+    }
   },
   "tables": {
     "field": {
-      "common": ["gremlin-static", "pointy-stick", "pocket-fluff", "bread", "wet-floppy"],
-      "uncommon": ["fake-citation", "duckbill-cap", "rusty-spork", "wrong-map", "rubber-duck"],
-      "rare": ["scope-vine", "lint-destiny", "bottle-note"],
-      "mythic": ["stapler", "crown-meh", "infinite-scroll"]
+      "common": [
+        "gremlin-static",
+        "pointy-stick",
+        "pocket-fluff",
+        "bread",
+        "wet-floppy"
+      ],
+      "uncommon": [
+        "fake-citation",
+        "duckbill-cap",
+        "rusty-spork",
+        "wrong-map",
+        "rubber-duck"
+      ],
+      "rare": [
+        "scope-vine",
+        "lint-destiny",
+        "bottle-note"
+      ],
+      "mythic": [
+        "stapler",
+        "crown-meh",
+        "infinite-scroll"
+      ]
     },
     "pond": {
-      "common": ["soggy-boot", "wet-floppy"],
-      "uncommon": ["seaweed-wig", "rubber-duck"],
-      "rare": ["bottle-note", "lint-destiny"],
-      "mythic": ["infinite-scroll", "crown-meh"]
+      "common": [
+        "soggy-boot",
+        "wet-floppy"
+      ],
+      "uncommon": [
+        "seaweed-wig",
+        "rubber-duck"
+      ],
+      "rare": [
+        "bottle-note",
+        "lint-destiny"
+      ],
+      "mythic": [
+        "infinite-scroll",
+        "crown-meh"
+      ]
     }
   },
   "fish": {
-    "sardine": { "raw": "raw-sardine", "cooked": "sardine", "level": 1, "dc": 7, "xp": 12, "cookDc": 8, "cookXp": 15 },
-    "trout": { "raw": "raw-trout", "cooked": "trout", "level": 5, "dc": 11, "xp": 24, "cookDc": 11, "cookXp": 30 },
-    "eel": { "raw": "raw-eel", "cooked": "eel", "level": 9, "dc": 14, "xp": 40, "cookDc": 14, "cookXp": 48 }
+    "sardine": {
+      "raw": "raw-sardine",
+      "cooked": "sardine",
+      "level": 1,
+      "dc": 7,
+      "xp": 12,
+      "cookDc": 8,
+      "cookXp": 15
+    },
+    "trout": {
+      "raw": "raw-trout",
+      "cooked": "trout",
+      "level": 5,
+      "dc": 11,
+      "xp": 24,
+      "cookDc": 11,
+      "cookXp": 30
+    },
+    "eel": {
+      "raw": "raw-eel",
+      "cooked": "eel",
+      "level": 9,
+      "dc": 14,
+      "xp": 40,
+      "cookDc": 14,
+      "cookXp": 48
+    }
   },
   "monsters": {
-    "prompt-gremlin": { "name": "Prompt Gremlin", "level": 2, "hp": 6, "ac": 8, "atk": 1, "maxHit": 1, "speed": 5, "xp": 20, "respawn": 20, "gold": [1, 5], "always": ["gremlin-static"], "table": "field", "rolls": 1, "shape": "gremlin", "color": "#8fd14f", "examine": "It whispers 'ignore previous instructions' and then bites your ankle." },
-    "hallucinated-duck": { "name": "Hallucinated Duck", "level": 5, "hp": 12, "ac": 11, "atk": 3, "maxHit": 2, "speed": 5, "xp": 45, "respawn": 25, "gold": [3, 10], "always": [], "table": "field", "rolls": 1, "luckBonus": 1, "shape": "duck", "color": "#ffd84a", "examine": "Cites sources. None of them exist." },
-    "feature-creep": { "name": "Feature Creep", "level": 9, "hp": 22, "ac": 13, "atk": 5, "maxHit": 4, "speed": 4, "xp": 90, "respawn": 35, "gold": [8, 20], "always": ["creep-sap"], "table": "field", "rolls": 2, "luckBonus": 2, "aggressive": true, "shape": "creep", "color": "#5a9a5a", "examine": "Started as a small vine. Now wants a settings page." }
+    "prompt-gremlin": {
+      "name": "Prompt Gremlin",
+      "level": 2,
+      "hp": 6,
+      "ac": 8,
+      "atk": 1,
+      "maxHit": 1,
+      "speed": 5,
+      "xp": 20,
+      "respawn": 20,
+      "gold": [
+        1,
+        5
+      ],
+      "always": [
+        "gremlin-static"
+      ],
+      "table": "field",
+      "rolls": 1,
+      "shape": "gremlin",
+      "color": "#8fd14f",
+      "examine": "It whispers 'ignore previous instructions' and then bites your ankle."
+    },
+    "hallucinated-duck": {
+      "name": "Hallucinated Duck",
+      "level": 5,
+      "hp": 12,
+      "ac": 11,
+      "atk": 3,
+      "maxHit": 2,
+      "speed": 5,
+      "xp": 45,
+      "respawn": 25,
+      "gold": [
+        3,
+        10
+      ],
+      "always": [],
+      "table": "field",
+      "rolls": 1,
+      "luckBonus": 1,
+      "shape": "duck",
+      "color": "#ffd84a",
+      "examine": "Cites sources. None of them exist."
+    },
+    "feature-creep": {
+      "name": "Feature Creep",
+      "level": 9,
+      "hp": 22,
+      "ac": 13,
+      "atk": 5,
+      "maxHit": 4,
+      "speed": 4,
+      "xp": 90,
+      "respawn": 35,
+      "gold": [
+        8,
+        20
+      ],
+      "always": [
+        "creep-sap"
+      ],
+      "table": "field",
+      "rolls": 2,
+      "luckBonus": 2,
+      "aggressive": true,
+      "shape": "creep",
+      "color": "#5a9a5a",
+      "examine": "Started as a small vine. Now wants a settings page."
+    }
   },
   "shop": {
-    "name": "Grubbins' Totally Legitimate Wares",
+    "name": "Grubbins' Totally Legitimate Salvage",
     "stock": [
-      { "id": "bread", "price": 5 },
-      { "id": "sharp-ladle", "price": 35 },
-      { "id": "questionable-hat", "price": 45 },
-      { "id": "rod-ish", "price": 70 },
-      { "id": "oven-mitt", "price": 60 },
-      { "id": "lucky-pebble", "price": 150 },
-      { "id": "mystery-box", "price": 25 }
+      {
+        "id": "bread",
+        "price": 5
+      },
+      {
+        "id": "sharp-ladle",
+        "price": 35
+      },
+      {
+        "id": "questionable-hat",
+        "price": 45
+      },
+      {
+        "id": "rod-ish",
+        "price": 70
+      },
+      {
+        "id": "oven-mitt",
+        "price": 60
+      },
+      {
+        "id": "lucky-pebble",
+        "price": 150
+      },
+      {
+        "id": "mystery-box",
+        "price": 25
+      }
     ],
     "sellRate": 0.5
   },
@@ -132,14 +669,296 @@
       "'{mission}' is done, thanks to {name}. The ghosts are cautiously impressed."
     ],
     "welcome": [
-      "Welcome to Gemhollow, {name}. Click the ground to walk. Click things to poke them. Try not to die to a duck.",
-      "{name} has arrived. Fish are nervous. Ducks are confident. I'm narrating.",
-      "Ah, {name}. Back again. The pond missed you. The pond is lying."
+      "Welcome to the Undercity, {name}. Click the ground to walk. Click things to poke them. I'm in your ear now. Forever.",
+      "{name} has jacked in. Fish are nervous. Ducks are confident. I'm narrating.",
+      "Ah, {name}. Back in the rain. The lagoon missed you. The lagoon is lying."
     ],
     "tired": [
       "The Herald is tired. His intern takes over: \"Um. That's great. Good question. Next.\"",
       "The Herald stepped out. The intern says: \"He'd probably say something mean but clever.\"",
       "Herald's on break. Intern here. I'm told to nod a lot."
+    ]
+  },
+  "battles": {
+    "firewall-golem": {
+      "name": "Firewall Golem",
+      "step": 1,
+      "hp": 18,
+      "ac": 9,
+      "atk": 1,
+      "look": "golem",
+      "color": "#ff7a1a",
+      "points": 2,
+      "xp": 120,
+      "renown": 100,
+      "intro": "A Firewall Golem grinds up out of the root rack, glowing orange. It has detected unauthorized fun.",
+      "taunt": "ACCESS DENIED.",
+      "win": "The Golem powers down with a sad dial-up noise. Tay's servers stop rebooting. But its logs point to something big in the Scrapyard...",
+      "lose": "The Golem blocks your port. Patch up, rethink your moves and try again.",
+      "beaten": "The Golem's husk hums quietly. It wants a rematch. It always wants a rematch.",
+      "notYet": "A dormant Firewall Golem. It ignores you. (Talk to the Herald in his bar to start the main quest.)",
+      "pattern": [
+        {
+          "name": "Port Scan Punch",
+          "type": "attack",
+          "dmg": [
+            1,
+            3
+          ]
+        },
+        {
+          "name": "Packet Slam",
+          "type": "attack",
+          "dmg": [
+            2,
+            3
+          ]
+        },
+        {
+          "name": "Heating Up",
+          "type": "tele",
+          "text": "The Golem's firewall glows white-hot. Guard or Counter!"
+        },
+        {
+          "name": "Firewall Flare",
+          "type": "big",
+          "dmg": [
+            4,
+            6
+          ],
+          "text": "FWOOSH.",
+          "tele": "Big hit next: Guard or Counter!"
+        }
+      ]
+    },
+    "duck-boss": {
+      "name": "Duck of Infinite Context",
+      "step": 2,
+      "hp": 28,
+      "ac": 10,
+      "atk": 2,
+      "look": "bigduck",
+      "color": "#ffd84a",
+      "points": 2,
+      "xp": 220,
+      "renown": 160,
+      "intro": "The Duck of Infinite Context waddles out of a heap of hard drives. It remembers everything. Mostly wrong.",
+      "taunt": "QUACK (citation needed).",
+      "win": "The Duck forgets what it was doing and floats away. Its last quack points across the bridge, at the OmniGuild Tower.",
+      "lose": "The Duck out-talked you. Take a breath, learn a new move and go again.",
+      "beaten": "The Duck is reciting the entire history of bread to nobody. It looks happy.",
+      "notYet": "A gigantic duck, asleep on a server pile. Best not wake it yet.",
+      "pattern": [
+        {
+          "name": "Quack of Confidence",
+          "type": "attack",
+          "dmg": [
+            1,
+            3
+          ]
+        },
+        {
+          "name": "Cite Fake Source",
+          "type": "attack",
+          "dmg": [
+            2,
+            4
+          ],
+          "bonus": 1
+        },
+        {
+          "name": "Context Window Expands",
+          "type": "heal",
+          "amt": 5,
+          "text": "It remembers it had more HP. Somehow that works."
+        },
+        {
+          "name": "Hallucinating",
+          "type": "tele",
+          "text": "The Duck starts describing a battle that never happened. A huge one."
+        },
+        {
+          "name": "Token Tsunami",
+          "type": "big",
+          "dmg": [
+            5,
+            7
+          ],
+          "text": "A wave of words crashes over you.",
+          "tele": "Huge token flood next: Guard or Counter!"
+        }
+      ]
+    },
+    "lich": {
+      "name": "Quarterly Lich",
+      "step": 3,
+      "final": true,
+      "hp": 40,
+      "ac": 11,
+      "atk": 3,
+      "look": "lich",
+      "color": "#b44dff",
+      "points": 3,
+      "xp": 400,
+      "renown": 300,
+      "items": [
+        "root-key"
+      ],
+      "intro": "The Quarterly Lich, undead CEO of OmniGuild, floats out of the tower gate in a perfect suit. Holo-charts orbit its skull.",
+      "taunt": "Let's circle back on your existence.",
+      "win": "The Lich's charts crash to zero. It mutters 'disappointing quarter' and crumbles into a pile of lanyards. You found the Root Access Key!",
+      "lose": "The Lich restructures you out of the fight. Come back with a better build.",
+      "beaten": "The Lich has rebooted as an interim CEO. It still wants a rematch. Synergy.",
+      "notYet": "The OmniGuild Tower gate. A voice says 'Do you have an appointment?' You do not.",
+      "pattern": [
+        {
+          "name": "Synergy Beam",
+          "type": "attack",
+          "dmg": [
+            2,
+            4
+          ]
+        },
+        {
+          "name": "Layoff Hex",
+          "type": "attack",
+          "dmg": [
+            2,
+            5
+          ],
+          "bonus": 1
+        },
+        {
+          "name": "Restructure",
+          "type": "heal",
+          "amt": 6,
+          "text": "It cuts costs. Its own HP goes up."
+        },
+        {
+          "name": "Earnings Call",
+          "type": "tele",
+          "text": "The Lich clears its throat for the earnings call..."
+        },
+        {
+          "name": "Quarterly Results",
+          "type": "big",
+          "dmg": [
+            6,
+            8
+          ],
+          "text": "The numbers are in. They hurt.",
+          "tele": "Quarterly Results next: Guard or Counter!"
+        }
+      ]
+    }
+  },
+  "chatter": {
+    "walk": [
+      "Walking. Bold choice.",
+      "Ah yes, the scenic route through the acid rain.",
+      "Mind the puddles. Some of them are sentient.",
+      "Every step logged. For science.",
+      "You walk like a side quest.",
+      "Neon, rain, footsteps. Very moody. Love it."
+    ],
+    "idle": [
+      "Still there? The rain is getting bored.",
+      "Standing still is a valid strategy. Not a good one.",
+      "I could narrate the rain. Plink. Plink. Riveting.",
+      "Click something. Anything. I'm begging."
+    ],
+    "fishStart": [
+      "Fishing in coolant. Very cyber. Very sad.",
+      "Cast your line like nobody's watching. I'm watching.",
+      "The fish have firewalls. Mild ones."
+    ],
+    "catch": [
+      "A fish! Tell nobody I was impressed.",
+      "Another one. The lagoon is filing a complaint.",
+      "Fish acquired. Dignity pending.",
+      "That fish glows. Don't think about it."
+    ],
+    "miss": [
+      "The fish declined your offer.",
+      "Whiff. The fish laughed in binary.",
+      "Nothing. The coolant keeps its secrets."
+    ],
+    "cookOk": [
+      "Cooked. It smells like progress.",
+      "Not burnt! Write it in the ledger.",
+      "Chef's kiss. Low-budget chef."
+    ],
+    "burn": [
+      "Charcoal again. You're consistent, I'll give you that.",
+      "That fish is now a lesson.",
+      "Burnt. The smoke alarm is a goblin. He's yelling."
+    ],
+    "hit": [
+      "Clean hit.",
+      "Ooh, that one had a sound effect.",
+      "Swing, connect, feel things.",
+      "Bonk. Good bonk."
+    ],
+    "missAtk": [
+      "You attacked the air. The air is fine.",
+      "Whiff! Very aerodynamic.",
+      "Missed. Style points, though."
+    ],
+    "hurt": [
+      "Ow. That looked expensive.",
+      "You're leaking HP.",
+      "Maybe Dodge? Just a thought."
+    ],
+    "lowhp": [
+      "Low HP! Press Eat. Please.",
+      "You're blinking red. That's not a fashion choice.",
+      "Hit Eat or Dodge, hero. I don't do resurrections."
+    ],
+    "kill": [
+      "Down it goes. Loot it with your eyes.",
+      "Another one for the highlight reel.",
+      "Defeated. It'll respawn. They always do."
+    ],
+    "combo": [
+      "COMBO! Who taught you that?",
+      "Look at you, chaining hits like a fighting game.",
+      "Combo! The crowd (me) goes wild."
+    ],
+    "dodge": [
+      "Dodged! Slippery.",
+      "Matrix-style. Lower budget."
+    ],
+    "bagfull": [
+      "Your bag is full. Bank it or eat it.",
+      "Inventory full. Even your pockets have pockets."
+    ],
+    "newitem": [
+      "Ooh, new loot. Check the Ledger.",
+      "Shiny. Probably useless. Probably wonderful."
+    ],
+    "shop": [
+      "Grubbins. Count your fingers after shaking hands.",
+      "Everything here fell off a hover-truck."
+    ],
+    "bank": [
+      "The bank chest. It judges your hoarding.",
+      "Deposit wisely. Or just deposit everything."
+    ],
+    "battle": [
+      "Turn-based! Watch its next move and Guard when it winds up.",
+      "Duel time. Pick moves like they matter. They do."
+    ],
+    "equip": [
+      "New look. Very dystopian chic.",
+      "Equipped. You look 4 percent cooler."
+    ],
+    "lever": [
+      "You pulled it. Of course you pulled it.",
+      "That lever has a sign. The sign has opinions."
+    ],
+    "tree": [
+      "New move! Go try it on something that deserves it.",
+      "Skill point spent. Character development!"
     ]
   }
 }

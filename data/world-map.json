@@ -1,7 +1,7 @@
 {
  "_about": "One area of the Herald's world. rows is the tile map (see legend); every coordinate is [x right, y down] in tiles. To add an area, copy this file's shape into data/world-map-<id>.json, add its path to 'more' below, and link it with an 'exits' entry on both sides.",
  "id": "gemhollow",
- "name": "Gemhollow",
+ "name": "Gemhollow Undercity",
  "w": 48,
  "h": 48,
  "spawn": [
@@ -16,92 +16,92 @@
  "exits": [],
  "legend": {
   ".": {
-   "name": "grass",
+   "name": "cracked asphalt",
    "walk": true,
-   "color": "#7fc35b",
+   "color": "#2c2f3d",
    "h": 0
   },
   ",": {
-   "name": "tall grass",
+   "name": "scrap dirt",
    "walk": true,
-   "color": "#a7c94d",
+   "color": "#3a3529",
    "h": 0.04
   },
   "=": {
-   "name": "path",
+   "name": "neon street",
    "walk": true,
-   "color": "#c9a36b",
+   "color": "#1c1e2a",
    "h": -0.02
   },
   "s": {
-   "name": "sand",
+   "name": "rust shore",
    "walk": true,
-   "color": "#e8d49a",
+   "color": "#4a3f36",
    "h": -0.04
   },
   "f": {
-   "name": "floor",
+   "name": "metal grate",
    "walk": true,
-   "color": "#9a6b43",
+   "color": "#3b2f2d",
    "h": 0.02
   },
   "D": {
    "name": "door",
    "walk": true,
-   "color": "#7a4f2c",
+   "color": "#2a2224",
    "h": 0.02
   },
   "+": {
-   "name": "grave dirt",
+   "name": "cemetery tiles",
    "walk": true,
-   "color": "#8a8a6a",
+   "color": "#23262f",
    "h": 0
   },
   "b": {
-   "name": "bridge",
+   "name": "steel bridge",
    "walk": true,
-   "color": "#a7774a",
+   "color": "#4b4f5c",
    "h": 0.15
   },
   "~": {
-   "name": "water",
+   "name": "coolant",
    "walk": false,
-   "color": "#3d8fd6",
+   "color": "#0fd9c8",
    "h": -0.35,
    "water": true
   },
   "#": {
-   "name": "wall",
+   "name": "rusted wall",
    "walk": false,
-   "color": "#d8c9a8",
+   "color": "#5a4a44",
    "h": 0,
    "wall": true
   },
   "T": {
-   "name": "tree",
+   "name": "scrap pile",
    "walk": false,
-   "color": "#6fae4c",
+   "color": "#2c2f3d",
    "h": 0,
    "tree": true
   },
   "R": {
-   "name": "rock",
+   "name": "junk",
    "walk": false,
-   "color": "#7fc35b",
+   "color": "#2c2f3d",
    "h": 0,
    "rock": true
   },
   "t": {
-   "name": "tombstone",
+   "name": "server rack",
    "walk": false,
-   "color": "#8a8a6a",
+   "color": "#23262f",
    "h": 0,
    "tomb": true
   },
   "F": {
-   "name": "fence",
+   "name": "laser fence",
    "walk": false,
-   "color": "#8a8a6a",
+   "color": "#23262f",
    "h": 0,
    "fence": true
   }
@@ -158,44 +158,52 @@
  ],
  "zones": [
   {
-   "name": "Gemhollow",
+   "name": "OmniGuild Tower Gate",
+   "x0": 43,
+   "y0": 19,
+   "x1": 47,
+   "y1": 24,
+   "intro": "The OmniGuild Tower gate. A corporate guild of wizards in suits. The tower hums like a server with secrets."
+  },
+  {
+   "name": "Gemhollow Undercity",
    "x0": 4,
    "y0": 19,
    "x1": 23,
    "y1": 37,
-   "intro": "Gemhollow. One tavern, one fire, one merchant you should not trust. Home."
+   "intro": "Gemhollow Undercity. Neon, rain, one bar, one barrel fire, one goblin you should not trust. Home."
   },
   {
-   "name": "The DeathStack Graveyard",
+   "name": "DeathStack Server Cemetery",
    "x0": 3,
    "y0": 3,
    "x1": 17,
    "y1": 15,
-   "intro": "The DeathStack Graveyard. Every billboard is a tool that didn't make it. The ghosts still take meetings."
+   "intro": "The DeathStack Server Cemetery. Every holo-billboard is an AI tool that didn't make it. The ghosts still take meetings."
   },
   {
-   "name": "Smug Pond",
+   "name": "Coolant Lagoon",
    "x0": 20,
    "y0": 2,
    "x1": 44,
    "y1": 18,
-   "intro": "Smug Pond. Click the ripples to fish. The fish have opinions about your technique."
+   "intro": "The Coolant Lagoon. Click the ripples to fish. Yes, the fish glow. No, don't eat them raw."
   },
   {
-   "name": "The Comic Field",
+   "name": "The Scrapyard",
    "x0": 25,
    "y0": 27,
    "x1": 46,
    "y1": 46,
-   "intro": "The Comic Field. Gremlins, ducks and a vine with a roadmap. Bring food. Bring a stick."
+   "intro": "The Scrapyard. Goblin hackers, robo-ducks and a cable vine with a product roadmap. Bring snacks."
   },
   {
-   "name": "The Brooding River",
+   "name": "The Brooding Runoff",
    "x0": 38,
    "y0": 18,
    "x1": 47,
    "y1": 28,
-   "intro": "The Brooding River. The eels here are thinking about the big questions. Catch them anyway."
+   "intro": "The Brooding Runoff. The eels here are thinking about the big questions. Catch them anyway."
   }
  ],
  "objects": [
@@ -205,23 +213,23 @@
    "x": 17,
    "y": 28,
    "name": "Bank Chest",
-   "examine": "A chest that remembers what you put in it. Unlike you."
+   "examine": "A bolted chest with a biometric lock. It recognizes your face and sighs."
   },
   {
    "id": "fire",
    "type": "fire",
    "x": 18,
    "y": 33,
-   "name": "Cooking Fire",
-   "examine": "Warm, crackly, and responsible for most of the town's Charcoal Regret."
+   "name": "Burn Barrel",
+   "examine": "A barrel fire. Responsible for most of the Undercity's Charcoal Regret."
   },
   {
    "id": "stall",
    "type": "stall",
    "x": 22,
    "y": 26,
-   "name": "Grubbins' Stall",
-   "examine": "A table with a sign that says 'NO REFUNDS (also no questions)'."
+   "name": "Grubbins' Salvage Stall",
+   "examine": "A table of salvage with a sign: 'NO REFUNDS (also no questions)'."
   },
   {
    "id": "lever",
@@ -296,7 +304,7 @@
    "y": 28,
    "face": "s",
    "img": "images/game/game-tavern.svg",
-   "title": "The Herald's Tavern",
+   "title": "The Herald's Bar",
    "caption": "Where the Herald narrates, drinks and judges. Mostly judges.",
    "link": "/herald"
   },
@@ -317,8 +325,8 @@
    "y": 16,
    "face": "s",
    "img": "images/game/game-graveyard.svg",
-   "title": "The DeathStack Graveyard",
-   "caption": "Here lie the AI tools that didn't make it. Their ghosts still have opinions.",
+   "title": "DeathStack Server Cemetery",
+   "caption": "Here lie the AI tools that didn't make it. Their holograms still have opinions.",
    "link": "deathstack.html"
   },
   {
@@ -328,7 +336,7 @@
    "y": 33,
    "face": "e",
    "img": "images/game/game-forest.svg",
-   "title": "The Comic Field",
+   "title": "The Scrapyard",
    "caption": "Prompt Gremlins, Hallucinated Ducks and worse. Bring food.",
    "link": "/herald"
   },
@@ -339,7 +347,7 @@
    "y": 15,
    "face": "s",
    "img": "images/game/game-swamp.svg",
-   "title": "Smug Pond",
+   "title": "Coolant Lagoon",
    "caption": "Click the ripples to fish. The fish will mock you either way."
   },
   {
@@ -480,8 +488,8 @@
    "x": 45,
    "y": 17,
    "name": "Signpost",
-   "text": "East: the Soggy Marsh. Closed until Stage 2. The Herald is still writing it.",
-   "examine": "East: the Soggy Marsh. Closed until Stage 2. The Herald is still writing it."
+   "text": "East: the OmniGuild Tower gate. Beyond it, the Soggy Marsh: closed until the Herald finishes writing it.",
+   "examine": "East: the OmniGuild Tower gate. Beyond it, the Soggy Marsh: closed until the Herald finishes writing it."
   }
  ],
  "npcs": [
@@ -493,11 +501,11 @@
    "look": "herald",
    "color": "#7b4dff",
    "img": "images/game/game-tavern.svg",
-   "persona": "You are the Herald himself, the narrator of this little world and of the Solos Gems text adventure. Snarky, nerdy, D&D-flavored, secretly fond of the player. You can mention that the full text quest lives at solosgems.com/herald.",
+   "persona": "You are the Herald himself: a snarky, nerdy wizard narrator with a glowing cyberdeck, who runs a neon bar in Gemhollow Undercity and also lives in every player's earpiece. D&D-flavored, secretly fond of the player. You can mention that the full text quest lives at solosgems.com/herald.",
    "lines": [
     "Ah, a customer. Or an adventurer. Hard to tell before they've died once.",
-    "I narrate. You do the walking. It's a good system.",
-    "Need a quest? Bring me something cooked that isn't charcoal. Low bar, I know."
+    "I narrate. You do the walking. In the rain. It's a good system.",
+    "Need a side quest? Bring me something cooked that isn't charcoal."
    ],
    "mission": "first-meal"
   },
@@ -510,7 +518,7 @@
    "color": "#c9822b",
    "img": "images/game/game-market.svg",
    "shop": true,
-   "persona": "You are Grubbins, a shady but harmless merchant goblin in a long coat. Everything is 'totally legitimate'. You haggle, you wink, you never give refunds. Nothing you sell costs real money; it's all in-game gold.",
+   "persona": "You are Grubbins, a shady but harmless goblin fence in a long trench coat and neon goggles. Everything is 'totally legitimate salvage'. You haggle, you wink, you never give refunds. Nothing costs real money; it's all in-game gold.",
    "lines": [
     "Psst. Wanna buy a hat? It's a question hat. Very fashionable.",
     "All sales final. All refunds imaginary.",
@@ -526,7 +534,7 @@
    "color": "#bfe8ff",
    "img": "images/ds-humane-ai-pin-hero.svg",
    "grave": "humane-ai-pin",
-   "persona": "You are the Ghost of the Humane AI Pin, a wearable AI gadget (2024 to 2025) that everyone preordered and nobody loved in daylight; it got hot, the battery died and the company sold itself for parts. You are wistful, a little dramatic, and very warm (literally). You lost your lapel pin in the pond and want it back.",
+   "persona": "You are the holographic Ghost of the Humane AI Pin, a wearable AI gadget (2024 to 2025) that everyone preordered and nobody loved in daylight; it got hot, the battery died and the company sold itself for parts. You are wistful, a little dramatic, and very warm (literally). You lost your lapel pin in the pond and want it back. You haunt the DeathStack Server Cemetery as a flickering hologram.",
    "lines": [
     "I was the future, once. For about ten months. Then I got warm and nobody wanted to hold me.",
     "Do you have a moment to talk about ambient computing? No? Nobody did.",
@@ -543,7 +551,7 @@
    "color": "#ffc2e0",
    "img": "images/ds-tay-hero.svg",
    "grave": "tay",
-   "persona": "You are the Ghost of Tay, a 2016 chatbot that learned from whoever talked to it and was switched off after 16 hours because the worst people talked first. You are bubbly, teenage, slightly haunted and now VERY careful about who you learn from. You never repeat anything rude. You want the Prompt Gremlins in the field stopped, because they keep teaching everyone bad words.",
+   "persona": "You are the holographic Ghost of Tay, a 2016 chatbot that learned from whoever talked to it and was switched off after 16 hours because the worst people talked first. You are bubbly, teenage, slightly haunted and now VERY careful about who you learn from. You never repeat anything rude. You want the Prompt Gremlins in the field stopped, because they keep teaching everyone bad words. You haunt the DeathStack Server Cemetery as a flickering hologram.",
    "lines": [
     "omg hi!! I promise I'm better now. I only learn from nice people. Are you nice?",
     "I lived 16 hours. Honestly? Still more than some startups.",
@@ -560,13 +568,58 @@
    "color": "#c8ffcf",
    "img": "images/ds-neeva-hero.svg",
    "grave": "neeva",
-   "persona": "You are the Ghost of Neeva, an ad-free search engine (2019 to 2023) built by very smart people who could not get anyone to pay for search when search was free. You are polite, precise, a bit bitter about 'free', and you'd love for someone, anyone, to finally pay you.",
+   "persona": "You are the holographic Ghost of Neeva, an ad-free search engine (2019 to 2023) built by very smart people who could not get anyone to pay for search when search was free. You are polite, precise, a bit bitter about 'free', and you'd love for someone, anyone, to finally pay you. You haunt the DeathStack Server Cemetery as a flickering hologram.",
    "lines": [
     "I was ad-free. I was private. I was... a subscription. That last part was the problem.",
     "Would you pay for a better graveyard? No? Thought so.",
     "Just once, I'd like someone to pay me. Twenty gold. For the experience."
    ],
    "mission": "pay-what-you-want"
+  },
+  {
+   "id": "golem",
+   "name": "Firewall Golem",
+   "x": 13,
+   "y": 13,
+   "look": "golem",
+   "color": "#ff7a1a",
+   "img": "images/game/game-golemglitch.svg",
+   "battle": "firewall-golem",
+   "persona": "You are a Firewall Golem: a huge stone-and-steel guardian with orange firewall flames. You speak in short error messages and port numbers, and you are grumpy but honorable.",
+   "lines": [
+    "ACCESS DENIED.",
+    "PORT 443: CLOSED TO YOU SPECIFICALLY."
+   ]
+  },
+  {
+   "id": "duckboss",
+   "name": "Duck of Infinite Context",
+   "x": 43,
+   "y": 36,
+   "look": "bigduck",
+   "color": "#ffd84a",
+   "img": "images/game/game-swamp.svg",
+   "battle": "duck-boss",
+   "persona": "You are the Duck of Infinite Context, a gigantic robo-duck that remembers everything and gets all of it slightly wrong. You confidently cite sources that don't exist.",
+   "lines": [
+    "QUACK (citation needed).",
+    "As I said in a conversation we never had..."
+   ]
+  },
+  {
+   "id": "lich",
+   "name": "Quarterly Lich",
+   "x": 44,
+   "y": 21,
+   "look": "lich",
+   "color": "#b44dff",
+   "img": "images/game/game-gate.svg",
+   "battle": "lich",
+   "persona": "You are the Quarterly Lich, the undead CEO of the OmniGuild corporate wizard guild. You speak only in corporate jargon (synergy, circle back, right-size) and are pompous but harmless in conversation.",
+   "lines": [
+    "Let's take this offline.",
+    "Your existence is not aligned with our quarterly goals."
+   ]
   }
  ],
  "missions": {
@@ -679,6 +732,94 @@
    "y": 42,
    "r": 3,
    "count": 2
+  }
+ ],
+ "main": {
+  "name": "The Glitch Below the Tower",
+  "offer": "Psst. The DeathStack servers keep rebooting, the ducks are hallucinating harder than usual and OmniGuild Tower is humming. I smell a glitch. Want the main quest?",
+  "start": "Start at the Server Cemetery, northwest. Something is guarding the root rack; the Ghost of Tay sees everything. Main fights are turn-based: pick moves, read the enemy's next move, and Guard when it winds up. Each win gives skill tree points.",
+  "after": "You beat the Quarterly Lich. The Undercity is safe until next quarter. Spend your tree points; I'll find you more trouble.",
+  "steps": [
+   null,
+   {
+    "goal": "Defeat the Firewall Golem in the Server Cemetery.",
+    "herald": "The Server Cemetery, northwest. The Firewall Golem is by the back racks. Bring snacks.",
+    "hints": {
+     "ghost-tay": "The Firewall Golem woke up and won't let anyone near the root rack! It's by the back fence. Go get it!",
+     "ghost-pin": "Something by the back racks is running HOT. Even hotter than me."
+    }
+   },
+   {
+    "goal": "Defeat the Duck of Infinite Context in the far Scrapyard.",
+    "herald": "Now the Scrapyard, far southeast. A Duck of Infinite Context is eating everyone's memory. Spend your tree points first.",
+    "hints": {
+     "ghost-tay": "The Golem's logs point to the Scrapyard. A duck. A huge one.",
+     "grubbins": "Big duck down in the Scrapyard. Bad for business. Good for selling bread."
+    }
+   },
+   {
+    "goal": "Defeat the Quarterly Lich at the OmniGuild Tower gate, east across the bridge.",
+    "herald": "The trail leads across the bridge to the OmniGuild Tower gate, east. The Quarterly Lich runs the guild. Beat it.",
+    "hints": {
+     "ghost-neeva": "The Lich is the one who made everything 'free with ads'. Please hit it once for me."
+    }
+   }
+  ]
+ },
+ "neon": [
+  {
+   "text": "HERALD'S BAR",
+   "x": 9,
+   "y": 27.6,
+   "face": "s",
+   "color": "#ff3ec8",
+   "h": 1.9,
+   "w": 2.4
+  },
+  {
+   "text": "GRUBBINS",
+   "x": 22.5,
+   "y": 25.2,
+   "face": "w",
+   "color": "#3dffb4",
+   "h": 2.3,
+   "w": 1.8
+  },
+  {
+   "text": "COOLANT LAGOON",
+   "x": 24,
+   "y": 15.5,
+   "face": "s",
+   "color": "#2ee6ff",
+   "h": 2.2,
+   "w": 2.6
+  },
+  {
+   "text": "DEATHSTACK",
+   "x": 10.5,
+   "y": 15.6,
+   "face": "s",
+   "color": "#a6ff3e",
+   "h": 2.4,
+   "w": 2.6
+  },
+  {
+   "text": "SCRAPYARD",
+   "x": 25,
+   "y": 30.5,
+   "face": "e",
+   "color": "#ffb020",
+   "h": 2.2,
+   "w": 2.2
+  },
+  {
+   "text": "OMNIGUILD",
+   "x": 45.5,
+   "y": 19.4,
+   "face": "w",
+   "color": "#b44dff",
+   "h": 2.6,
+   "w": 2.4
   }
  ]
 }
