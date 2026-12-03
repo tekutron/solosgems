@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v22)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v23)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -3732,6 +3732,11 @@ The world (never invent other places or people): six districts. The Neon Market 
 function worldClean(s, n) {
 return String(s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 }
+// 512 -> "512", 6e4 -> "60K", 1.24e8 -> "124M", 1.5e9 -> "1.5B", 1e12 -> "1T" (parameter counts)
+function worldParams(n) {
+for (const [v, u] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]]) if (n >= v) { const x = n / v; return (x >= 100 ? Math.round(x) : x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + u; }
+return String(Math.round(n));
+}
 function worldPick(a) {
 return a[Math.floor(Math.random() * a.length)];
 }
@@ -4546,6 +4551,8 @@ case "pawn":
 return this.pawnOp(p, m);
 case "cas":
 return this.casOp(p, m);
+case "dev":
+return this.devStage(p, m);
 case "look": {
 const l = worldLook(m.look);
 if (!l) return;
@@ -5216,7 +5223,7 @@ if (h.ear.n >= 20 || !this.aiBudget(null)) return;
 h.ear.n++;
 this.aiSpend(null);
 const b = h.biz || {};
-const doing = p.garage ? "tinkering in their garage data center" : p.anim === "fish" ? "fishing" : p.anim === "cook" ? "digging through junk for parts" : p.act && p.act.k === "mon" ? "fighting" : p.path.length ? "walking somewhere" : "standing around";
+const doing = p.garage ? "tinkering in their garage data center" : p.anim === "fish" ? "fishing" : p.anim === "cook" ? "digging through junk for parts" : p.act && p.act.k === "mon" ? "fighting" : p.path.length ? "walking somewhere" : Date.now() - (p.lastActive || 0) < 15000 ? "busy poking at their burner phone" : "standing around";
 const stash = Object.entries(b.stash || {}).map(([id, st]) => `${st.n} ${(this.econ.products[id] || {}).name || id}`).join(", ") || "nothing";
 const L = b.lab || {}, bm = b.grid ? this.labBest(b) : null, lm = L.cur ? this.labModel(L.cur) : null, jt = L.job ? this.jobTpl(L.job.tpl) : null;
 const rig = b.grid ? this.gridCalc(b) : null;
@@ -6745,7 +6752,8 @@ L.nextOffer = now + 90000;
 p.privDirty = true;
 // brand-new players (no trained model yet) don't get strangers walking up mid-tutorial
 if (!first && bi < 0) break;
-if (!first) { this.send(p, Object.assign({ t: "call", n: L.n, tpl: t.id, client: t.client, title: t.title, pay, ok: !this.jobWhy(b, this.gridCalc(b), t.id, true) }, this.walkUp(p))); break; }
+// only a client your AI can actually serve walks over; a teaser for the next rung just rings the phone
+if (!first) { const can = !this.jobWhy(b, this.gridCalc(b), t.id, true); this.send(p, Object.assign({ t: "call", n: L.n, tpl: t.id, client: t.client, title: t.title, pay, ok: can }, can ? this.walkUp(p) : {})); break; }
 }
 if (L.offers.length !== before) p.privDirty = true;
 }
@@ -7303,6 +7311,34 @@ this.recent(p, `hand-delivered a job to ${t.client}`);
 p.privDirty = true;
 this.touch(p);
 }
+// ?dbg test hook, guest heroes only (test slots; a signed-in hero is refused): jump a hero to a
+// late-game stage so the warehouse, GPT-3 and the finale can be played live without days of grinding.
+// It only adds (models, clean data, cash, parts); a staged hero is flagged and never joins the finale leaderboard.
+devStage(p, m) {
+const h = p.hero, b = h.biz, E = this.econ, now = Date.now();
+if (!b || m.op !== "stage") return;
+if (!h.guest) return this.game(p, "Test stages are for test slots only. Earn it, champ.");
+const S = (E.devStages || {})[String(m.v || "")];
+if (!S) return this.game(p, `Unknown stage. Try: ${Object.keys(E.devStages || {}).join(", ")}.`);
+for (const t of E.tutorial) if (!b.ms[t.id]) b.ms[t.id] = now;
+if (!b.ai.name) b.ai.name = "Testy McTestface";
+const L = b.lab;
+for (const md of E.lab.models) {
+if (!L.got[md.id]) L.got[md.id] = now;
+if (md.dataset) L.data[md.id] = { t: now, q: 1 };
+L.q[md.id] = 1;
+if (md.id === S.to) break;
+}
+for (const id of S.data || []) L.data[id] = { t: now, q: 1 };
+L.cur = ""; L.frac = 0; L.why = ""; L.spike = false; L.spikeAt = 0; L.ft = false; L.job = null;
+h.gold = Math.max(h.gold, S.gold || 0);
+for (const [id, n] of Object.entries(S.parts || {})) if (E.parts[id]) b.parts[id] = (b.parts[id] || 0) + n;
+b.heat = 0;
+b.dbgStage = String(m.v);
+p.privDirty = true;
+this.touch(p);
+this.game(p, `🧪 Test stage "${m.v}": ${S.note || "ready"}`);
+}
 // ---- the finale: a frontier run on a leased cluster ----
 finStart(p, md) {
 const h = p.hero, b = h.biz, L = b.lab, F = this.econ.finale || {};
@@ -7326,11 +7362,14 @@ const secs = Math.round((Date.now() - (b.started || h.created || Date.now())) / 
 b.fin = { n: ((b.fin && b.fin.n) || 0) + 1, t: Date.now(), secs };
 const ai = (b.ai && b.ai.name) || "Your AI";
 const rec = { name: h.name, ai, secs, stars: (b.legacy && b.legacy.n) || 0, t: Date.now() };
+// a hero jumped ahead with a ?dbg test stage never reaches the public leaderboard
+if (!b.dbgStage) {
 this.lb = (this.lb || []).filter((r) => !(r.name === rec.name && r.secs <= rec.secs));
 if (!this.lb.some((r) => r.name === rec.name)) this.lb.push(rec);
 this.lb.sort((u, v) => u.secs - v.secs);
 this.lb = this.lb.slice(0, 10);
 this.ctx.storage.put("lb:finale", this.lb).catch(() => {});
+}
 const L = b.lab;
 const stats = { secs, deals: b.deals || 0, busts: b.busts || 0, earned: b.earned || 0, models: Object.keys(L.got || {}).length, compute: Math.round((b.compute || 0) / 3600), jobs: L.jobsDone || 0, spikes: L.spikes || 0 };
 this.sfx(p, "FRONTIER MODEL ONLINE", "mythic");
@@ -7351,6 +7390,7 @@ h.gold = 0;
 this.bizInit(h);
 const nb = h.biz;
 nb.ai = ai; nb.ms = ms; nb.legacy = { n, runs }; nb.started = Date.now();
+if (b.dbgStage) nb.dbgStage = b.dbgStage; // a staged test hero stays off the leaderboard
 h.gold = E.start.cash + (P.cash || 0) * n;
 for (const id of E.starterKit) nb.parts[id] = (nb.parts[id] || 0) + 1;
 h.side = [];
@@ -7481,7 +7521,8 @@ const stash = Object.values(b.stash || {}).reduce((s, x) => s + (x.n || 0), 0);
 const def = this.loot.monsters[e.kind] || { name: "Compliance Drone" };
 return { kind: e.kind, name: e.name || def.name, dc: this.encDc(p), bonus: this.encBonus(p), bribe: this.encBribe(p), stash, spoof: spoofOk && !cool, spoofWhy: !spoofOk ? `needs a trained ${sm ? sm.name : "model"}` : cool ? `your AI is cooling down (${cool}s)` : "", left: Math.max(0, Math.round((e.until - Date.now()) / 1000)), need: this.encNeed(p), heat: Math.round(b.heat), chase: !!e.chase, esc: e.esc || 0 };
 }
-encDc(p) { const E = this.econ.enc || {}; return ((E.talkDc || {})[p.enc.kind] || 12) + Math.floor((p.hero.biz.heat || 0) / 25) + (p.enc.esc || 0) * (((this.econ.chase || {}).enc || {}).dc || 2); }
+// capped at dcMax so a smooth talker always has a real shot, even at 4 stars
+encDc(p) { const E = this.econ.enc || {}; return Math.min(E.dcMax || 18, ((E.talkDc || {})[p.enc.kind] || 12) + Math.floor((p.hero.biz.heat || 0) / 25) + (p.enc.esc || 0) * (((this.econ.chase || {}).enc || {}).dc || 2)); }
 // caught at the end of a pursuit: everything is harder, scaled by how many stars you had
 encNeed(p) { const e = p.enc, X = ((this.econ.chase || {}).enc) || {}; return (((this.econ.enc || {}).chase || {})[e.kind] || { need: 3 }).need + ((e.esc || 0) >= (X.needAt || 3) ? 1 : 0); }
 encBonus(p) { const h = p.hero; return Math.floor(this.lvl(h, "hustle") / 3) + Math.floor(this.mods(h).luck / 2); }
@@ -7638,7 +7679,10 @@ if (!m.search || worldCheb(m.x, m.y, m.search[0], m.search[1]) <= 1) m.search = 
 }
 const stop = U.air ? 0 : 1;
 let moved = false;
-for (let i = 0; i < U.speed; i++) {
+// a hover-car is faster than you only if you're in a car too; on foot it matches your sprint, so
+// breaking line of sight around a corner actually works
+const spd = !p.veh && U.footSpeed ? U.footSpeed : U.speed;
+for (let i = 0; i < spd; i++) {
 if (worldCheb(m.x, m.y, tx, ty) <= stop) break;
 if (U.fly) {
 const nx = Math.max(0, Math.min(a.w - 1, m.x + Math.sign(tx - m.x))), ny = Math.max(0, Math.min(a.h - 1, m.y + Math.sign(ty - m.y)));
@@ -7929,6 +7973,16 @@ else if (kind === "p") list = L[E.parts[id].rarity] || L.common;
 else { const it = this.loot.items[id]; list = it && (it.raw || it.cooked) ? L.fish : worth < 5 ? L.junk : L[it && it.rarity] || L.common; }
 return list[this.pawnHash(p.key + id + (hot ? "!" : "")) % list.length];
 }
+// what the part would do in your rig instead, so selling it is an informed trade-off
+pawnUse(pt, price) {
+if (!pt) return "";
+const SL = { cpu: "CPU", ram: "RAM", drive: "drive", psu: "PSU" };
+if (pt.slot === "gpu") { const rent = Math.round((pt.rent || 0) * ((this.econ.sim && this.econ.sim.rentMult) || 60) * 10) / 10; return `Or rack it: +${pt.flops} TF and +${pt.vram || 0} GB VRAM for training, about $${rent}/min in rent.${rent > 0 && price > 0 ? ` Lefty's price = ${Math.max(1, Math.round(price / rent))} min of that rent.` : ""}`; }
+if (SL[pt.slot]) return `Every rack needs one ${SL[pt.slot]}, plus a CPU, GPU, RAM, drive and PSU. Spares build your next rack.`;
+if (pt.slot === "cooling") return "Garage cooling (fans, the AC and water loops) is built from these.";
+if (pt.slot === "net") return "Garage networking (switches) is built from these.";
+return "";
+}
 pawnRows(p) {
 const E = this.econ, P = E.pawn, h = p.hero, b = h.biz, now = Date.now();
 const rows = [];
@@ -7946,7 +8000,7 @@ if (kind === "p") { const pt = E.parts[id]; name = pt.name; icon = pt.icon; rari
 else if (kind === "s") { const pr = E.products[id]; name = pr.name; icon = pr.icon; rarity = "product"; }
 else { const it = this.loot.items[id]; name = it.name; icon = it.icon; rarity = it.rarity; }
 const heat = hot ? Math.round(P.hotHeat * (rarity === "mythic" ? 3 : 1) * 10) / 10 : 0;
-rows.push({ k, kind, id, n, hot: hot ? 1 : 0, name, icon, rarity, cond: P.cond[c][0], worth, price, hag: hag[k] ? (hag[k] > 1 ? 1 : -1) : 0, heat, line: this.pawnLine(p, kind, id, hot, worth) });
+rows.push({ k, kind, id, n, hot: hot ? 1 : 0, name, icon, rarity, cond: P.cond[c][0], worth, price, hag: hag[k] ? (hag[k] > 1 ? 1 : -1) : 0, heat, line: this.pawnLine(p, kind, id, hot, worth), use: kind === "p" ? this.pawnUse(E.parts[id], price) : "" });
 };
 for (const [id, n] of Object.entries(b.parts || {})) {
 if (!(n > 0) || !E.parts[id]) continue;
@@ -8209,22 +8263,45 @@ const view = this.casBjMsg(p, true);
 b.casBj = null;
 return this.casSettle(p, "blackjack", B.bet, ret, Object.assign(view, { res }));
 }
+// Benchmark Betting: each bootleg AI has a spec (parameters, data, serving precision) and the odds
+// come from it, like a tiny scaling law: bigger, cleaner, less-quantized models win more often, plus
+// some luck on the day. Your own trained AI can enter too. Racers are sized around your best model,
+// so the card stays a contest at every stage. The favourite is capped at maxP so the 10% margin holds.
 casRaceCard(p) {
-const R = this.econ.casino.race;
+const R = this.econ.casino.race, b = p.hero.biz;
 const names = R.names.slice();
-const racers = [];
-for (let i = 0; i < R.n; i++) racers.push(names.splice(Math.floor(this.casRnd() * names.length), 1)[0]);
-const w = racers.map(() => Math.pow(0.35 + this.casRnd(), 2.2));
-const T = w.reduce((s, v) => s + v, 0);
-const pr = w.map((v) => v / T);
-p.casRace = { racers, pr, odds: pr.map((q) => Math.max(1.1, Math.floor(((1 - R.edge) / q) * 10) / 10)), bench: worldPick(R.benches), t: Date.now() };
+const bm = b && b.lab ? this.labBest(b) : null;
+const L0 = bm ? Math.log10(bm.params) : 8;
+const PX = R.prec || { fp16: 0 }, pks = Object.keys(PX), DQ = R.dq || [["licensed", 1]];
+const racers = [], specs = [], sk = [];
+const gauss = () => Math.sqrt(-2 * Math.log(this.casRnd() + 1e-9)) * Math.cos(6.2832 * this.casRnd());
+const add = (name, params, q, x, mine) => {
+const dl = q >= 1 ? "licensed" : q >= 0.9 ? "leaked" : "scraped";
+racers.push(name);
+specs.push({ p: worldParams(params), d: `${dl} data${q < 1 ? ` ${Math.round(q * 100)}%` : ""}`, x: (x || "fp16").toUpperCase(), mine: mine ? 1 : 0 });
+sk.push(Math.log10(params) + (R.qK || 3) * (q - 1) - (PX[x] || 0) + gauss() * (R.form || 0.25));
+};
+for (let i = 0; i < R.n; i++) {
+const dq = DQ[Math.floor(this.casRnd() * DQ.length)];
+add(names.splice(Math.floor(this.casRnd() * names.length), 1)[0], Math.pow(10, L0 - (R.spread || 1.2) + this.casRnd() * 2 * (R.spread || 1.2)), dq[1], pks[Math.floor(this.casRnd() * pks.length)], false);
+}
+if (bm) add(`${(b.ai && b.ai.name) || "Your AI"} (yours)`, bm.params, this.labQ(b, bm.id), PX[b.lab.prec] != null ? b.lab.prec : "fp16", true);
+let T = R.temp || 0.55, pr = [];
+for (let k = 0; k < 30; k++) {
+const mx = Math.max(...sk), w = sk.map((v) => Math.exp((v - mx) / T)), tot = w.reduce((s, v) => s + v, 0);
+pr = w.map((v) => v / tot);
+if (Math.max(...pr) <= (R.maxP || 0.8)) break;
+T *= 1.25;
+}
+p.casRace = { racers, specs, pr, odds: pr.map((q) => Math.max(1.1, Math.floor(((1 - R.edge) / q) * 10) / 10)), bench: worldPick(R.benches), mine: bm ? racers.length - 1 : -1, t: Date.now() };
 return p.casRace;
 }
+casRaceMsg(card) { return { racers: card.racers, specs: card.specs || [], odds: card.odds, bench: card.bench, mine: card.mine == null ? -1 : card.mine }; }
 casWin(p, npc) {
 if (!this.econ.casino || !p.hero.biz) return;
 p.talking = null;
 const card = p.casRace || this.casRaceCard(p);
-this.send(p, Object.assign({ t: "cas", game: "open", npc: npc.id, name: "The Overfit Casino", race: { racers: card.racers, odds: card.odds, bench: card.bench }, st: this.casState(p) }, this.casBjMsg(p, false)));
+this.send(p, Object.assign({ t: "cas", game: "open", npc: npc.id, name: "The Overfit Casino", race: this.casRaceMsg(card), st: this.casState(p) }, this.casBjMsg(p, false)));
 }
 casOp(p, m) {
 const C = this.econ.casino, h = p.hero, b = h.biz;
@@ -8306,10 +8383,14 @@ let x = this.casRnd(), win = card.racers.length - 1;
 for (let i = 0; i < card.pr.length; i++) { x -= card.pr[i]; if (x < 0) { win = i; break; } }
 const rest = card.racers.map((_, i) => i).filter((i) => i !== win).sort(() => this.casRnd() - 0.5);
 const order = [win, ...rest];
-const ret = pick === win ? Math.floor(bet * card.odds[pick]) : 0;
-const out = this.casSettle(p, "Benchmark Betting", bet, ret, { order, pick, racers: card.racers, odds: card.odds, bench: card.bench });
+// cash is whole dollars: the cents of a win are paid by a fair coin weighted by the cents
+// (x1.7 on $1 pays $2 seven times in ten), so small bets win something and the posted edge holds exactly
+const exact = pick === win ? bet * card.odds[pick] : 0, fl = Math.floor(exact + 1e-9);
+const ret = fl + (this.casRnd() < exact - fl ? 1 : 0);
+const out = this.casSettle(p, "Benchmark Betting", bet, ret, Object.assign({ order, pick, exact: Math.round(exact * 100) / 100 }, this.casRaceMsg(card)));
+if (pick === win && card.mine === pick) this.send(p, { t: "msg", k: "herald", text: `You bet on your own AI and it WON "${card.bench}". Proud parent energy. Still gambling, though.` });
 const nc = this.casRaceCard(p);
-this.send(p, { t: "cas", game: "card", race: { racers: nc.racers, odds: nc.odds, bench: nc.bench }, st: this.casState(p) });
+this.send(p, { t: "cas", game: "card", race: this.casRaceMsg(nc), st: this.casState(p) });
 return out;
 }
 }

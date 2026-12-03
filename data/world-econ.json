@@ -1821,10 +1821,11 @@
    "model": "transformer",
    "cool": 300,
    "tip": "Your AI forges the drone's identify-friend-or-foe handshake and it files you as a fellow drone."
-  }
+  },
+  "dcMax": 18
  },
  "chase": {
-  "about": "Cop chase at high Heat (GTA-style). Crossing `start` Heat launches a server-run pursuit. Every `tierUp` seconds they keep eyes on you it escalates: drones, then a patrol hover-car, a SWAT van, a searchlight chopper. Break line of sight (buildings, junk, distance), hide (dumpsters, alleys, canal culverts, your garage if they didn't see you go in), outrun them in a car, ditch the car, or have your AI jam them. Unseen for `lose` seconds (hidden: `hideLose`) and you're clear: Heat drops by escapeHeat and cools fast for `chill` s. Caught = the drone-encounter choice, escalated by tier. No new pursuit for `cool` s after one ends.",
+  "about": "Cop chase at high Heat (GTA-style). Crossing `start` Heat launches a server-run pursuit. Every `tierUp` seconds they keep eyes on you it escalates: drones, then a patrol hover-car, a SWAT van, a searchlight chopper. Break line of sight (buildings, junk, distance), hide (dumpsters, alleys, canal culverts, your garage if they didn't see you go in), outrun them in a car, ditch the car, or have your AI jam them. Unseen for `lose` seconds (hidden: `hideLose`) and you're clear: Heat drops by escapeHeat and cools fast for `chill` s. Caught = the drone-encounter choice, escalated by tier. No new pursuit for `cool` s after one ends. Balance (round 5): on foot the hover-car moves at footSpeed (your sprint, 3 tiles/tick) instead of speed, so it shadows you but can't simply run you down in the open; in a car it's speed. Each star adds enc.dc to the talk DC, and enc.dcMax caps it (18: about a 15% talk at 4 stars, more with Hustle).",
   "start": 80,
   "hot": 95,
   "cool": 240,
@@ -1880,7 +1881,8 @@
    "chase-car": {
     "speed": 4,
     "sight": 9,
-    "box": 1
+    "box": 1,
+    "footSpeed": 3
    },
    "chase-van": {
     "speed": 3,
@@ -1895,7 +1897,7 @@
    }
   },
   "enc": {
-   "dc": 2,
+   "dc": 1,
    "bribe": 0.5,
    "needAt": 3
   },
@@ -1909,7 +1911,7 @@
  "pawn": {
   "about": "Grubbins' No-Questions Pawn (queue 3d). Lefty runs the counter. worth = what the thing is worth in use: a part's cheapest supplier price or rarity value, a bag item's value, a stolen product's wholesale. Lefty pays worth x rate x condition, x hotMult when it's hot (recently stolen: drone wreck salvage, loot piles, prototype silicon, Stolen GPUs and Leaked Data), and never more than worth x maxQuote even after a haggle. Selling hot goods adds hotHeat Heat each. Buy-back: the last few things players pawned plus oddities that rotate every stock.secs (the same for everyone), sometimes a rare part you can't buy anywhere else.",
   "npc": "lefty",
-  "rate": 0.42,
+  "rate": 0.5,
   "maxQuote": 0.8,
   "hotMult": 0.6,
   "hotHeat": 2.5,
@@ -1927,11 +1929,11 @@
    ],
    [
     "Used",
-    0.82
+    0.85
    ],
    [
     "Busted",
-    0.6
+    0.7
    ]
   ],
   "hotProducts": [
@@ -2143,7 +2145,70 @@
     "Long Division Under Pressure",
     "Explain a Joke Without Ruining It",
     "Write Code That Compiles First Try"
-   ]
+   ],
+   "spread": 1.2,
+   "temp": 0.55,
+   "form": 0.25,
+   "qK": 3,
+   "maxP": 0.8,
+   "prec": {
+    "fp16": 0,
+    "int8": 0.08,
+    "int4": 0.35
+   },
+   "dq": [
+    [
+     "licensed",
+     1
+    ],
+    [
+     "leaked",
+     0.92
+    ],
+    [
+     "scraped",
+     0.82
+    ]
+   ],
+   "about": "Each racer's skill = log10(parameters) + qK x (data quality - 1) - prec[serving precision] + a normal 'form' roll x form. Win chance = softmax(skill / temp), flattened until the favourite is at most maxP, so the odds floor((1 - edge) / p) never pay over 90% back. Bootleg racers are sized within +/-spread orders of magnitude of your best trained model; your own AI enters with its real params, data quality and serving precision. Payouts with cents are rounded by a coin weighted by the cents (fair in expectation)."
+  }
+ },
+ "devStages": {
+  "about": "?dbg test stages for guest test slots only (worker devStage; page: __w.stage('warehouse')). Each one marks the tutorial done, trains every model up to `to` on clean data, tops cash up to `gold` and adds `parts`. A staged hero is flagged (biz.dbgStage) and never joins the finale leaderboard.",
+  "alexnet": {
+   "to": "lenet",
+   "gold": 400,
+   "note": "LeNet-5 trained, $400. AlexNet is next."
+  },
+  "gpt2": {
+   "to": "gpt2small",
+   "gold": 3000,
+   "parts": {
+    "gpu-gamer": 2,
+    "cpu-xeonish": 2,
+    "ram-ecc": 2,
+    "drive-ssd": 2,
+    "psu-gold": 2
+   },
+   "note": "GPT-2 Small trained, $3,000 and two RTX 3090 rack kits. GPT-2 needs 24 GB: build a rack."
+  },
+  "warehouse": {
+   "to": "gpt2",
+   "gold": 20000,
+   "parts": {
+    "gpu-datacenter": 40,
+    "net-switch": 2,
+    "cool-ac": 6
+   },
+   "note": "GPT-2 trained, $20,000 and 40 A100s. Lease the warehouse from Mags (Rust Flats), build 5 8-GPU servers on InfiniBand, train GPT-3."
+  },
+  "finale": {
+   "to": "chinchilla",
+   "data": [
+    "frontier"
+   ],
+   "gold": 320000,
+   "note": "Chinchilla trained, frontier data bought, $320,000. Lease the cluster in Phone > AI Lab. (Test run: no leaderboard.)"
   }
  }
 }

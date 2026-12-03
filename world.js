@@ -4113,7 +4113,7 @@ for (const e of players.values()) if (e.info.id !== myId) dot(e.pos.x, e.pos.z, 
 mctx.restore();
 for (const q of (hero && hero.side) || []) if (q.mark) { const dx = (q.mark[0] + 0.5 - cam.x) * MS * scale, dz = (q.mark[1] + 0.5 - cam.z) * MS * scale; const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); let sx = dx * c - dz * s, sy = dx * s + dz * c; const R = W / 2 - 9, d = Math.hypot(sx, sy); if (d > R) { sx *= R / d; sy *= R / d; } star(mctx, W / 2 + sx, H / 2 + sy, 5 * (W / 160), "#22e8ff"); }
 // quest star: on the map, or pinned to the rim pointing at it
-const mk = questMarker(world.step);
+const ob0 = objective(), mk = ob0 && ob0.x != null ? [ob0.x, ob0.y] : null; // the Octane objective, not the old quest marker
 if (mk) {
 let dx = (mk[0] + 0.5 - cam.x) * MS * scale, dz = (mk[1] + 0.5 - cam.z) * MS * scale;
 const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
@@ -4178,12 +4178,12 @@ if (o.type === "site") icon("🏭", (o.x + 0.5) * S, (o.y + 0.5) * S, 15);
 else if (o.type === "scav") icon("⚙️", (o.x + 0.5) * S, (o.y + 0.8) * S, 11);
 else if (o.type === "drop") icon("📦", (o.x + 0.5) * S, (o.y + 0.8) * S, 10);
 }
-for (const n of MAP.npcs || []) { if (n.pawn) icon("💰", (n.x + 0.5) * S, (n.y + 0.8) * S, 14); else if (n.casino === "host") icon("🎰", (n.x + 0.5) * S, (n.y + 0.8) * S, 15); }
+const tagAt = (t, px, py) => { x.font = `600 ${Math.round(10 * dpr)}px Inter, sans-serif`; x.lineWidth = 3 * dpr; x.strokeStyle = "#000"; x.strokeText(t, px, py); x.fillStyle = "#ffe6a0"; x.fillText(t, px, py); };
+for (const o of MAP.objects) if (o.type === "site") tagAt("Warehouse (Mags)", (o.x + 0.5) * S, (o.y + 2) * S);
+for (const n of MAP.npcs || []) { if (n.pawn) { icon("💰", (n.x + 0.5) * S, (n.y + 0.8) * S, 14); tagAt("Pawn", (n.x + 0.5) * S, (n.y + 2) * S); } else if (n.casino === "host") { icon("🎰", (n.x + 0.5) * S, (n.y + 0.8) * S, 15); tagAt("Casino", (n.x + 0.5) * S, (n.y + 2) * S); } }
 for (const e of npcs.values()) if (WANTS[e.n.id] || e.n.supplier) { x.fillStyle = e.n.supplier ? "#ff2ec4" : "#3dff8a"; x.strokeStyle = "#000"; x.lineWidth = 1.5 * dpr; x.beginPath(); x.arc(e.obj.position.x * S, e.obj.position.z * S, 4 * dpr, 0, 7); x.fill(); x.stroke(); }
 x.font = `600 ${Math.round(10 * dpr)}px Inter, sans-serif`;
 for (const e of players.values()) if (e.info.id !== myId) { x.fillStyle = "#fff"; x.beginPath(); x.arc(e.pos.x * S, e.pos.z * S, 3 * dpr, 0, 7); x.fill(); }
-const mk = questMarker(step);
-if (mk) star(x, (mk[0] + 0.5) * S, (mk[1] + 0.5) * S, 11 * dpr, "#ffd23f");
 for (const q of (hero && hero.side) || []) if (q.mark) star(x, (q.mark[0] + 0.5) * S, (q.mark[1] + 0.5) * S, 8 * dpr, "#22e8ff");
 for (const e of things.values()) if (e.t.kind === "car" || e.t.kind === "hoverbike") { x.fillStyle = "#ffd23f"; x.fillRect(e.t.x * S - 3 * dpr, e.t.y * S - 3 * dpr, 6 * dpr, 6 * dpr); }
 const me = players.get(myId);
@@ -4730,6 +4730,9 @@ const n = $("#w-narr");
 if (!n.hidden && n.classList.contains("ear")) n.insertAdjacentHTML("beforeend", ` <i class="w-sfxtag">${SFX_WORD[k]}</i>`);
 }
 function activity() { lastActivity = performance.now(); }
+// tapping through the phone, shop or casino is not "standing around": the idle roast waits
+addEventListener("pointerdown", activity, true);
+addEventListener("keydown", activity, true);
 $("#w-strip-toggle").addEventListener("click", () => {
 const s = $("#w-strip");
 s.classList.toggle("big");
@@ -5710,7 +5713,7 @@ const tags = [`<i class="w-pc c${r.cond[0]}">${esc(r.cond)}</i>`];
 if (r.hot) tags.push(`<i class="w-pc hot">🔥 HOT +${r.heat} Heat</i>`);
 if (RAR_TAG[r.rarity]) tags.push(`<i class="w-pc">${RAR_TAG[r.rarity]}</i>`);
 if (r.hag) tags.push(`<i class="w-pc ${r.hag > 0 ? "up" : "dn"}">${r.hag > 0 ? "haggled ▲" : "haggled ▼"}</i>`);
-info.innerHTML = `<b>${esc(r.name)}${r.n > 1 ? ` ×${r.n}` : ""}</b> <span class="w-price">${r.price ? money(r.price) : "free"}</span> <s class="w-worth">${r.worth ? "worth " + money(r.worth) : ""}</s><small>${tags.join(" ")}</small><small class="w-lefty">${esc(r.line)}</small>`;
+info.innerHTML = `<b>${esc(r.name)}${r.n > 1 ? ` ×${r.n}` : ""}</b> <span class="w-price">${r.price ? money(r.price) : "free"}</span> <s class="w-worth">${r.worth ? "worth " + money(r.worth) : ""}</s><small>${tags.join(" ")}</small><small class="w-lefty">${esc(r.line)}</small>${r.use ? `<small class="w-pawn-use">🧠 ${esc(r.use)}</small>` : ""}`;
 row.appendChild(info);
 const btns = el("div", "w-pawn-btns");
 const b1 = el("button", "w-btn sm", r.price ? "Sell" : "Dump");
@@ -5835,10 +5838,11 @@ pane.appendChild(el("p", "w-note", "Double-zero wheel: 0 and 00 lose every outsi
 } else if (CAS.tab === "race") {
 const R = CAS.raceShow || CAS.race;
 if (R) {
-pane.appendChild(el("p", "w-note", `Today's benchmark: “${R.bench}”. Four bootleg AIs, one leaderboard. Bet on the winner.`));
+pane.appendChild(el("p", "w-note", `Today's benchmark: “${R.bench}”. ${R.mine >= 0 ? "Four bootleg AIs and yours" : "Four bootleg AIs"}, one leaderboard. Bet on the winner.`));
 R.racers.forEach((name, i) => {
-const r = el("div", "w-race-row");
-r.innerHTML = `<span class="w-race-name">${esc(name)}</span><span class="w-race-bar"><i id="w-race-${i}" style="width:${CAS.raceShow && CAS.raceShow.pos ? CAS.raceShow.pos[i] : 0}%"></i></span><span class="w-race-odds">×${R.odds[i]}</span>`;
+const r = el("div", "w-race-row" + (R.mine === i ? " mine" : ""));
+const sp = (R.specs || [])[i];
+r.innerHTML = `<span class="w-race-name">${esc(name)}${sp ? `<small title="Parameters · training data · serving precision">${esc(sp.p)} · ${esc(sp.d)} · ${esc(sp.x)}</small>` : ""}</span><span class="w-race-bar"><i id="w-race-${i}" style="width:${CAS.raceShow && CAS.raceShow.pos ? CAS.raceShow.pos[i] : 0}%"></i></span><span class="w-race-odds">×${R.odds[i]}</span>`;
 const b = el("button", "w-btn sm ghost", "Bet"); b.type = "button"; b.disabled = busy || !!CAS.raceShow;
 b.onclick = () => casSend({ t: "cas", op: "race", bet: bet(), pick: i });
 r.appendChild(b);
@@ -5846,7 +5850,7 @@ pane.appendChild(r);
 });
 if (CAS.raceShow && !busy) { const b = el("button", "w-btn sm", "Next race"); b.type = "button"; b.onclick = () => { CAS.raceShow = null; renderCasino(); }; pane.appendChild(b); }
 }
-pane.appendChild(el("p", "w-note", "Odds are paid as shown (stake included) and carry a 10% house margin."));
+pane.appendChild(el("p", "w-note", `Odds come from the specs, like a tiny scaling law: more parameters, cleaner data and less quantization win more often, plus luck on the day.${R.mine >= 0 ? " Train a bigger model and yours gets better odds." : " Train a model and your AI can race too."} Paid as shown (stake included) with a 10% house margin; the cents are paid by a fair weighted coin.`));
 }
 const E2 = st.edges;
 box.appendChild(el("p", "w-note w-cas-edge", `House edge, posted: slots ${E2.slots}% · blackjack ≈${E2.bj}% · roulette ${E2.roulette}% · Benchmark ${E2.race}%+. The house wins on average. Wins are dirty money (+Heat). Daily cap on net winnings: ${money(st.cap)}.${st.nextLim ? ` Train your next model to raise the limit to ${money(st.nextLim)}.` : ""} In-game cash only.`));
@@ -5901,7 +5905,7 @@ return;
 }
 if (m.game === "Benchmark Betting") {
 CAS.busy = true; CAS.last = null;
-CAS.raceShow = { racers: m.racers, odds: m.odds, bench: m.bench, pos: [0, 0, 0, 0] };
+CAS.raceShow = { racers: m.racers, specs: m.specs, mine: m.mine, odds: m.odds, bench: m.bench, pos: m.racers.map(() => 0) };
 renderCasino();
 // the winner crosses first; the rest finish in the order the server rolled
 const fin = {}; m.order.forEach((i, k) => { fin[i] = 2600 + k * 380 + Math.random() * 120; });
@@ -5910,7 +5914,7 @@ snd.fx("chip");
 const iv = setInterval(() => {
 const t = performance.now() - t0;
 m.racers.forEach((_, i) => { const f = Math.min(1, t / fin[i]); const p = Math.min(100, 100 * (f + Math.sin(f * 9 + wob[i]) * 0.05 * (1 - f))); CAS.raceShow.pos[i] = p; const b = $("#w-race-" + i); if (b) { b.style.width = p + "%"; b.classList.toggle("won", t >= fin[i] && i === m.order[0]); } });
-if (t > fin[m.order[0]] + 60 && !CAS.raceShow.won) { CAS.raceShow.won = 1; casOutcome(m); const rounded = m.order[0] === m.pick && m.ret <= m.bet ? ` Your pick won, but ×${m.odds[m.pick]} on ${money(m.bet)} rounds down to ${money(m.ret)}. Bet bigger on favourites.` : ""; casResult(`${esc(m.racers[m.order[0]])} wins “${esc(m.bench)}”. ${CAS.last.html}${rounded}`, CAS.last.cls); }
+if (t > fin[m.order[0]] + 60 && !CAS.raceShow.won) { CAS.raceShow.won = 1; casOutcome(m); const rounded = m.order[0] === m.pick && m.exact && m.exact !== Math.round(m.exact) ? ` ×${m.odds[m.pick]} on ${money(m.bet)} = $${m.exact.toFixed(2)}; the change coin paid ${money(m.ret)}.` : ""; casResult(`${esc(m.racers[m.order[0]])} wins “${esc(m.bench)}”. ${CAS.last.html}${rounded}`, CAS.last.cls); }
 if (t > Math.max(...Object.values(fin)) + 100) { clearInterval(iv); CAS.busy = false; if (CAS.next) CAS.race = CAS.next; renderCasino(); }
 }, 50);
 return;
@@ -6762,6 +6766,9 @@ e.obj.scale.setScalar(k);
 let trackId = store.get("herald-world-track") || "";
 function objective() {
 if (!hero) return null;
+// in a pursuit the only objective is getting away: the best hide spot (one you're closer to than
+// any ground pursuer), or the garage door. Tapping runs you there and climbs in.
+if (chase && !chase.hide) { const hs = chaseHideBest(); if (hs) return { x: hs.x, y: hs.y, text: `🚨 ${"★".repeat(chase.tier)} ${chase.seen ? "Break line of sight" : "Stay out of sight"}: hide in ${hs.name}`, side: false, obj: hs.id, chase: true }; }
 const side = (hero.side || []).filter((q) => q.mark);
 const pick = side.find((q) => q.id === trackId);
 if (pick) return { x: pick.mark[0], y: pick.mark[1], text: pick.title, side: true };
@@ -7214,6 +7221,21 @@ let best = null, bd = 7;
 for (const o of MAP.objects) if (o.type === "hide") { const d = Math.max(Math.abs(o.x - me.tx), Math.abs(o.y - me.ty)); if (d < bd) { bd = d; best = o; } }
 return best;
 }
+function chaseHideBest() {
+const me = players.get(myId);
+if (!me || !MAP) return null;
+const foes = [...mons.values()].filter((e) => /^chase-(drone|car|van)/.test(e.type) && !e.dead);
+let best = null, bs = 1e9;
+for (const o of MAP.objects) {
+if (o.type !== "hide" && o.type !== "garage") continue;
+const d = Math.max(Math.abs(o.x - me.tx), Math.abs(o.y - me.ty));
+const fd = foes.reduce((m2, e) => Math.min(m2, Math.max(Math.abs(o.x - e.tx), Math.abs(o.y - e.ty))), 1e9);
+// spots they'll reach first are a trap; otherwise nearest wins
+const sc = d + (fd <= d ? 40 : 0);
+if (sc < bs) { bs = sc; best = o; }
+}
+return best && bs < 70 ? Object.assign({ name: best.type === "garage" ? "your garage" : best.name }, { x: best.x, y: best.y, id: best.id }) : null;
+}
 function stepChase(dt, t, real) {
 // hidden players vanish (you see yourself as a ghost)
 for (const e of players.values()) {
@@ -7271,6 +7293,8 @@ OA.sirens(list);
 $("#w-ch-jam").addEventListener("click", () => { snd.click(); send({ t: "chase", op: "jam" }); });
 $("#w-ch-hide").addEventListener("click", () => { const o = chaseHideSpot; if (!o) return; snd.click(); send({ t: "act", k: "obj", id: o.id }); showMarker(o.x, o.y, true); });
 if (params.has("dbg")) window.__w.cas = { rig: (r) => send({ t: "cas", op: "dbg", rig: r || "" }), reset: () => send({ t: "cas", op: "dbg", reset: 1 }), get state() { return CAS; }, open: () => send({ t: "cas", op: "open" }), pawn: () => send({ t: "pawn", op: "open" }), get pawnLast() { return lastPawn; } };
+// ?dbg late-game test stages (guest test slots only): __w.stage("alexnet" | "gpt2" | "warehouse" | "finale")
+if (params.has("dbg")) window.__w.stage = (v) => send({ t: "dev", op: "stage", v });
 if (params.has("dbg")) window.__w.chase = { heat: (v, cool) => send({ t: "chase", op: "dbgheat", v, cool: cool ? 1 : 0 }), tier: () => send({ t: "chase", op: "dbgtier" }), get state() { return chase; }, get mons() { return [...mons.values()].filter((e) => /^chase-/.test(e.type)).map((e) => [e.type, e.tx, e.ty]); }, sirens: () => (OA ? OA._sirens() : []), get lights() { return chaseLights ? chaseLights.map((l) => [l.intensity, l.position.x.toFixed(1), l.position.z.toFixed(1)]) : null; } };
 // reckless choices go through send(): catch them on the way out
 const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush"))) || (m.t === "crew" && m.cut === "stingy") || (m.t === "cas" && m.big);

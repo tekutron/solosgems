@@ -844,9 +844,14 @@ button, input { font: inherit; }
 .w-rl-grid .w-cas-in { width: 100%; box-sizing: border-box; }
 .w-btn.rl-red:not(.ghost) { background: #c01030; color: #fff; } .w-btn.rl-blk:not(.ghost) { background: #14101c; color: #fff; }
 .w-race-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; }
-.w-race-name { flex: 0 0 112px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-race-name { flex: 0 0 132px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-race-name small { display: block; font-size: 10px; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-race-row.mine .w-race-name { color: #22e8ff; font-weight: 700; }
+.w-race-row.mine { background: rgba(34,232,255,.08); border-radius: 6px; }
 .w-race-bar { flex: 1; height: 12px; background: #120a1e; border: 1px solid rgba(255, 255, 255, .15); border-radius: 6px; overflow: hidden; }
 .w-race-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22e8ff, #b44dff); }
 .w-race-bar i.won { background: linear-gradient(90deg, #ffd23f, #3dff8a); box-shadow: 0 0 10px #3dff8a; }
 .w-race-odds { flex: 0 0 40px; text-align: right; color: #ffd23f; }
-@media (max-width: 420px) { .w-reel { width: 60px; height: 66px; font-size: 32px; } .w-bj-lab { flex-basis: 78px; } .w-race-name { flex-basis: 84px; } .w-cas-tabs .w-btn { font-size: 11px; } }
+@media (max-width: 420px) { .w-reel { width: 60px; height: 66px; font-size: 32px; } .w-bj-lab { flex-basis: 78px; } .w-race-name { flex-basis: 110px; } .w-cas-tabs .w-btn { font-size: 11px; } }
+
+.w-pawn-use { display: block; color: #9fe8ff; font-size: 11px; margin-top: 2px; }
