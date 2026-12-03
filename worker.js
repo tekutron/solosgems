@@ -4463,6 +4463,8 @@ const t = k === "npc" ? a.npcs.get(String(id)) : a.objs.get(String(id));
 if (!t) return;
 this.stopAct(p);
 p.act = { k, id: t.id };
+// a wandering customer stops and waits for you once you click them
+if (k === "npc" && t.wander) { t.talkUntil = Date.now() + 12000; t.route = []; }
 if (!this.pathNextTo(p, t.x, t.y)) { this.game(p, "You can't reach that."); this.send(p, { t: "nopath" }); p.act = null; }
 }
 return;

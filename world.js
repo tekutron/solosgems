@@ -2813,6 +2813,15 @@ const ly = (L.kind === "spire" ? L.y - 0.8 : L.y + L.h + 1.6) * S;
 x.lineWidth = 3 * dpr; x.strokeStyle = "#000"; x.strokeText(lab, (L.x + L.w / 2) * S, ly);
 x.fillStyle = "#ffe6a0"; x.fillText(lab, (L.x + L.w / 2) * S, ly);
 }
+// Octane markers: garage, scavenge piles, dead drops, buyers and suppliers
+const icon = (t, px, py, sz) => { x.font = `${Math.round(sz * dpr)}px sans-serif`; x.fillText(t, px, py); };
+for (const o of MAP.objects) {
+if (o.type === "garage") icon("🏠", (o.x + 0.5) * S, (o.y + 0.5) * S, 16);
+else if (o.type === "scav") icon("⚙️", (o.x + 0.5) * S, (o.y + 0.8) * S, 11);
+else if (o.type === "drop") icon("📦", (o.x + 0.5) * S, (o.y + 0.8) * S, 10);
+}
+for (const e of npcs.values()) if (WANTS[e.n.id] || e.n.supplier) { x.fillStyle = e.n.supplier ? "#ff2ec4" : "#3dff8a"; x.strokeStyle = "#000"; x.lineWidth = 1.5 * dpr; x.beginPath(); x.arc(e.obj.position.x * S, e.obj.position.z * S, 4 * dpr, 0, 7); x.fill(); x.stroke(); }
+x.font = `600 ${Math.round(10 * dpr)}px Inter, sans-serif`;
 for (const e of npcs.values()) if (!e.hidden && e.n.battle) { x.fillStyle = "#ff3ec8"; x.beginPath(); x.arc(e.obj.position.x * S, e.obj.position.z * S, 4 * dpr, 0, 7); x.fill(); }
 for (const e of players.values()) if (e.info.id !== myId) { x.fillStyle = "#fff"; x.beginPath(); x.arc(e.pos.x * S, e.pos.z * S, 3 * dpr, 0, 7); x.fill(); }
 const mk = questMarker(step);
@@ -2821,8 +2830,9 @@ for (const q of (hero && hero.side) || []) if (q.mark) star(x, (q.mark[0] + 0.5)
 for (const e of things.values()) if (e.t.kind === "car" || e.t.kind === "hoverbike") { x.fillStyle = "#ffd23f"; x.fillRect(e.t.x * S - 3 * dpr, e.t.y * S - 3 * dpr, 6 * dpr, 6 * dpr); }
 const me = players.get(myId);
 if (me) { x.fillStyle = "#22e8ff"; x.strokeStyle = "#000"; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(me.pos.x * S, me.pos.z * S, 6 * dpr, 0, 7); x.fill(); x.stroke(); }
-const s = MAP.main && MAP.main.steps[step];
-$("#w-fullmap-goal").textContent = s ? "★ " + s.goal : step ? "Main quest done. The Undercity is yours. Mostly." : "★ Talk to the Herald at the bar to start the main quest.";
+const ob = objective();
+if (ob && ob.x != null) star(x, (ob.x + 0.5) * S, (ob.y + 0.5) * S, 11 * dpr, "#ffd23f");
+$("#w-fullmap-goal").textContent = ob ? "★ " + ob.text : "";
 }
 function openFullMap(on) {
 $("#w-fullmap").hidden = !on;
@@ -4092,6 +4102,7 @@ box.appendChild(road);
 // ---------- suppliers ----------
 function openSupply(m) {
 lastSupply = m;
+if (winMode !== "supply") closeDlg();
 const box = el("div");
 box.appendChild(el("p", "w-note", `“${m.pitch}” · You have ${money(hero.gold)}. Product goes in your stash; parts go to your garage.`));
 const sec = (title) => box.appendChild(el("div", "w-q-head", title));
