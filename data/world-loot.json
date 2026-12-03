@@ -587,6 +587,30 @@
       "shape": "creep",
       "color": "#5a9a5a",
       "examine": "Started as a small vine. Now wants a settings page."
+    },
+    "synergy-drone": {
+      "name": "Synergy Drone",
+      "level": 6,
+      "hp": 14,
+      "ac": 11,
+      "atk": 3,
+      "maxHit": 3,
+      "speed": 4,
+      "xp": 60,
+      "respawn": 30,
+      "gold": [
+        5,
+        14
+      ],
+      "always": [
+        "gremlin-static"
+      ],
+      "table": "field",
+      "rolls": 2,
+      "aggressive": true,
+      "shape": "gremlin",
+      "color": "#b44dff",
+      "examine": "An OmniGuild security drone with a lanyard. It wants to circle back with you. Violently."
     }
   },
   "shop": {

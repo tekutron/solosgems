@@ -3818,12 +3818,15 @@ a.walk[y * map.w + x] = map.legend[c] && map.legend[c].walk ? 1 : 0;
 }
 for (const o of map.objects || []) {
 a.objs.set(o.id, o);
-a.walk[o.y * map.w + o.x] = 0;
+if (o.minStep == null && o.maxStep == null) a.walk[o.y * map.w + o.x] = 0;
 }
 for (const n of map.npcs || []) {
 a.npcs.set(n.id, n);
-a.walk[n.y * map.w + n.x] = 0;
+if (n.minStep == null && n.maxStep == null) a.walk[n.y * map.w + n.x] = 0;
 }
+// Gates: tiles that open per player at a main-quest step.
+a.gate = new Uint8Array(map.w * map.h);
+for (const g of map.gates || []) for (const [x, y] of g.tiles || []) a.gate[y * map.w + x] = g.step;
 let mid = 0;
 for (const s of map.spawns || []) {
 const def = this.loot.monsters[s.monster];
@@ -3847,46 +3850,91 @@ m.x = m.sx;
 m.y = m.sy;
 }
 
-canWalk(a, x, y) {
-return x >= 0 && y >= 0 && x < a.w && y < a.h && a.walk[y * a.w + x] === 1;
+canWalk(a, x, y, p) {
+if (!(x >= 0 && y >= 0 && x < a.w && y < a.h)) return false;
+const i = y * a.w + x;
+if (a.walk[i] !== 1) return false;
+const g = a.gate && a.gate[i];
+return !g || !!(p && ((p.hero.main && p.hero.main.step) || 0) >= g);
+}
+
+// Is a step-gated NPC or object there for this player?
+seesThing(h, o) {
+const step = (h.main && h.main.step) || 0;
+return step >= (o.minStep || 0) && step <= (o.maxStep == null ? 99 : o.maxStep);
+}
+
+// Closest gate still shut for this player, to explain why a path failed.
+shutGate(a, p, x, y) {
+const step = (p.hero.main && p.hero.main.step) || 0;
+let best = null, bd = 1e9;
+for (const g of a.map.gates || []) {
+if (step >= g.step) continue;
+// the next gate in quest order is the one actually in the way
+for (const [gx, gy] of g.tiles) { const d = g.step * 1000 + Math.abs(gx - x) + Math.abs(gy - y); if (d < bd) { bd = d; best = g; } }
+}
+return best;
 }
 
 // A* over the tile grid, 8 directions, no cutting corners past walls.
-findPath(a, sx, sy, goal, hx, hy, limit) {
-const W = a.w;
+// A binary heap keeps long trips across the big map cheap.
+findPath(a, sx, sy, goal, hx, hy, limit, p) {
+const W = a.w, N = a.w * a.h;
 const start = sy * W + sx;
-const open = [start];
-const g = new Map([[start, 0]]);
-const f = new Map([[start, worldCheb(sx, sy, hx, hy)]]);
-const from = new Map();
-const closed = new Set();
+const g = new Float32Array(N).fill(Infinity);
+const from = new Int32Array(N).fill(-1);
+const closed = new Uint8Array(N);
+const heap = [], hf = [];
+const push = (k, f) => {
+let i = heap.length;
+heap.push(k); hf.push(f);
+while (i > 0) { const pi = (i - 1) >> 1; if (hf[pi] <= hf[i]) break; [heap[pi], heap[i]] = [heap[i], heap[pi]]; [hf[pi], hf[i]] = [hf[i], hf[pi]]; i = pi; }
+};
+const pop = () => {
+const top = heap[0];
+const lk = heap.pop(), lf = hf.pop();
+if (heap.length) {
+heap[0] = lk; hf[0] = lf;
+let i = 0;
+for (;;) {
+const l = i * 2 + 1, r = l + 1;
+let m = i;
+if (l < heap.length && hf[l] < hf[m]) m = l;
+if (r < heap.length && hf[r] < hf[m]) m = r;
+if (m === i) break;
+[heap[m], heap[i]] = [heap[i], heap[m]]; [hf[m], hf[i]] = [hf[i], hf[m]]; i = m;
+}
+}
+return top;
+};
+g[start] = 0;
+push(start, worldCheb(sx, sy, hx, hy));
 let n = 0;
-while (open.length && n++ < (limit || 2500)) {
-let bi = 0;
-for (let i = 1; i < open.length; i++) if (f.get(open[i]) < f.get(open[bi])) bi = i;
-const cur = open.splice(bi, 1)[0];
+const cap = limit || 12000;
+while (heap.length && n++ < cap) {
+const cur = pop();
+if (closed[cur]) continue;
+closed[cur] = 1;
 const cx = cur % W, cy = (cur - cx) / W;
 if (goal(cx, cy)) {
 const path = [];
 let k = cur;
-while (k !== start) { path.push([k % W, Math.floor(k / W)]); k = from.get(k); }
+while (k !== start) { path.push([k % W, Math.floor(k / W)]); k = from[k]; }
 return path.reverse();
 }
-closed.add(cur);
 for (let dy = -1; dy <= 1; dy++) {
 for (let dx = -1; dx <= 1; dx++) {
 if (!dx && !dy) continue;
 const nx = cx + dx, ny = cy + dy;
-if (!this.canWalk(a, nx, ny)) continue;
-if (dx && dy && (!this.canWalk(a, cx + dx, cy) || !this.canWalk(a, cx, cy + dy))) continue;
+if (!this.canWalk(a, nx, ny, p)) continue;
+if (dx && dy && (!this.canWalk(a, cx + dx, cy, p) || !this.canWalk(a, cx, cy + dy, p))) continue;
 const k = ny * W + nx;
-if (closed.has(k)) continue;
-const ng = g.get(cur) + (dx && dy ? 1.41 : 1);
-if (ng < (g.has(k) ? g.get(k) : Infinity)) {
-from.set(k, cur);
-g.set(k, ng);
-f.set(k, ng + worldCheb(nx, ny, hx, hy));
-if (!open.includes(k)) open.push(k);
+if (closed[k]) continue;
+const ng = g[cur] + (dx && dy ? 1.41 : 1);
+if (ng < g[k]) {
+from[k] = cur;
+g[k] = ng;
+push(k, ng + worldCheb(nx, ny, hx, hy));
 }
 }
 }
@@ -3898,7 +3946,7 @@ pathNextTo(p, tx, ty) {
 const a = this.areas.get(p.hero.area);
 const h = p.hero;
 if (worldCheb(h.x, h.y, tx, ty) <= 1 && !(h.x === tx && h.y === ty)) { p.path = []; return true; }
-const path = this.findPath(a, h.x, h.y, (x, y) => worldCheb(x, y, tx, ty) <= 1 && !(x === tx && y === ty), tx, ty);
+const path = this.findPath(a, h.x, h.y, (x, y) => worldCheb(x, y, tx, ty) <= 1 && !(x === tx && y === ty), tx, ty, 0, p);
 p.path = path || [];
 return !!path;
 }
@@ -4172,7 +4220,10 @@ if (guest) hero.name = name;
 hero.guest = guest;
 if (!this.areas.has(hero.area)) hero.area = this.startArea;
 const a = this.areas.get(hero.area);
-if (!this.canWalk(a, hero.x, hero.y)) [hero.x, hero.y] = a.map.spawn;
+if (!hero.main) hero.main = { step: 0 };
+// A redrawn map moves everyone back to the start.
+if ((hero.mapV || 1) !== (a.map.version || 1)) { [hero.x, hero.y] = a.map.spawn; hero.mapV = a.map.version || 1; }
+if (!this.canWalk(a, hero.x, hero.y, { hero })) [hero.x, hero.y] = a.map.spawn;
 if (!(hero.hp > 0)) hero.hp = 1;
 for (const s of WORLD_SKILLS) if (!(s in hero.skills)) hero.skills[s] = 0;
 if (!hero.tree) hero.tree = { netrunner: 0, samurai: 0, mage: 0 };
@@ -4270,10 +4321,13 @@ const x = m.x | 0, y = m.y | 0;
 if (x < 0 || y < 0 || x >= a.w || y >= a.h) return;
 this.stopAct(p);
 let path;
-if (this.canWalk(a, x, y)) path = this.findPath(a, h.x, h.y, (cx, cy) => cx === x && cy === y, x, y);
-else path = this.findPath(a, h.x, h.y, (cx, cy) => worldCheb(cx, cy, x, y) <= 1, x, y, 1200);
+if (this.canWalk(a, x, y, p)) path = this.findPath(a, h.x, h.y, (cx, cy) => cx === x && cy === y, x, y, 0, p);
+else path = this.findPath(a, h.x, h.y, (cx, cy) => worldCheb(cx, cy, x, y) <= 1, x, y, 4000, p);
 p.path = path || [];
-if (!path) this.game(p, "You can't get there from here.");
+if (!path) {
+const gate = this.shutGate(a, p, x, y);
+this.game(p, gate ? gate.closed : "You can't get there from here.");
+}
 return;
 }
 case "stop":
@@ -4403,7 +4457,7 @@ if (p.eatT > 0) p.eatT--;
 // Walk: three tiles a tick (a sprint).
 for (let i = 0; i < 3 && p.path.length; i++) {
 const [x, y] = p.path.shift();
-if (!this.canWalk(a, x, y) || worldCheb(x, y, h.x, h.y) > 1) { p.path = []; break; }
+if (!this.canWalk(a, x, y, p) || worldCheb(x, y, h.x, h.y) > 1) { p.path = []; break; }
 h.x = x;
 h.y = y;
 this.dirty(p);
@@ -4421,7 +4475,7 @@ const act = p.act;
 if (!act) return;
 if (act.k === "mon") return this.fightTick(p, a, act);
 const t = act.k === "npc" ? a.npcs.get(act.id) : a.objs.get(act.id);
-if (!t) { p.act = null; return; }
+if (!t || !this.seesThing(h, t)) { p.act = null; return; }
 if (worldCheb(h.x, h.y, t.x, t.y) > 1) {
 if (!p.path.length && !this.pathNextTo(p, t.x, t.y)) p.act = null;
 return;
@@ -4452,11 +4506,16 @@ if (t.examine || t.text) this.game(p, t.text || t.examine);
 
 zoneCheck(p, a) {
 const h = p.hero;
-const z = (a.map.zones || []).find((z) => h.x >= z.x0 && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1);
+let z = null;
+if (a.map.dmap) {
+const c = (a.map.dmap[h.y] || "")[h.x];
+z = (a.map.districts || []).find((d) => d.c === c) || null;
+if (z && z.after && ((h.main && h.main.step) || 0) >= z.after.step) z = Object.assign({}, z, z.after);
+} else z = (a.map.zones || []).find((z) => h.x >= z.x0 && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1);
 const name = z ? z.name : "";
 if (name !== p.zone) {
 p.zone = name;
-if (z) this.send(p, { t: "zone", name, intro: z.intro || "" });
+if (z) this.send(p, { t: "zone", name, intro: z.intro || "", c: z.c || "" });
 }
 }
 
@@ -5228,6 +5287,7 @@ if (how === "win") {
 out.text = def.win;
 if (!b.practice) {
 h.main.step = def.step + 1;
+p.zone = null;
 h.tp += def.points || 1;
 out.points = def.points || 1;
 for (const id of def.items || []) this.give(p, id, "quest");

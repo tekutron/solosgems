@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=00a21390">
+<link rel="stylesheet" href="world.css?v=477022b0">
 </head>
 <body>
 <div id="w-root">
@@ -22,6 +22,14 @@
   <div id="w-labels" aria-hidden="true"></div>
   <div id="w-sfx" aria-hidden="true"></div>
   <div id="w-flash" aria-hidden="true"></div>
+  <div id="w-banner" aria-live="polite"></div>
+  <div id="w-fullmap" hidden>
+    <div class="w-fullmap-box">
+      <div class="w-fullmap-head"><b>The Undercity</b><span id="w-fullmap-goal"></span><button type="button" id="w-fullmap-x" aria-label="Close map">✕</button></div>
+      <canvas id="w-fullmap-c"></canvas>
+      <p class="w-fullmap-tip">Tap anywhere to walk there. ★ is your main quest. Red gates open as the quest goes on.</p>
+    </div>
+  </div>
   <div id="w-combo" aria-hidden="true"></div>
 
   <div id="w-topbar">
@@ -30,6 +38,8 @@
     <span id="w-online"></span>
     <button type="button" id="w-quality" title="Graphics quality">HQ</button>
     <button type="button" id="w-crt" title="CRT scanlines on/off">CRT</button>
+    <button type="button" id="w-rain" title="Rain on/off">RAIN</button>
+    <button type="button" id="w-mapbtn" title="World map (M)">MAP</button>
   </div>
   <div id="w-narr" aria-live="polite" hidden></div>
   <div id="w-hover" hidden></div>
@@ -167,6 +177,6 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=0dbdd591" defer></script>
+<script src="world.js?v=da30002d" defer></script>
 </body>
 </html>
