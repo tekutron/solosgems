@@ -5216,7 +5216,7 @@ M.forEach((m, i) => {
 const done = L.got.includes(m.id), isNext = i === nextIdx, cur = L.cur === m.id;
 const need = m.finale ? 0 : labNeedGb(m), secs = labSecs(m, L);
 const card = el("div", "w-lab-m" + (done ? " done" : isNext ? " next" : " later") + (cur ? " cur" : ""));
-const meta = `${fmtN(m.params)} params · ${fmtSci(m.flop)} FLOPs · ${need < 1 ? "<1" : need} GB VRAM`;
+const meta = `${fmtN(m.params)} params · ${fmtSci(m.flop)} FLOPs · ${m.finale ? "leased H100 cluster" : `${need < 1 ? "<1" : need} GB VRAM`}`;
 if (done) {
 const q = qOf(L, m.id), dirty = q < 1;
 card.innerHTML = `<b>✓ ${esc(m.name)} <em>${m.year}</em>${dirty ? ` <span class="w-q-tag">data ${Math.round(q * 100)}%</span>` : ""}</b><small>${esc(m.does)} Serves at ×${m.serve}.</small>${m.bench ? `<small>📊 ${esc(m.bench.name)}: <b>${benchStr(m, q)}</b>${dirty ? ` <span class="bad">(paper: ${benchStr(m, 1)})</span>` : ` <span class="good">(matches the paper)</span>`} <span class="w-lab-src">${esc(m.bench.src)}</span></small>` : ""}`;
