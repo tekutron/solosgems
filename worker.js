@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v16)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v17)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -186,6 +186,8 @@ const headers = new Headers(request.headers);
 headers.set("X-World-User", user ? user.name : "");
 return env.WORLD.get(env.WORLD.idFromName("world-1")).fetch(new Request(request, { headers }));
 }
+
+if (url.pathname === "/api/world/tts") return worldTts(request, env, ctx, url);
 
 if (url.pathname.startsWith("/api/party/")) {
 return handleParty(request, env, url.pathname.slice("/api/party/".length));
@@ -3842,6 +3844,59 @@ Allowed actions (anything else is ignored):
 {"do":"order"}  their burner phone buzzes with a dead-drop order
 Use "actions": [] if they are just chatting. If they ask for something impossible, do something funny and smaller instead and say so.`;
 
+
+// ---- Octane voices: Workers AI text-to-speech, cached at the edge, capped ----
+// GET /api/world/tts?s=<speaker>&t=<text>. Each clip is cached by model,
+// speaker and text (Cache API, 30 days), so a repeat costs nothing. A miss
+// asks the WorldRoom for quota first: WORLD_TTS_IP uncached clips per IP per
+// day, WORLD_TTS_DAY for the whole world. Lines from the static voice pack
+// (data/world-audio.json) skip the per-IP cap but still count globally.
+const WORLD_TTS_MODEL = "@cf/deepgram/aura-1";
+const WORLD_TTS_SPEAKERS = ["angus", "arcas", "asteria", "athena", "helios", "hera", "luna", "orion", "orpheus", "perseus", "stella", "zeus"];
+const WORLD_TTS_IP = 40, WORLD_TTS_DAY = 1500;
+async function worldTts(request, env, ctx, url) {
+const bad = (msg, st) => new Response(msg, { status: st || 400, headers: { "Cache-Control": "no-store" } });
+if (request.method !== "GET") return bad("GET only", 405);
+const site = request.headers.get("Sec-Fetch-Site");
+if (site && site !== "same-origin" && site !== "none") return bad("Same site only", 403);
+const sp = String(url.searchParams.get("s") || "");
+const model = url.searchParams.get("m") === "melo" ? "@cf/myshell-ai/melotts" : WORLD_TTS_MODEL;
+if (model === WORLD_TTS_MODEL && !WORLD_TTS_SPEAKERS.includes(sp)) return bad("Unknown voice");
+const text = String(url.searchParams.get("t") || "").replace(/[\u0000-\u001f<>{}\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
+if (text.length < 1) return bad("No text");
+const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(model + "|" + sp + "|" + text)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+const key = new Request("https://tts-cache.solosgems.com/v1/" + h + ".mp3");
+const cache = caches.default;
+const hit = await cache.match(key);
+if (hit) { const r = new Response(hit.body, hit); r.headers.set("X-Tts", "hit"); return r; }
+if (!env.AI || !env.WORLD) return bad("Voices are offline", 503);
+const ip = request.headers.get("CF-Connecting-IP") || "anon";
+const q = await env.WORLD.get(env.WORLD.idFromName("world-1")).fetch(new Request(url.origin + "/ttsq?ip=" + encodeURIComponent(ip) + "&t=" + encodeURIComponent(text))).then((r) => r.json()).catch(() => ({ ok: false, why: "quota" }));
+if (!q.ok) return new Response(JSON.stringify({ capped: q.why || "cap" }), { status: 429, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+let bytes;
+try {
+const out = model === WORLD_TTS_MODEL ? await env.AI.run(model, { text, speaker: sp, encoding: "mp3" }) : await env.AI.run(model, { prompt: text, lang: "en" });
+if (out instanceof ReadableStream) bytes = await new Response(out).arrayBuffer();
+else if (out instanceof ArrayBuffer) bytes = out;
+else if (out && out.buffer instanceof ArrayBuffer) bytes = out.buffer;
+else if (out && typeof out.audio === "string") { const b = atob(out.audio); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); bytes = u.buffer; }
+else return bad("TTS gave nothing: " + typeof out, 502);
+} catch (err) {
+return bad("TTS failed: " + String(err && err.message || err).slice(0, 200), 502);
+}
+const res = new Response(bytes, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=2592000, immutable", "X-Tts": "miss" } });
+ctx.waitUntil(cache.put(key, res.clone()));
+return res;
+}
+
+// every spoken line in the static voice pack (ads, DJ, catchphrases)
+function worldAudioLines(j) {
+const out = [];
+const walk = (v) => { if (typeof v === "string") out.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") for (const k of Object.keys(v)) if (k !== "_about" && k !== "voices") walk(v[k]); };
+walk(j);
+return out;
+}
+
 export class WorldRoom {
 constructor(ctx, env) {
 this.ctx = ctx;
@@ -3853,6 +3908,29 @@ this.seq = 0;
 this.tickN = 0;
 this.timer = null;
 this.aiDay = { d: "", n: 0 };
+}
+
+// TTS quota: per IP and per world, per UTC day. Voice-pack lines skip the IP cap.
+async ttsQuota(url) {
+const day = new Date().toISOString().slice(0, 10);
+if (!this.ttsQ || this.ttsQ.day !== day) {
+const saved = await this.ctx.storage.get("ttsq");
+this.ttsQ = saved && saved.day === day ? { day, n: saved.n, ip: new Map() } : { day, n: 0, ip: new Map() };
+}
+const Q = this.ttsQ, ip = url.searchParams.get("ip") || "anon", text = url.searchParams.get("t") || "";
+if (!this.voicePack) {
+try { const j = await this.loadJSON(url.origin, "/data/world-audio.json"); this.voicePack = new Set(worldAudioLines(j)); } catch (err) { this.voicePack = new Set(); }
+}
+const pack = this.voicePack.has(text);
+const out = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } });
+if (Q.n >= WORLD_TTS_DAY) return out({ ok: false, why: "world" });
+const mine = Q.ip.get(ip) || 0;
+if (!pack && mine >= WORLD_TTS_IP) return out({ ok: false, why: "you" });
+Q.n++;
+if (!pack) Q.ip.set(ip, mine + 1);
+if (Q.ip.size > 5000) Q.ip.clear();
+await this.ctx.storage.put("ttsq", { day, n: Q.n });
+return out({ ok: true, n: Q.n, pack });
 }
 
 async loadJSON(origin, path) {
@@ -4267,6 +4345,7 @@ p.d = true;
 // ---- connections ----
 async fetch(request) {
 const url = new URL(request.url);
+if (url.pathname === "/ttsq") return this.ttsQuota(url);
 try {
 // With nobody connected, re-read the data files if they're a few minutes
 // old, so a deploy's new map and loot always reach the world.
