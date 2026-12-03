@@ -2,65 +2,49 @@
  "_about": "Octane sound pack. voices: who -> Aura-1 speaker, playback rate, effects chain and speechSynthesis fallback. catch: catchphrases (herald.main is the owner's line; change it here). npc: NPC id -> voice key. ads/dj: radio content. All lines here are pre-rendered to /audio/octane by tools in the notes; anything else is generated live through /api/world/tts (cached, capped).",
  "voices": {
   "herald": {
-   "sp": "zeus",
-   "rate": 0.93,
+   "sp": "orpheus",
+   "rate": 1.04,
    "fx": {
     "band": [
-     180,
-     4600
+     70,
+     9500
     ],
     "peak": [
-     1800,
-     4
+     3200,
+     2
     ],
-    "crush": 0.18,
-    "ring": [
-     48,
-     0.14
-    ],
-    "delay": [
-     0.17,
-     0.22,
-     0.22
-    ],
-    "verb": 0.25,
-    "comms": 1,
-    "gain": 1.1
+    "verb": 0.06,
+    "gain": 1.15
    },
    "fb": {
-    "pitch": 0.55,
-    "rate": 0.95,
+    "pitch": 0.95,
+    "rate": 1.05,
     "pick": 0
    }
   },
   "heraldBeer": {
-   "sp": "zeus",
-   "rate": 0.86,
+   "sp": "orpheus",
+   "rate": 0.97,
    "fx": {
     "band": [
-     120,
-     5200
+     60,
+     10000
     ],
     "peak": [
-     900,
-     5
-    ],
-    "crush": 0.1,
-    "ring": [
-     30,
-     0.1
+     2600,
+     3
     ],
     "delay": [
-     0.32,
-     0.4,
-     0.35
+     0.11,
+     0.08,
+     0.1
     ],
-    "verb": 0.45,
+    "verb": 0.1,
     "gain": 1.25
    },
    "fb": {
-    "pitch": 0.4,
-    "rate": 0.85
+    "pitch": 0.85,
+    "rate": 0.95
    }
   },
   "grubbins": {
@@ -305,8 +289,8 @@
    }
   },
   "brad": {
-   "sp": "orpheus",
-   "rate": 1.0,
+   "sp": "helios",
+   "rate": 1.06,
    "fx": {
     "peak": [
      4000,
@@ -1450,5 +1434,28 @@
     "Don't change the dial. Please. We have nobody."
    ]
   }
+ },
+ "trailer": {
+  "_about": "The loading-screen trailer's Herald voice-over (world.js TRAILER). Pre-rendered to /audio/octane with the herald voice.",
+  "lines": [
+   "The robots got rich. You got rent.",
+   "Look at you. Three bucks and a coupon.",
+   "So obviously, you build your own AI. From garbage.",
+   "Scavenge. Hustle. Sell totally fictional stims.",
+   "Pawn your lint. Run sketchy deliveries.",
+   "Wire up racks in Mom's garage.",
+   "That's not a rig. That's a fire with a warranty.",
+   "Fifty-one percent. A coin flip with anxiety.",
+   "LeNet. AlexNet. GPT.",
+   "Bigger brain, or more data?",
+   "Grade its answers.",
+   "Rent it out. Get paid.",
+   "Too much heat? Run!",
+   "Busted. Great cardio. Terrible hiding.",
+   "Gamble your rent. Blast terrible radio.",
+   "And I'll be here, roasting every decision you make.",
+   "Reach the frontier. Wake the gremlin.",
+   "Tap to move. Hold to run. Follow the tracker."
+  ]
  }
 }

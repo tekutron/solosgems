@@ -3881,11 +3881,13 @@ stepVents(dt);
 stepGag(real, t);
 try { stepChase(dt, t, real); } catch (e) { /* the chase layer is decoration: never stop the frame */ }
 { const meS = players.get(myId); snd.step(dt, distAt(cam.x, cam.z), !!(meS && meS.moving), !!(meS && meS.info.veh)); }
-// camera: follow me, or frame the duel
+// camera: follow me, or ride the trailer's rails
 const me = players.get(myId);
-let tx = me ? me.pos.x : cam.x, tz = me ? me.pos.z : cam.z;
+if (!(TRL.on && trlFrame(dt, t, real))) {
+const tx = me ? me.pos.x : cam.x, tz = me ? me.pos.z : cam.z;
 cam.x += (tx - cam.x) * Math.min(1, dt * 14);
 cam.z += (tz - cam.z) * Math.min(1, dt * 14);
+}
 const cy = Math.cos(cam.pitch) * cam.dist;
 camera.position.set(cam.x + Math.sin(cam.yaw) * cy, Math.sin(cam.pitch) * cam.dist + 0.5, cam.z + Math.cos(cam.yaw) * cy);
 if (shakeAmt > 0.002) {
@@ -7577,6 +7579,8 @@ renderLookRows();
 $("#w-look-quip").innerHTML = `<b>Herald</b>${esc(first ? "New face in the Undercity. Let's see what we're working with. Don't make me laugh. Actually, do." : "Identity crisis? Classic. Go on, change it.")}`;
 $("#w-look").hidden = false;
 if (!lookTimer) lookTimer = setInterval(drawLookPrev, 100);
+// a brand-new player gets the trailer once, right away (Skip and Play now are always on it)
+if (first && !store.get("octane-trl-seen")) setTimeout(() => { if (!$("#w-look").hidden && !TRL.on) trlStart("builder"); }, 250);
 }
 function renderLookRows() {
 const box = $("#w-look-rows");
@@ -7642,6 +7646,312 @@ if (me) playEmote(me, "wave", performance.now(), true);
 if (first) setTimeout(() => showTips(false), 2600);
 });
 $("#w-look-again").addEventListener("click", () => { $("#w-settings").hidden = true; openLook(hero && hero.look, false); });
+
+// ---------- the trailer: a 60-second, Herald-narrated tour of the game, shot live in this world ----------
+// Nothing here talks to the server. The camera rides rails through the real districts, a
+// puppet of your own character (the builder's draft, or your saved look) hustles, builds,
+// trains and runs from real chase sprites, and the cards on top are drawn with the game's
+// own UI (the garage card is the real drawGarage on real grid snapshots from
+// data/world-trailer.json). The Herald's lines are pre-rendered in /audio/octane
+// (world-audio.json "trailer"); without sound it still plays, captioned.
+const TRL = { on: false, t: 0, last: 0, shot: -1, ctx: "", cues: [], acts: [], saved: null, data: null, raf: 0, paused: false };
+const TRL_B = 60 / 128 * 4; // one bar of "Hold My Beer" (128 bpm): every cut lands on a bar line
+const TRL_VO = [
+[0.3, "The robots got rich. You got rent."],
+[3.9, "Look at you. Three bucks and a coupon."],
+[7.6, "So obviously, you build your own AI. From garbage."],
+[11.3, "Scavenge. Hustle. Sell totally fictional stims."],
+[15.0, "Pawn your lint. Run sketchy deliveries."],
+[18.8, "Wire up racks in Mom's garage."],
+[20.7, "That's not a rig. That's a fire with a warranty."],
+[24.0, "Fifty-one percent. A coin flip with anxiety."],
+[27.5, "LeNet. AlexNet. GPT."],
+[28.6, "Bigger brain, or more data?"],
+[30.6, "Grade its answers."],
+[32.0, "Rent it out. Get paid."],
+[33.9, "Too much heat? Run!"],
+[40.9, "Busted. Great cardio. Terrible hiding."],
+[43.5, "Gamble your rent. Blast terrible radio."],
+[45.8, "And I'll be here, roasting every decision you make."],
+[48.9, "Reach the frontier. Wake the gremlin."],
+[52.6, "Tap to move. Hold to run. Follow the tracker."],
+];
+const TRL_LEN = 16 * TRL_B; // 60 s
+// world tile -> scene position
+const tw = (x, y) => new THREE.Vector3(x + 0.5, terrainY(x + 0.5, y + 0.5), y + 0.5);
+const trlEase = (k) => k * k * (3 - 2 * k);
+// ---- puppets: real sprite sheets, animated by the game's own animEnt ----
+function trlPuppet(obj, x, y, opt) {
+const e = { obj, pos: obj.position, info: {}, seed: Math.random() * 10, path: [], speed: (opt && opt.speed) || 5.2, walkFps: (opt && opt.fps) || 11, fly: (opt && opt.fly) || 0 };
+obj.position.copy(tw(x, y));
+obj.position.y += e.fly;
+scene.add(obj);
+TRL.acts.push(e);
+return e;
+}
+function trlHeroObj() {
+let o;
+if (!$("#w-look").hidden && lookDraft) o = lookOpts(lookDraft);
+else if (hero) o = heroOpts(hero.name || "?", hero.eq, hero.look);
+else o = lookOpts({ b: 0, s: 2, h: 1, hc: 4, o: 0, c: 9, t: 1, f: 1, a: 3, v: 0 });
+const g = charGroup(sheetFor("hero:" + JSON.stringify(o), drawHuman, o, HERO_RES), 2.1);
+heroRing(g, o.trim);
+return g;
+}
+function trlGo(e, pts) { e.path = pts.map(([x, y]) => tw(x, y)); }
+function trlPlace(e, x, y) { e.path = []; e.obj.position.copy(tw(x, y)); e.obj.position.y += e.fly; }
+function trlStepActs(dt, t, real) {
+for (const e of TRL.acts) {
+if (e.hide) { e.obj.visible = false; continue; }
+e.obj.visible = true;
+let moving = false;
+const goal = e.path[0];
+if (goal) {
+const p = e.obj.position, dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz);
+if (d > 0.06) { const st = Math.min(d, dt * e.speed); p.x += (dx / d) * st; p.z += (dz / d) * st; p.y = terrainY(p.x, p.z) + e.fly + (e.fly ? Math.sin(t * 5) * 0.12 : 0); e.obj.rotation.y = Math.atan2(dx, dz); moving = true; }
+else e.path.shift();
+}
+if (e.dig && real - (e.lunge || 0) > 420) { e.lunge = real; if (Math.random() < 0.7) spawnSparks(e.obj.position.clone().add(new THREE.Vector3(0, 0.3, 0)), e.dig, 6, 2.2, 2); }
+animEnt(e, t, real, moving);
+if (e.lights) { const on = Math.floor(real / 160) % 2; e.lights[0].intensity = on ? 3 : 0; e.lights[1].intensity = on ? 0 : 3; }
+}
+}
+function trlClearActs() { for (const e of TRL.acts) scene.remove(e.obj); TRL.acts = []; }
+// ---- the cards (game-styled DOM) ----
+const trlCard = (html, cls) => { const c = $("#w-trl-card"); c.className = "w-trl-card " + (cls || ""); c.innerHTML = html; c.hidden = !html; return c; };
+let trlCapT = 0;
+function trlCap(text, cls) {
+const c = $("#w-trl-cap");
+c.className = cls || "";
+c.textContent = text || "";
+c.hidden = !text;
+if (text) { c.classList.remove("slam"); void c.offsetWidth; c.classList.add("slam"); }
+trlCapT = performance.now();
+}
+function trlSub(text) { const s = $("#w-trl-sub"); s.innerHTML = text ? `<b>Herald</b>${esc(text)}` : ""; s.hidden = !text; }
+const trlSfx = (k, o) => { if (OA && OA.on()) OA.sfx(k, o); };
+const trlSting = (sev) => { if (OA && OA.on()) OA.roastSting(sev); };
+function trlFloat(e, text, cls) { floatyAt(e.obj.position, 1.9, text, cls || "big"); }
+// the garage card: the real drawGarage on a real grid snapshot, copied onto the card's canvas
+function trlGarage(i) {
+const G0 = TRL.data && TRL.data.grids && TRL.data.grids[i];
+if (!G0) return;
+GRID = G0;
+const d = gDims();
+if (gcan.width !== d.cw || gcan.height !== d.ch) { gcan.width = d.cw; gcan.height = d.ch; }
+}
+function trlDrawGarage(t) {
+const cv = $("#w-trl-gc");
+if (!cv || !GRID || !TRL.data || !TRL.data.grids.includes(GRID)) return;
+try { drawGarage(t); } catch (e) { return; }
+if (cv.width !== gcan.width || cv.height !== gcan.height) { cv.width = gcan.width; cv.height = gcan.height; }
+const x = cv.getContext("2d");
+x.imageSmoothingEnabled = false;
+x.drawImage(gcan, 0, 0);
+}
+// ---- the shot list: [bars, camera rail, enter(), tick(k)] ----
+// rail: { at: [x, y] tile or () => Vector3, yaw: [from, to], pitch: [from, to], dist: [from, to] }
+let trlHero = null, trlDrone = null, trlCop = null, trlCar = null;
+const TRL_SHOTS = [
+// 1. the city
+{ bars: 2, rail: { at: [30, 50], yaw: [0.2, 1.1], pitch: [1.05, 0.85], dist: [34, 26] }, in() { trlCap("OCTANE", "title"); trlCard(`<small>a game about building an AI. badly.</small>`, "tag"); trlSfx("unlock"); } },
+// 2-3. you, broke
+{ bars: 1, rail: { at: () => trlHero.obj.position, yaw: [0.9, 0.75], pitch: [0.5, 0.45], dist: [8, 6.5] }, in() { trlCard(""); trlPlace(trlHero, 11, 50); playEmote(trlHero, "shrug", performance.now()); trlCap("THIS IS YOU."); } },
+{ bars: 1, rail: { at: () => trlHero.obj.position, yaw: [0.75, 0.55], pitch: [0.42, 0.4], dist: [5.4, 4.6] }, in() { trlCap("NET WORTH: $3 + A COUPON"); trlFloat(trlHero, "$3.50", "big no"); trlSfx("error"); }, at: [[0.75, () => trlSting(1)]] },
+// 4. scavenge
+{ bars: 2, rail: { at: [15, 52], yaw: [-0.5, -0.1], pitch: [0.62, 0.55], dist: [10, 8] }, in() { trlPlace(trlHero, 12, 50); trlGo(trlHero, [[14, 51], [15, 51]]); trlCap("THE PLAN: BUILD AN AI FROM GARBAGE"); },
+  at: [[0.32, () => { trlHero.dig = "#ffb020"; }], [0.6, () => { trlFloat(trlHero, "+ GTX 1060 (cursed)"); trlSfx("buy"); }], [0.85, () => { trlFloat(trlHero, "+ Potato CPU", "big ok"); trlSfx("chime"); }]] },
+// 5. dig up dead AI
+{ bars: 1, rail: { at: [20, 15], yaw: [2.6, 2.9], pitch: [0.55, 0.5], dist: [9, 7.5] }, in() { trlHero.dig = "#22e8ff"; trlPlace(trlHero, 20, 16); trlCap("DIG UP DEAD AI"); }, at: [[0.5, () => { trlFloat(trlHero, "+ 2× RAM (haunted)"); trlSfx("egg"); }]] },
+// 6. hustle at Grubbins' stall
+{ bars: 1, rail: { at: [38, 52], yaw: [0.5, 0.75], pitch: [0.55, 0.5], dist: [8, 6.5] }, in() { trlHero.dig = ""; trlPlace(trlHero, 37, 53); trlCap("HUSTLE"); }, at: [[0.3, () => { sfxAt(tw(38, 51), "-$12", "small"); trlSfx("buy"); }], [0.65, () => { trlFloat(trlHero, "+5 Overclock", "big ok"); }]] },
+// 7. pawn your lint
+{ bars: 1, rail: { at: [85, 60], yaw: [1.35, 1.6], pitch: [0.6, 0.55], dist: [9, 7.5] }, in() { trlPlace(trlHero, 85, 61); trlCap("PAWN YOUR LINT"); }, at: [[0.35, () => { trlFloat(trlHero, "+$2 (pocket lint)", "big ok"); trlSfx("cash"); }]] },
+// 8. deliveries
+{ bars: 1, rail: { at: () => trlHero.obj.position, yaw: [1.4, 1.2], pitch: [0.7, 0.62], dist: [11, 9] }, in() { trlPlace(trlHero, 25, 50); trlGo(trlHero, [[28, 51], [31, 54]]); trlCap("DELIVER SKETCHY PACKAGES"); }, at: [[0.8, () => { sfxAt(tw(31, 54), "+$40", "small"); trlSfx("cash"); }]] },
+// 9. the garage (real drawGarage, real grids)
+{ bars: 2, rail: { at: [10, 48], yaw: [0.4, 0.6], pitch: [0.7, 0.66], dist: [12, 10] }, in() { trlPlace(trlHero, 10, 49); trlCap("BUILD RACKS IN MOM'S GARAGE"); trlGarage(0); trlCard(`<div class="w-trl-gh"><b>Mom's Garage</b><span id="w-trl-gs">0 TFLOPS</span></div><canvas id="w-trl-gc"></canvas>`, "garage"); },
+  at: [[0.14, () => { trlGarage(1); trlSfx("buy"); }], [0.3, () => { trlGarage(2); trlSfx("buy"); }], [0.46, () => { trlGarage(3); trlSfx("click"); }], [0.6, () => { trlGarage(4); trlSfx("click"); }], [0.74, () => { trlGarage(5); trlSfx("milestone"); $("#w-trl-gs").textContent = "72 TFLOPS · ONLINE"; }]] },
+// 10. train your first model
+{ bars: 2, rail: { at: [10, 48], yaw: [0.6, 0.9], pitch: [0.8, 0.75], dist: [16, 14] }, in() { trlCap("TRAIN YOUR FIRST MODEL"); trlCard(`<div class="w-trl-lab"><small>AI LAB · TRAINING</small><b>Perceptron <i>(1958)</i></b><div class="w-trl-bar"><i id="w-trl-pb"></i></div><span id="w-trl-acc">0%</span></div>`, "lab"); trlSfx("contract"); },
+  tick(k) { const pb = $("#w-trl-pb"); if (pb) pb.style.width = Math.min(100, k * 250) + "%"; const a = $("#w-trl-acc"); if (a) a.textContent = k < 0.4 ? Math.round(k * 250) + "%" : "Accuracy: 51%"; },
+  at: [[0.28, () => trlSting(1)], [0.4, () => { trlCap("ACCURACY: 51%", "bad"); trlSfx("trained"); }]] },
+// 11. climb real AI history
+{ bars: 1, rail: { at: [78, 12], yaw: [3.6, 3.9], pitch: [0.35, 0.3], dist: [26, 22] }, in() { trlCard(""); trlCap("CLIMB REAL AI HISTORY"); },
+  at: [[0.0, () => { burst2("LeNet-5"); trlSfx("levelup"); }], [0.25, () => burst2("AlexNet")], [0.45, () => trlSting(1)], [0.5, () => burst2("GPT-2")], [0.75, () => { burst2("GPT-3"); trlSfx("levelup"); }]] },
+// 12. scaling-law calls
+{ bars: 1, rail: { at: () => trlHero.obj.position, yaw: [0.5, 0.7], pitch: [0.55, 0.5], dist: [9, 8] }, in() { trlPlace(trlHero, 12, 51); trlHero.pose = "phone"; trlCap("MAKE REAL SCALING-LAW CALLS"); trlCard(`<small>⚖️ DECISION · CHINCHILLA RECIPE</small><p>Same compute. How do you spend it?</p><div class="w-trl-opts"><button type="button" tabindex="-1">Bigger model<br><i>280B params</i></button><button type="button" tabindex="-1" id="w-trl-pick">More data<br><i>70B · 1.4T tokens</i></button></div>`, "dec"); },
+  at: [[0.55, () => { const b = $("#w-trl-pick"); if (b) { b.classList.add("on"); b.innerHTML += "<em>✓ Compute-optimal · MMLU 67.6%</em>"; } trlSfx("unlock"); }]] },
+// 13. grade its homework (RLHF labels)
+{ bars: 1, rail: { at: () => trlHero.obj.position, yaw: [-0.6, -0.4], pitch: [0.5, 0.46], dist: [8, 7] }, in() { trlCap("GRADE ITS HOMEWORK"); trlCard(`<small>🏷️ WHICH ANSWER IS BETTER?</small><p>"How many r's in strawberry?"</p><div class="w-trl-opts"><button type="button" tabindex="-1">Two. Final answer.</button><button type="button" tabindex="-1" id="w-trl-pick">Three: st-r-awbe-r-r-y.</button></div>`, "dec"); },
+  at: [[0.5, () => { const b = $("#w-trl-pick"); if (b) { b.classList.add("on"); b.innerHTML += "<em>✓ Right (tokenization) · +0.5% quality</em>"; } trlSfx("chime"); }]] },
+// 14. serve contracts
+{ bars: 1, rail: { at: [78, 26], yaw: [-0.4, -0.2], pitch: [0.6, 0.55], dist: [12, 10] }, in() { trlHero.pose = ""; trlCap("SERVE CONTRACTS. GET PAID."); trlCard(`<small>📄 CONTRACT · BRAD FROM OMNIGUILD</small><p>Ghost-write 10,000 dentist emails.</p><b class="w-trl-pay">+$1,200</b>`, "dec"); },
+  at: [[0.4, () => { burst2("PAID!"); trlSfx("cash"); }]] },
+// 15. heat: run
+{ bars: 2, rail: { at: () => trlHero.obj.position.clone().lerp(trlDrone.obj.position, 0.35), yaw: [0.15, 0.45], pitch: [0.62, 0.56], dist: [13, 11] }, in() {
+  trlCard(""); trlCap("TOO MUCH HEAT?", "bad"); if (OA) OA.force("chase"); trlSfx("siren");
+  $("#w-trl-heat").hidden = false; $("#w-trl").classList.add("chase");
+  trlHero.speed = 6.4; trlPlace(trlHero, 30, 50); trlGo(trlHero, [[36, 49], [42, 48], [44, 44], [45, 42]]);
+  trlDrone.hide = false; trlPlace(trlDrone, 27, 50); trlDrone.speed = 6.1; trlGo(trlDrone, [[36, 49], [42, 48], [44, 44]]);
+  trlCop.hide = false; trlPlace(trlCop, 24, 51); trlCop.speed = 6.5; trlGo(trlCop, [[30, 50], [40, 48]]);
+}, at: [[0.5, () => { trlCap("RUN.", "bad"); $("#w-trl-stars").textContent = "★★☆☆"; }]] },
+// 16. hide in a dumpster
+{ bars: 1, rail: { at: [45, 41], yaw: [0.6, 0.45], pitch: [0.6, 0.55], dist: [9, 7.5] }, in() { trlCap("HIDE IN A DUMPSTER"); trlPlace(trlHero, 45, 42); trlGo(trlHero, [[45, 41]]); trlPlace(trlDrone, 42, 47); trlGo(trlDrone, [[44, 43]]); trlCop.hide = true; $("#w-trl-st").textContent = "HIDING"; },
+  at: [[0.3, () => { trlHero.hide = true; trlSfx("door"); }]] },
+// 17. busted
+{ bars: 1, rail: { at: [45, 42], yaw: [0.45, 0.35], pitch: [0.5, 0.45], dist: [7, 5.5] }, in() { trlCap("...OR GET BUSTED", "bad"); trlHero.hide = false; trlPlace(trlHero, 45, 42); trlHero.flashAt = performance.now(); trlPlace(trlDrone, 45, 43); $("#w-trl-st").textContent = "CAUGHT"; $("#w-trl-stars").textContent = "★★★☆"; shakeCam(0.4); trlSfx("hit"); },
+  at: [[0.03, () => trlSting(3)], [0.2, () => { burst2("BUSTED"); trlHero.flashAt = performance.now(); }]] },
+// 18. the casino
+{ bars: 1, rail: { at: [59, 44], yaw: [0.15, 0.3], pitch: [0.85, 0.78], dist: [11, 9.5] }, in() {
+  if (OA) OA.force("beer"); $("#w-trl-heat").hidden = true; $("#w-trl").classList.remove("chase"); trlDrone.hide = trlCop.hide = true;
+  trlPlace(trlHero, 59, 45); trlCap("GAMBLE YOUR RENT"); trlCard(`<div class="w-trl-reels"><i>7</i><i>7</i><i id="w-trl-r3">?</i></div><b class="w-trl-lose" hidden>-$40</b>`, "casino"); trlSfx("reel"); },
+  tick(k) { const r = $("#w-trl-r3"); if (r && k < 0.55) r.textContent = ["🍒", "7", "💎", "🤖", "🍋"][Math.floor(k * 40) % 5]; },
+  at: [[0.55, () => { const r = $("#w-trl-r3"); if (r) r.textContent = "🍋"; const l = $(".w-trl-lose"); if (l) l.hidden = false; trlSfx("lose"); }]] },
+// 19. drive, blast the radio
+{ bars: 1, rail: { at: () => trlCar.obj.position, yaw: [2.0, 1.8], pitch: [0.6, 0.55], dist: [11, 10] }, in() { trlHero.hide = true; trlCar.hide = false; trlPlace(trlCar, 31, 50); trlGo(trlCar, [[42, 48], [49, 47]]); trlCap("DRIVE. BLAST TERRIBLE RADIO."); trlCard(`<div class="w-trl-radio">📻 <b>KHAOS FM 66.6</b><small>synth-pop bangers</small></div>`, "radio"); trlSfx("horn"); } },
+// 20. the Herald
+{ bars: 2, rail: { at: [24, 47], yaw: [0.3, 0.1], pitch: [0.5, 0.46], dist: [9.5, 8] }, in() { trlCar.hide = true; trlHero.hide = false; trlPlace(trlHero, 26, 48); playEmote(trlHero, "wave", performance.now()); trlCard(""); trlCap("NARRATED BY A WIZARD WHO HATES YOU"); const h = npcs.get("herald"); if (h) playEmote(h, "shrug", performance.now()); } },
+// 21. the goal
+{ bars: 2, rail: { at: [78, 12], yaw: [3.2, 3.5], pitch: [0.3, 0.45], dist: [30, 20] }, in() { trlHero.hide = true; trlCap("THE GOAL: A FRONTIER AI"); trlSfx("milestone"); },
+  at: [[0.35, () => { trlCard(`<h2>GREMLIN is online.</h2><p>Frontier model trained on 16,384 leased H100s.<br>It asked for a raise.</p>`, "fin"); trlSfx("trained"); burst2("FRONTIER MODEL!"); }]] },
+// 22. how to play
+{ bars: 2, rail: { at: () => trlHero.obj.position, yaw: [0.8, 1.2], pitch: [0.85, 0.8], dist: [14, 12] }, in() {
+  trlHero.hide = false; trlHero.speed = 5.2; trlPlace(trlHero, 12, 50); trlGo(trlHero, [[17, 51], [17, 54], [21, 55]]); showMarker(17, 51); trlCap("HOW TO PLAY");
+  trlCard(`<ul><li>👆 <b>Tap or click</b> to walk</li><li>✊ <b>Hold or drag</b> to keep running</li><li>⌨️ <b>WASD</b> works too</li><li>★ <b>Follow the tracker</b>: it always says what's next</li></ul>`, "how"); },
+  at: [[0.35, () => showMarker(17, 54)], [0.65, () => showMarker(21, 55)]] },
+// 23. end card
+{ bars: 2, rail: { at: [30, 50], yaw: [1.1, 1.4], pitch: [0.95, 1.0], dist: [30, 34] }, in() { trlHero.hide = true; trlCap(""); trlEnd(); if (OA && OA.on()) OA.beerSting(); }, at: [[0.17, () => { trlSub("Hold my beer."); if (trlLive()) OA.speak("heraldBeer", "Hold my beer.", { force: 1 }); }]] },
+];
+{ let at = 0; for (const s of TRL_SHOTS) { s.t = at; s.d = s.bars * TRL_B; at += s.d; } }
+function trlEnd() {
+trlCard(`<h1>OCTANE</h1><p>Build an AI from garbage. Get roasted the whole way.</p><div class="w-trl-acts"><button type="button" class="go" data-trl="play">Play now ▶</button><button type="button" data-trl="replay">↻ Replay</button></div>`, "end");
+}
+// ---- the clock ----
+function trlFrame(dt, t, real) {
+if (!TRL.on) return false;
+if (!TRL.paused && !document.hidden) TRL.t += dt;
+const T = TRL.t;
+// shot changes
+let i = TRL_SHOTS.findIndex((s) => T >= s.t && T < s.t + s.d);
+if (i < 0) i = TRL_SHOTS.length - 1;
+if (i !== TRL.shot) { TRL.shot = i; TRL.fired = new Set(); try { TRL_SHOTS[i].in(); } catch (e) { /* a missing prop never stops the reel */ } }
+const S = TRL_SHOTS[i], k = Math.min(1, (T - S.t) / S.d);
+for (const [at, fn] of S.at || []) if (k >= at && !TRL.fired.has(at)) { TRL.fired.add(at); try { fn(); } catch (e) { /* ditto */ } }
+if (S.tick) try { S.tick(k); } catch (e) { /* ditto */ }
+// voice-over
+while (TRL.vo < TRL_VO.length && T >= TRL_VO[TRL.vo][0]) {
+const line = TRL_VO[TRL.vo][1];
+TRL.vo++;
+if (T - TRL_VO[TRL.vo - 1][0] < 1.2) { trlSub(line); TRL.subT = T; if (trlLive()) OA.speak("herald", line, { force: 1 }); }
+}
+if (TRL.subT && T - TRL.subT > 3.4) { TRL.subT = 0; trlSub(""); }
+// the progress line and the ending
+$("#w-trl-prog i").style.width = Math.min(100, (T / TRL_LEN) * 100) + "%";
+if (T > TRL_LEN + 0.2 && !TRL.done) { TRL.done = true; if (OA) OA.force(""); }
+if (T > TRL_LEN + 9 && TRL.ctx === "builder") { trlStop(); return false; }
+trlStepActs(dt, t, real);
+if (S.rail) {
+const r = S.rail, e = trlEase(k);
+const p = typeof r.at === "function" ? r.at() : tw(r.at[0], r.at[1]);
+cam.x += (p.x - cam.x) * (k < 0.02 ? 1 : Math.min(1, dt * 10));
+cam.z += (p.z - cam.z) * (k < 0.02 ? 1 : Math.min(1, dt * 10));
+cam.yaw = r.yaw[0] + (r.yaw[1] - r.yaw[0]) * e;
+cam.pitch = r.pitch[0] + (r.pitch[1] - r.pitch[0]) * e;
+cam.dist = r.dist[0] + (r.dist[1] - r.dist[0]) * e;
+}
+if (garageOpen === false && GRID && TRL.data && TRL.data.grids.includes(GRID)) trlDrawGarage(t);
+if (world.beam) world.beam.g.visible = false;
+return true;
+}
+// ---- start and stop ----
+async function trlStart(ctx) {
+if (TRL.on || !scene || !LOOT) return;
+if (garageOpen) closeGarage(true);
+closeDlg(); closeWin(); setTab(null);
+store.set("octane-trl-seen", "1");
+snd.wake(); // first, while we're still inside the tap that started it
+if (!TRL.data) { try { TRL.data = await fetch("/data/world-trailer.json").then((r) => r.json()); } catch (e) { TRL.data = { grids: [] }; } }
+// the Herald's voice settings live in the voice pack; make sure it's loaded before he speaks
+if (OA && !OA.catchphrase("herald")) { try { OA.setPack(await fetch("/data/world-audio.json").then((r) => r.json())); } catch (e) { /* captions only */ } }
+if (TRL.on) return;
+const me = players.get(myId);
+TRL.saved = { cam: { x: cam.x, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }, grid: GRID, meVis: me ? me.obj.visible : true, look: !$("#w-look").hidden, start: !$("#w-start").hidden };
+if (me) { me.obj.visible = false; if (me.tag) me.tag.style.visibility = "hidden"; }
+TRL.ctx = ctx; TRL.on = true; TRL.t = 0; TRL.shot = -1; TRL.vo = 0; TRL.done = false; TRL.paused = false;
+trlClearActs();
+trlHero = trlPuppet(trlHeroObj(), 11, 50);
+trlDrone = trlPuppet(makeMonster("chase-drone"), 26, 50, { speed: 6, fly: 0.6 }); trlDrone.hide = true;
+trlCop = trlPuppet(makeMonster("chase-car"), 22, 51, { speed: 6.5 }); trlCop.hide = true;
+trlCop.lights = [new THREE.PointLight(0xff2040, 0, 7), new THREE.PointLight(0x2060ff, 0, 7)];
+trlCop.lights[0].position.set(-0.4, 1.6, 0); trlCop.lights[1].position.set(0.4, 1.6, 0);
+trlCop.obj.add(trlCop.lights[0], trlCop.lights[1]);
+trlCar = trlPuppet(artSprite("car", THING_H.car), 31, 50, { speed: 7.5 }); trlCar.hide = true;
+const box = $("#w-trl");
+box.hidden = false;
+box.classList.remove("chase");
+$("#w-trl-heat").hidden = true;
+$("#w-trl-stars").textContent = "★☆☆☆"; $("#w-trl-st").textContent = "SEEN";
+document.body.classList.add("trl");
+$("#w-look").hidden = true;
+$("#w-start").hidden = true;
+trlCap(""); trlSub(""); trlCard("");
+if (OA) {
+OA.voiceLock = true;
+OA.hush();
+for (const [, line] of TRL_VO) OA.prefetch("herald", line);
+OA.prefetch("heraldBeer", "Hold my beer.");
+OA.force("beer", 0.2);
+}
+trlSoundChip();
+$("#w-trl-skip").focus({ preventScroll: true });
+}
+// sound is "live" once the audio context runs (it needs a tap) and nothing is muted
+const trlLive = () => !!(OA && OA.G && OA.ctx && OA.ctx.state === "running" && OA.on());
+function trlSoundChip() { $("#w-trl-snd").hidden = trlLive() && OA.vols.music + OA.vols.voice > 0; }
+function trlStop(play) {
+if (!TRL.on) return;
+TRL.on = false;
+trlClearActs();
+trlHero = trlDrone = trlCop = trlCar = null;
+const S = TRL.saved || {};
+if (TRL.data && TRL.data.grids.includes(GRID)) GRID = S.grid || null;
+if (S.cam) Object.assign(cam, S.cam);
+const me = players.get(myId);
+if (me) { me.obj.visible = S.meVis !== false; if (me.tag) me.tag.style.visibility = ""; }
+$("#w-trl").hidden = true;
+document.body.classList.remove("trl");
+if (OA) { OA.voiceLock = false; OA.hush(); OA.force(""); }
+if (S.look) { $("#w-look").hidden = false; if (!lookTimer) lookTimer = setInterval(drawLookPrev, 100); }
+if (S.start) $("#w-start").hidden = false;
+// "Play now": from the builder, keep the look you have and go; from the start screen, enter
+if (play && S.look) $("#w-look-done").click();
+else if (play && S.start && !$("#w-enter").disabled) $("#w-enter").click();
+}
+$("#w-trl-skip").addEventListener("click", () => trlStop(false));
+$("#w-trl-play").addEventListener("click", () => trlStop(true));
+$("#w-trl-snd").addEventListener("click", () => {
+snd.wake();
+if (OA && OA.vols.master === 0) snd.setVol(0.35);
+if (OA) { const c = OA.ctx; if (c && c.state !== "running") c.resume(); OA.force(TRL.shot >= 14 && TRL.shot <= 16 ? "chase" : "beer", 0.2); }
+setTimeout(trlSoundChip, 150);
+});
+$("#w-trl").addEventListener("pointerdown", () => setTimeout(trlSoundChip, 250));
+$("#w-trl-card").addEventListener("click", (e) => {
+const b = e.target.closest("[data-trl]");
+if (!b) return;
+if (b.dataset.trl === "play") trlStop(true);
+else { const ctx = TRL.ctx; trlStop(false); trlStart(ctx); }
+});
+// during the trailer the keyboard belongs to it: Esc skips, nothing reaches the game
+window.addEventListener("keydown", (e) => {
+if (!TRL.on) return;
+if (e.key === "Escape") trlStop(false);
+if (e.key !== "Tab") { e.stopImmediatePropagation(); if (e.key !== "Enter" && e.key !== " ") e.preventDefault(); }
+}, true);
+for (const id of ["#w-look-trl", "#w-start-trl"]) { const b = $(id); if (b) b.addEventListener("click", () => trlStart(id === "#w-look-trl" ? "builder" : "start")); }
+$("#w-trl-again").addEventListener("click", () => { $("#w-settings").hidden = true; trlStart("menu"); });
+if (params.has("dbg")) window.__w.trl = { start: (c) => trlStart(c || "menu"), seek: (t) => { TRL.t = t; TRL.vo = TRL_VO.findIndex((v) => v[0] >= t); if (TRL.vo < 0) TRL.vo = TRL_VO.length; }, pause: (v) => { TRL.paused = !!v; }, get t() { return TRL.t; }, get shot() { return TRL.shot; }, get on() { return TRL.on; } };
 
 // ---------- ambient life: pedestrians and steam ----------
 const peds = [];
@@ -8140,6 +8450,7 @@ requestAnimationFrame(frame);
 const btn = $("#w-enter");
 btn.disabled = false;
 btn.textContent = "Play " + GAME_NAME;
+$("#w-start-trl").disabled = false;
 const go = () => {
 if (btn.disabled) return;
 btn.disabled = true;

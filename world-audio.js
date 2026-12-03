@@ -559,8 +559,15 @@ p.schedule(t + lookahead());
 }
 // scene -> track. Priority: finale > chase > car radio > garage > casino > district
 const DISTRICT_TRACK = { m: "overture", p: "overture", s: "overture", y: "overture", w: "overture", c: "overture" };
-A.scene = (sc) => {
+// the trailer drives the music itself: force a track (or "" to hand it back to the scene)
+A.force = (id, fade) => {
+mus.force = id || "";
 if (!G) return;
+if (id) { if (mus.want === "@radio") radioExit(); mus.want = "!" + id; if (vols.music > 0 && vols.master > 0) playTrack(id, fade || 0.3); }
+else { mus.want = ""; playTrack("", fade || 1.2); }
+};
+A.scene = (sc) => {
+if (!G || mus.force) return;
 let want;
 if (sc.finale) want = "beer";
 else if (sc.chase) want = "chase";
@@ -938,7 +945,8 @@ S.speak(u);
 // speak(who, text, {dest:"radio"|"voice", pan, dist, rate})
 A.speak = (who, text, opt) => new Promise((resolve) => {
 opt = opt || {};
-if (!G || !text || vols.voice === 0 || vols.master === 0 || (voiceMode === "off" && !opt.radio)) return resolve(false);
+// the trailer narrates with opt.force and holds everyone else's voice (A.voiceLock) meanwhile
+if (!G || !text || vols.voice === 0 || vols.master === 0 || (voiceMode === "off" && !opt.radio && !opt.force) || (A.voiceLock && !opt.force)) return resolve(false);
 const V = VOICES[who] || VOICES.npc || { sp: "orion", rate: 1, fx: {} };
 const seq = ++speakSeq;
 if (!opt.radio) stopCur();
