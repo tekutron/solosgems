@@ -2159,5 +2159,21 @@
    "x": 74,
    "y": 39
   }
+ ],
+ "places": [
+  {"name": "Herald's Bar", "sub": "the Herald holds court", "icon": "🍺", "x": 20, "y": 42, "h": 4.4},
+  {"name": "Grubbins' Stall", "sub": "buy product", "icon": "🛒", "x": 38.5, "y": 52.5, "h": 2.6},
+  {"name": "Sparky's Parts", "sub": "GPUs, cables, regrets", "icon": "🔧", "x": 42.5, "y": 43, "h": 3.8},
+  {"name": "Your Garage", "sub": "build racks here", "icon": "🏠", "x": 9.5, "y": 48.5, "h": 4.6},
+  {"name": "Job Board", "sub": "contracts", "icon": "📋", "x": 27.5, "y": 48.5, "h": 2.4},
+  {"name": "Vending Machine Oracle", "sub": "ask it anything", "icon": "🔮", "x": 37.5, "y": 46.5, "h": 2.6},
+  {"name": "Warehouse 9", "sub": "Mags rents it out", "icon": "🏭", "x": 73.5, "y": 54, "h": 5.4},
+  {"name": "No-Questions Pawn", "sub": "Lefty buys hot stuff", "icon": "💰", "x": 82, "y": 61, "h": 4},
+  {"name": "Overfit Casino", "sub": "lose money, learn math", "icon": "🎰", "x": 59, "y": 40, "h": 6.2},
+  {"name": "OmniGuild Tower", "sub": "the people who own the robots", "icon": "🏢", "x": 81, "y": 12, "h": 9},
+  {"name": "Server Cemetery", "sub": "dead AIs, spare parts", "icon": "⚰️", "x": 18.5, "y": 12.5, "h": 6},
+  {"name": "Shrine of the Deprecated API", "sub": "pay respects", "icon": "🕯️", "x": 24.5, "y": 13.5, "h": 2.4},
+  {"name": "The Airship", "sub": "", "icon": "🛸", "x": 83.5, "y": 78, "h": 4},
+  {"name": "Junk Tower", "sub": "lookout", "icon": "🗼", "x": 72.5, "y": 70.5, "h": 4}
  ]
 }

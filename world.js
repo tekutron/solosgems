@@ -3912,6 +3912,7 @@ for (const e of mons.values()) {
 // NPC name tags: nearest first, and a tag that would sit on top of a nearer one hides
 // (no more "MoxJunkCarCourier" pileups); the hovered or tracked one always shows.
 const hudTop = (window.innerHeight - (document.getElementById("w-bar").offsetHeight || 66)) - (window.innerWidth <= 760 ? 150 : 0);
+stepPlaceTags(hudTop);
 const tagList = [];
 for (const e of npcs.values()) tagList.push([Math.hypot(e.obj.position.x - cam.x, e.obj.position.z - cam.z), e]);
 tagList.sort((u, v) => u[0] - v[0]);
@@ -3941,6 +3942,43 @@ hoverRing(hp, hit && hit.thing ? hoverColor(hit.thing) : 0);
 canvas.style.cursor = hit && hit.thing ? "pointer" : "default";
 h.hidden = !text;
 if (text) { h.innerHTML = text; h.style.left = hoverPt.x + 16 + "px"; h.style.top = hoverPt.y + 14 + "px"; }
+}
+}
+// ---------- place labels: names floating over shops and landmarks, district names over each part of town ----------
+// Glassy signs you can read from the camera; they fade with distance and when you're right under them.
+const placeTags = [];
+function initPlaceTags() {
+for (const P of MAP.places || []) {
+const e = el("div", "w-place");
+e.innerHTML = `<b>${P.icon ? `<i>${P.icon}</i>` : ""}${esc(P.name)}</b>${P.sub ? `<small>${esc(P.sub)}</small>` : ""}`;
+labels.prepend(e);
+placeTags.push({ el: e, x: P.x, z: P.y, v: new THREE.Vector3(P.x, groundY(Math.floor(P.x), Math.floor(P.y)) + (P.h || 3), P.y), far: 38, near: 4 });
+}
+// district names float high over the middle of each district
+const sum = {};
+(MAP.dmap || []).forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = row[x], q = sum[c] || (sum[c] = [0, 0, 0]); q[0] += x; q[1] += y; q[2]++; } });
+for (const D of MAP.districts || []) {
+const q = sum[D.c];
+if (!q || !q[2]) continue;
+const x = q[0] / q[2] + 0.5, z = q[1] / q[2] + 0.5;
+const e = el("div", "w-place district");
+e.innerHTML = `<b>${esc(D.name)}</b>`;
+labels.prepend(e);
+placeTags.push({ el: e, x, z, v: new THREE.Vector3(x, 9, z), far: 70, near: 9, big: true });
+}
+}
+function stepPlaceTags(hudTop) {
+if (!MAP) return;
+if (!placeTags.length) initPlaceTags();
+for (const t of placeTags) {
+const d = Math.hypot(t.x - cam.x, t.z - cam.z);
+if (d > t.far || d < t.near * 0.5) { t.el.style.display = "none"; continue; }
+const s = place(t.el, t.v, 0);
+if (!s) continue;
+if (s.y > hudTop - 10 || s.y < 40) { t.el.style.display = "none"; continue; }
+// strongest at mid range; fades out far away and when it's right over your head
+const k = Math.min(1, (t.far - d) / (t.far * 0.35)) * Math.min(1, (d - t.near * 0.5) / (t.near * 0.8));
+t.el.style.opacity = (t.big ? 0.55 : 0.92) * Math.max(0, k);
 }
 }
 function stepEnt(e, now, t, real) {

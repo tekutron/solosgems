@@ -27,6 +27,13 @@ button, input { font: inherit; }
 .glass { background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
 /* name tags, bubbles, hitsplats */
+.w-place { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; pointer-events: none; will-change: transform, opacity; padding: 4px 10px 5px; border-radius: 9px; background: rgba(10, 6, 24, .45); border: 1px solid rgba(46, 230, 255, .35); box-shadow: 0 0 14px rgba(46, 230, 255, .18), inset 0 0 10px rgba(255, 62, 200, .08); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.w-place b { font: 400 17px/1 Bangers, Impact, sans-serif; letter-spacing: 1.2px; color: #eafcff; text-shadow: 0 0 8px rgba(46, 230, 255, .9), 1px 1px 0 #000; text-transform: uppercase; }
+.w-place i { font-style: normal; margin-right: 5px; }
+.w-place small { font: 600 10px/1.1 Inter, system-ui, sans-serif; color: #ffd6f4; opacity: .85; letter-spacing: .3px; }
+.w-place.district { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.w-place.district b { font-size: 30px; letter-spacing: 3px; color: rgba(255, 255, 255, .9); text-shadow: 0 0 18px rgba(255, 62, 200, .8), 0 0 4px #000, 2px 2px 0 rgba(0, 0, 0, .6); }
+@media (max-width: 760px) { .w-place b { font-size: 14px; } .w-place small { display: none; } .w-place.district b { font-size: 22px; } }
 .w-tag { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 17px/1 VT323, monospace; letter-spacing: .5px; color: #fff; text-shadow: 0 0 4px #000, 1px 1px 0 #000, -1px -1px 0 #000; will-change: transform; }
 .w-tag.npc { color: var(--gold); }
 .w-tag.boss { color: #ff7a8a; }
