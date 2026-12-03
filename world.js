@@ -56,7 +56,7 @@ let renderer, scene, camera, groundMesh, waterTex, clock, moon, composer = null,
 const pickables = [];
 const cam = { yaw: Math.PI * 0.25, pitch: 0.78, dist: 15, x: 0, z: 0 };
 // ?dbg exposes a few handles for testing the scene from the console.
-if (params.has("dbg")) window.__w = { cam, get info() { return Object.assign({ q: quality }, renderer.info.render, { geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }); }, get scene() { return scene; }, setQ: (q) => setQuality(q), get world() { return world; }, get hero() { return hero; }, set hero(h) { hero = h; }, get apply() { return applyWorldState; }, send: (m) => send(m), get grid() { return GRID; }, get players() { return players; }, get myId() { return myId; }, handle: (m) => handle(m) };
+if (params.has("dbg")) window.__w = { cam, get info() { return Object.assign({ q: quality }, renderer.info.render, { geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }); }, get scene() { return scene; }, setQ: (q) => setQuality(q), get world() { return world; }, get hero() { return hero; }, set hero(h) { hero = h; }, get apply() { return applyWorldState; }, send: (m) => send(m), get grid() { return GRID; }, get players() { return players; }, get npcs() { return npcs; }, get myId() { return myId; }, handle: (m) => handle(m) };
 const gradTex = (() => {
 const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 t.minFilter = t.magFilter = THREE.NearestFilter;
@@ -2867,7 +2867,7 @@ ctx.shadowBlur = 5;
 inkPoly(ctx, [[cx - 1, cy - 2.5], [cx + hr + 2, cy - 2], [cx + hr + 1, cy + 1.5], [cx - 1, cy + 1]], o.visor, 1.5);
 ctx.restore();
 } else { ctx.fillStyle = INK; ctx.fillRect(cx + 2, cy - 2, 2, 2.5); }
-if (o.acc === "headphones") { ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx - 0.5, cy - 0.5, hr + 1, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke(); ctx.strokeStyle = "#3a3446"; ctx.lineWidth = 1.5; ctx.stroke(); inkPoly(ctx, [[cx - 3.5, cy - 2.5], [cx + 0.5, cy - 2.5], [cx + 0.5, cy + 2.5], [cx - 3.5, cy + 2.5]], o.vcol || o.trim, 1.5); }
+if (o.acc === "headphones") { ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx - 0.5, cy - 0.5, hr + 1, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke(); ctx.strokeStyle = "#3a3446"; ctx.lineWidth = 1.5; ctx.stroke(); inkPoly(ctx, [[cx - 4.5, cy - 2.5], [cx - 1, cy - 2.5], [cx - 1, cy + 2.5], [cx - 4.5, cy + 2.5]], o.vcol || o.trim, 1.5); }
 if (o.acc === "cap") { inkPoly(ctx, [[cx - hr, cy - hr * 0.35], [cx - hr + 1, cy - hr - 2], [cx + hr - 1, cy - hr - 2], [cx + hr, cy - hr * 0.35]], o.vcol || o.trim); inkPoly(ctx, [[cx + hr - 2, cy - hr * 0.45], [cx + hr + 5, cy - hr * 0.35], [cx + hr + 5, cy - hr * 0.05], [cx + hr - 2, cy - hr * 0.1]], shade(o.vcol || o.trim, 0.6), 1.5); }
 if (o.hat === "wizard") { inkPoly(ctx, [[cx - hr - 4, cy - hr + 2], [cx + hr + 4, cy - hr + 1], [cx - 6, cy - hr - 20], [cx - 12, cy - hr - 16]], o.hatCol || "#3a1a7a"); glowLine(ctx, [[cx - hr - 2, cy - hr], [cx + hr + 2, cy - hr - 1]], 2, o.trim); }
 else if (o.hat === "crown") inkPoly(ctx, [[cx - hr, cy - hr + 1], [cx - hr, cy - hr - 6], [cx - 2, cy - hr - 2], [cx + 1, cy - hr - 8], [cx + 3, cy - hr - 2], [cx + hr, cy - hr - 6], [cx + hr, cy - hr + 1]], "#ffd23f");
@@ -6729,7 +6729,7 @@ const c = $("#w-look-c"), x = c.getContext("2d");
 x.clearRect(0, 0, c.width, c.height);
 x.imageSmoothingEnabled = false;
 x.fillStyle = "rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(120, 226, 52, 10, 0, 0, 7); x.fill();
-x.drawImage(lookOff, 12, 22, 96, 96, 0, 0, 240, 240);
+x.drawImage(lookOff, 6, 10, 108, 108, 0, 0, 240, 240);
 }
 document.querySelectorAll(".w-look-anim button").forEach((b) => b.addEventListener("click", () => { lookPv = b.dataset.pv; document.querySelectorAll(".w-look-anim button").forEach((q) => q.classList.toggle("on", q === b)); }));
 $("#w-look-rand").addEventListener("click", () => { lookDraft = randLook(); renderLookRows(); lookQuip("rand"); snd.wake(); snd.roast("scratch"); });
