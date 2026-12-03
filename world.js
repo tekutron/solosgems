@@ -16,7 +16,7 @@ const MODS = [["atk", "Attack"], ["dmg", "Damage"], ["def", "Defense"], ["fish",
 
 let MAP = null, LOOT = null, ITEMS = {};
 let ws = null, myId = 0, hero = null, tickMs = 600, xpTable = [0, 0], online = 0;
-let account = null, saveQuit = false, wantClose = false, retry = 0, connected = false;
+let account = null, freshAcct = false, saveQuit = false, wantClose = false, retry = 0, connected = false;
 const params = new URLSearchParams(location.search);
 
 // ---------- storage helpers (a private window may block these) ----------
@@ -4843,7 +4843,8 @@ if (me) { cam.x = me.pos.x; cam.z = me.pos.z; }
 world.step = -1;
 applyWorldState();
 paintJoy();
-if (hero && !hero.look && $("#w-look").hidden) openLook(null, true); // at once, before the world takes a tap
+// a brand-new account always gets the builder, even if it brought a guest hero along
+if (hero && (!hero.look || freshAcct) && $("#w-look").hidden) { openLook(hero.look || null, true); freshAcct = false; } // at once, before the world takes a tap
 else if ($("#w-look").hidden) setTimeout(() => showTips(false), 1200);
 renderHud();
 $("#w-start").hidden = true;
@@ -8492,6 +8493,7 @@ const r = await fetch("/api/account/enter", { method: "POST", credentials: "same
 const j = await r.json();
 if (!r.ok || !j.user) throw new Error(j.error || "That didn't work. Try again.");
 msg.textContent = j.created ? `Account made. Welcome, ${j.user}.` : `Welcome back, ${j.user}.`;
+freshAcct = !!j.created;
 needAcct = false;
 } catch (err) {
 msg.textContent = err.message && !/fetch|JSON/i.test(err.message) ? err.message : "Couldn't reach the server. Try again.";
