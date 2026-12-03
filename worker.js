@@ -44,9 +44,9 @@ const solo = new URL(request.url);
 solo.pathname = "/soloai";
 return Response.redirect(solo.toString(), 301);
 }
-if (url.pathname === "/world.html" || url.pathname === "/world/") {
+if (url.pathname === "/world.html" || url.pathname === "/world" || url.pathname === "/world/" || url.pathname === "/octane/") {
 const world = new URL(request.url);
-world.pathname = "/world";
+world.pathname = "/octane";
 return Response.redirect(world.toString(), 301);
 }
 if (url.pathname === "/katie.html" || url.pathname === "/katie/") {
@@ -77,7 +77,7 @@ const herald = new URL(request.url);
 herald.pathname = "/herald";
 return Response.redirect(herald.toString(), 302);
 }
-const PAGES = { "/": "/dream.html", "/soloai": "/dream.html", "/scrypt": "/captions.html", "/herald": "/home.html", "/database": "/index.html", "/katie": "/katie.html", "/world": "/world.html" };
+const PAGES = { "/": "/dream.html", "/soloai": "/dream.html", "/scrypt": "/captions.html", "/herald": "/home.html", "/database": "/index.html", "/katie": "/katie.html", "/octane": "/world.html" };
 if (PAGES[url.pathname]) {
 const assetUrl = new URL(request.url);
 assetUrl.pathname = PAGES[url.pathname];
