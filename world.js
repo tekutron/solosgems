@@ -1480,8 +1480,9 @@ POOLS.push([front.cx + front.tx * doorU + front.nx * 1.6, base, front.cz + front
 }
 // awning over the storefront, striped in the building's colours
 const aw = front.w - 0.5, n = Math.max(3, Math.round(aw / 0.36)), sw = aw / n;
-for (let k = 0; k < n; k++) B.iron.add(G.box, faceM(front, -aw / 2 + sw * (k + 0.5), base + 1.78, 0.38, 0.42, 0, sw + 0.005, 0.05, 0.8), st.awn[k % 2]);
-B.iron.add(G.box, faceM(front, 0, base + 1.6, 0.74, 0, 0, aw, 0.12, 0.04), st.awn[0]);
+const ad = st.pawn ? 0.36 : 0.8, ay = st.pawn ? 2.05 : 1.78; // the pawn shop's awning is a stub so its display window shows
+for (let k = 0; k < n; k++) B.iron.add(G.box, faceM(front, -aw / 2 + sw * (k + 0.5), base + ay, ad * 0.48, 0.42, 0, sw + 0.005, 0.05, ad), st.awn[k % 2]);
+B.iron.add(G.box, faceM(front, 0, base + ay - 0.18, ad * 0.92, 0, 0, aw, 0.12, 0.04), st.awn[0]);
 // the door: a lit neon frame and a step
 gm.add(G.box, faceM(front, doorU - 0.4, base + 0.65, 0.04, 0, 0, 0.05, 1.2, 0.05), st.trim);
 gm.add(G.box, faceM(front, doorU + 0.4, base + 0.65, 0.04, 0, 0, 0.05, 1.2, 0.05), st.trim);

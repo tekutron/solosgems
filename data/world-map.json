@@ -1312,7 +1312,7 @@
   {
    "id": "lefty",
    "name": "Lefty Grubbins",
-   "x": 85,
+   "x": 86,
    "y": 60,
    "look": "merchant",
    "color": "#ffb020",
@@ -1327,8 +1327,8 @@
   {
    "id": "jolene",
    "name": "Jackpot Jolene",
-   "x": 57,
-   "y": 43,
+   "x": 56,
+   "y": 45,
    "look": "citizen",
    "color": "#ff2ec4",
    "casino": "host",
@@ -1342,8 +1342,8 @@
   {
    "id": "dealer7",
    "name": "Dealer Unit 7",
-   "x": 61,
-   "y": 43,
+   "x": 62,
+   "y": 45,
    "look": "citizen",
    "color": "#22e8ff",
    "casino": "dealer",
