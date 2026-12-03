@@ -209,7 +209,7 @@ button, input { font: inherit; }
 .w-tree-note { font-size: 11px; color: #a99fc7; margin: 6px 0 0; line-height: 1.4; }
 
 /* dialog */
-#w-dlg { position: absolute; left: 10px; bottom: calc(var(--bar) + 8px + env(safe-area-inset-bottom)); width: min(540px, calc(100vw - 20px)); background: linear-gradient(180deg, rgba(30, 14, 56, .96), rgba(14, 7, 30, .97)); color: #ece6ff; border: 2px solid #ff2ec4; border-radius: 12px; box-shadow: 4px 4px 0 #000, 0 0 20px rgba(255, 62, 200, .35); display: flex; gap: 10px; padding: 10px; z-index: 8; }
+#w-dlg { position: absolute; left: 10px; bottom: calc(var(--bar) + 8px + env(safe-area-inset-bottom)); width: min(540px, calc(100vw - 20px)); background: linear-gradient(180deg, #1e0e38, #0e071e); color: #ece6ff; border: 2px solid #ff2ec4; border-radius: 12px; box-shadow: 4px 4px 0 #000, 0 0 20px rgba(255, 62, 200, .35); display: flex; gap: 10px; padding: 10px; z-index: 8; }
 #w-dlg-img { width: 92px; height: 92px; object-fit: cover; border: 2px solid #000; border-radius: 8px; flex: 0 0 92px; background: #ece0c0; }
 .w-dlg-main { flex: 1; min-width: 0; }
 .w-dlg-name { font-family: Bangers, Impact, sans-serif; font-size: 20px; letter-spacing: 1px; color: #ff6bd6; text-shadow: 0 0 8px rgba(255, 46, 196, .5); }
