@@ -84,7 +84,7 @@ button, input { font: inherit; }
 #w-fullmap-x { background: none; border: 1px solid #555; color: #fff; border-radius: 6px; cursor: pointer; padding: 2px 8px; }
 #w-fullmap-c { margin-top: 8px; image-rendering: pixelated; border: 1px solid #333; cursor: crosshair; flex: none; }
 .w-fullmap-tip { color: #8a84a8; font: 12px Inter, sans-serif; margin: 6px 0 0; }
-@media (max-width: 760px) { #w-banner { font-size: 30px; } }
+@media (max-width: 760px) { #w-banner { font-size: 28px; white-space: normal; width: 92vw; text-align: center; } }
 .w-start-rated { margin: 8px 0 0; padding: 6px 8px; border: 1px solid #ff3b5c; border-radius: 8px; background: rgba(255, 59, 92, .12); font-size: 12.5px; color: #ffd0d8; }
 .w-start-rated b { background: #ff3b5c; color: #fff; padding: 1px 5px; border-radius: 4px; margin-right: 4px; }
 #w-zone { font-family: Bangers, Impact, sans-serif; font-size: 21px; letter-spacing: 1px; color: var(--neon); -webkit-text-stroke: .5px #000; text-shadow: 0 0 10px var(--neon), 2px 2px 0 #000; }

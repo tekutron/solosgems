@@ -894,7 +894,8 @@ g.add(beacon);
 g.position.set(cx, y0 - 0.5, cz);
 g.rotation.y = -0.25;
 scene.add(g);
-world.airship = { g, beacon, light, fl };
+skin.transparent = true;
+world.airship = { g, beacon, light, fl, skin, cx, cz };
 }
 }
 }
@@ -2439,7 +2440,14 @@ stepRain(dt);
 stepSparks(dt);
 if (world.beam && world.beam.g.visible) { world.beam.gem.position.y = 3.4 + Math.sin(t * 3) * 0.3; world.beam.gem.rotation.y = t * 2; }
 if (world.tower) world.tower.blink.visible = world.step < 4 && Math.sin(t * 4) > 0;
-if (world.airship) world.airship.beacon.visible = Math.sin(t * 5) > -0.2;
+if (world.airship) {
+const A = world.airship;
+A.beacon.visible = Math.sin(t * 5) > -0.2;
+// fade the wreck when you're standing next to it so it never hides you
+const near = Math.hypot(cam.x - A.cx, cam.z - A.cz) < 11;
+A.skin.opacity += ((near ? 0.28 : 1) - A.skin.opacity) * Math.min(1, dt * 6);
+A.skin.depthWrite = A.skin.opacity > 0.9;
+}
 stepFx(real);
 // camera: follow me, or frame the duel
 const me = players.get(myId);
