@@ -3726,6 +3726,7 @@ showMarker(o.x, o.y, true);
 return;
 }
 const [x, y] = hit.tile;
+chaseAuto = false; // you're steering yourself now
 send({ t: "move", x, y });
 showMarker(x, y);
 chatter("walk", 0.08);
@@ -6815,6 +6816,7 @@ if (!ob || !connected) return;
 activity();
 if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); return; }
 if (ob.npc && npcs.get(ob.npc)) { const e2 = npcs.get(ob.npc); send({ t: "act", k: "npc", id: ob.npc }); showMarker(Math.floor(e2.obj.position.x), Math.floor(e2.obj.position.z), true); return; }
+if (ob.chase) { chaseAuto = true; chaseSent = ob.obj; }
 if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); return; }
 if (ob.x != null) { send({ t: "move", x: ob.x, y: ob.y }); showMarker(ob.x, ob.y, true); }
 });
@@ -6836,6 +6838,9 @@ if (winMode === "casino" && CAS.npc && far(CAS.npc) && far(CAS.npc === "jolene" 
 function stepTracker() {
 closeFarDialogs();
 const ob = objective();
+// after one tap on the getaway objective, re-route if the safest hide spot changes mid-run
+if (!chase) chaseAuto = false;
+else if (chaseAuto && ob && ob.chase && ob.obj !== chaseSent && connected) { chaseSent = ob.obj; send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); }
 const box = $("#w-track");
 if (!ob || !connected) { box.hidden = true; $("#w-edge").hidden = true; if (world.beam) world.beam.g.visible = false; return; }
 box.hidden = false;
@@ -7221,20 +7226,35 @@ let best = null, bd = 7;
 for (const o of MAP.objects) if (o.type === "hide") { const d = Math.max(Math.abs(o.x - me.tx), Math.abs(o.y - me.ty)); if (d < bd) { bd = d; best = o; } }
 return best;
 }
+// The tracker's getaway pick: the nearest hide spot (or your garage) you can reach before any ground
+// pursuer, and whose straight line doesn't run past one. Sticky, so the tracker doesn't flip-flop mid-run.
+let chaseGoal = "", chaseAuto = false, chaseSent = "";
 function chaseHideBest() {
 const me = players.get(myId);
 if (!me || !MAP) return null;
-const foes = [...mons.values()].filter((e) => /^chase-(drone|car|van)/.test(e.type) && !e.dead);
+const SP = { "chase-drone": 2, "chase-car": 3, "chase-van": 3 };
+const foes = [...mons.values()].filter((e) => SP[e.type] && !e.dead);
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const score = (o) => {
+const d = cheb(o.x, o.y, me.tx, me.ty);
+let trap = false;
+for (const e of foes) {
+if (cheb(o.x, o.y, e.tx, e.ty) / SP[e.type] <= d / 3 + 1) trap = true; // they get there first
+// do they sit on the way? distance from the foe to the segment me -> spot
+const vx = o.x - me.tx, vy = o.y - me.ty, L = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((e.tx - me.tx) * vx + (e.ty - me.ty) * vy) / L));
+if (Math.hypot(me.tx + vx * t - e.tx, me.ty + vy * t - e.ty) < 2.5) trap = true;
+}
+return d + (trap ? 40 : 0);
+};
 let best = null, bs = 1e9;
 for (const o of MAP.objects) {
 if (o.type !== "hide" && o.type !== "garage") continue;
-const d = Math.max(Math.abs(o.x - me.tx), Math.abs(o.y - me.ty));
-const fd = foes.reduce((m2, e) => Math.min(m2, Math.max(Math.abs(o.x - e.tx), Math.abs(o.y - e.ty))), 1e9);
-// spots they'll reach first are a trap; otherwise nearest wins
-const sc = d + (fd <= d ? 40 : 0);
+const sc = score(o) - (o.id === chaseGoal ? 4 : 0); // hysteresis: keep the current pick unless another is clearly better
 if (sc < bs) { bs = sc; best = o; }
 }
-return best && bs < 70 ? Object.assign({ name: best.type === "garage" ? "your garage" : best.name }, { x: best.x, y: best.y, id: best.id }) : null;
+if (!best || bs >= 70) { chaseGoal = ""; return null; }
+chaseGoal = best.id;
+return { name: best.type === "garage" ? "your garage" : best.name, x: best.x, y: best.y, id: best.id };
 }
 function stepChase(dt, t, real) {
 // hidden players vanish (you see yourself as a ghost)
