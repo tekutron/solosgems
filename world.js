@@ -48,7 +48,7 @@ let crtOn = store.get(CRTKEY) !== "0";
 const canvas = $("#w-canvas");
 let renderer, scene, camera, groundMesh, waterTex, clock, moon, composer = null, bloomPass = null, gradePass = null, envTex = null;
 const pickables = [];
-const cam = { yaw: Math.PI * 0.25, pitch: 0.82, dist: 12, x: 0, z: 0 };
+const cam = { yaw: Math.PI * 0.25, pitch: 0.72, dist: 9.5, x: 0, z: 0 };
 const gradTex = (() => {
 const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 t.minFilter = t.magFilter = THREE.NearestFilter;
@@ -1332,8 +1332,8 @@ function heroOpts(name, eq) {
 let h = 0;
 for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
 const trim = NEON[h % NEON.length];
-const coat = "#" + new THREE.Color().setHSL(((h >> 3) % 360) / 360, 0.35, 0.2).getHexString();
-const o = { coat, trim, visor: NEON[(h >> 5) % NEON.length], hair: ["#15121e", "#e8e0d0", "#ff2ec4", "#22e8ff"][(h >> 7) % 4], skin: ["#e8b48a", "#c68a5e", "#8a5a3a", "#f0c8a0"][(h >> 9) % 4], run: true };
+const coat = "#" + new THREE.Color().setHSL(((h >> 3) % 360) / 360, 0.45, 0.36).getHexString();
+const o = { coat, pants: "#2e2a40", trim, visor: NEON[(h >> 5) % NEON.length], hair: ["#15121e", "#e8e0d0", "#ff2ec4", "#22e8ff"][(h >> 7) % 4], skin: ["#e8b48a", "#c68a5e", "#8a5a3a", "#f0c8a0"][(h >> 9) % 4], run: true };
 eq = eq || {};
 const hand = eq.hand && ITEMS[eq.hand];
 if (hand) o.weapon = "#" + new THREE.Color(RCOL[hand.rarity] || 0xb9b9b9).lerp(new THREE.Color(1, 1, 1), 0.35).getHexString();
@@ -1350,7 +1350,7 @@ const RCOL = { common: 0xb9b9b9, uncommon: 0x5fd35f, rare: 0x4aa8ff, mythic: 0xf
 function makeHero(info) {
 const o = heroOpts(info.name || "?", info.eq);
 const key = "hero:" + JSON.stringify(o);
-return charGroup(sheetFor(key, drawHuman, o), 1.75);
+return charGroup(sheetFor(key, drawHuman, o), 2.0);
 }
 function dressPlayer(e) {
 const o = heroOpts(e.info.name || "?", e.info.eq);
@@ -1380,9 +1380,9 @@ function makeMonster(type) {
 const def = LOOT.monsters[type] || {};
 const col = def.color || "#8fd14f";
 let g;
-if (def.shape === "duck") g = charGroup(sheetFor("mon:" + type, drawDuck, { coat: col, visor: "#ff2ec4", antenna: "#ff2ec4" }), 1.35, 0.38);
+if (def.shape === "duck") g = charGroup(sheetFor("mon:" + type, drawDuck, { coat: col, visor: "#ff2ec4", antenna: "#ff2ec4" }), 1.55, 0.38);
 else if (def.shape === "creep") g = charGroup(sheetFor("mon:" + type, drawCreep, { coat: col, trim: "#a6ff2e" }), 1.7, 0.45);
-else g = charGroup(sheetFor("mon:" + type, drawHuman, { coat: "#2a2438", pants: "#1a1622", skin: col, trim: "#ff3b3b", visor: "#ff3b3b", hood: "#2a2438", ears: true, laptop: true, headScale: 1.15, run: true }), 1.3, 0.32);
+else g = charGroup(sheetFor("mon:" + type, drawHuman, { coat: "#3e3456", pants: "#2a2238", skin: col, trim: "#ff3b3b", visor: "#ff3b3b", hood: "#3e3456", ears: true, laptop: true, headScale: 1.15, run: true }), 1.5, 0.32);
 return g;
 }
 function makeNpc(n) {
@@ -1396,9 +1396,9 @@ base.position.y = 0.03;
 g.add(base);
 dyn.ghosts.push(g);
 } else if (n.look === "herald") {
-g = charGroup(sheetFor("npc:herald", drawHuman, { coat: "#3a1a7a", trim: "#ffd23f", visor: "#22e8ff", skin: "#e8b48a", beard: "#e8e0d0", hat: "wizard", hatCol: "#2a1260", deck: "#22e8ff", weapon: "#b44dff", weaponLen: 1.3 }), 1.85);
+g = charGroup(sheetFor("npc:herald", drawHuman, { coat: "#3a1a7a", trim: "#ffd23f", visor: "#22e8ff", skin: "#e8b48a", beard: "#e8e0d0", hat: "wizard", hatCol: "#2a1260", deck: "#22e8ff", weapon: "#b44dff", weaponLen: 1.3 }), 2.1);
 } else if (n.look === "golem") {
-g = charGroup(sheetFor("npc:golem", drawHuman, { coat: "#4a4450", pants: "#3a3640", skin: "#5a5460", trim: col, visor: col, cracks: col, bulk: 1.9, headScale: 0.9, glove: "#3a3640", slash: "#ffb070" }, 1.4), 3.0, 0.75);
+g = charGroup(sheetFor("npc:golem", drawHuman, { coat: "#6a6274", pants: "#4a4454", skin: "#7a7284", trim: col, visor: col, cracks: col, bulk: 1.9, headScale: 0.9, glove: "#3a3640", slash: "#ffb070" }, 1.4), 3.0, 0.75);
 pickH = 2.4; pickW = 1.4;
 } else if (n.look === "bigduck") {
 g = charGroup(sheetFor("npc:bigduck", drawDuck, { coat: col, visor: "#ff2ec4", antenna: "#22e8ff" }, 1.6), 2.6, 0.9);
@@ -1408,7 +1408,7 @@ g = charGroup(sheetFor("npc:lich", drawHuman, { coat: "#1a1428", trim: col, skul
 dyn.floaters.push(g);
 pickH = 2.6;
 } else {
-g = charGroup(sheetFor("npc:" + n.id, drawHuman, { coat: "#4a3a2a", pants: "#2a2218", trim: "#3dffb4", skin: "#8fc46a", ears: true, visor: "#3dffb4", hood: null, hat: null }, 0.9), 1.6);
+g = charGroup(sheetFor("npc:" + n.id, drawHuman, { coat: "#4a3a2a", pants: "#2a2218", trim: "#3dffb4", skin: "#8fc46a", ears: true, visor: "#3dffb4", hood: null, hat: null }, 0.9), 1.85);
 }
 if (g.userData.light === undefined && (n.look === "golem" || n.look === "lich")) {
 const l = new THREE.PointLight(new THREE.Color(col), 1.4, 6);
@@ -1628,7 +1628,7 @@ p.y = e.clientY;
 if (pinch && ptrs.size === 2) {
 const [a, b] = [...ptrs.values()];
 const d = Math.hypot(a.x - b.x, a.y - b.y);
-cam.dist = Math.max(6, Math.min(30, pinch.dist * (pinch.d / Math.max(20, d))));
+cam.dist = Math.max(5, Math.min(22, pinch.dist * (pinch.d / Math.max(20, d))));
 return;
 }
 if (drag) {
@@ -1656,7 +1656,7 @@ canvas.addEventListener("pointercancel", endPtr);
 canvas.addEventListener("pointerleave", () => { hoverPt = null; $("#w-hover").hidden = true; });
 canvas.addEventListener("wheel", (e) => {
 e.preventDefault();
-cam.dist = Math.max(6, Math.min(30, cam.dist * (1 + Math.sign(e.deltaY) * 0.1)));
+cam.dist = Math.max(5, Math.min(22, cam.dist * (1 + Math.sign(e.deltaY) * 0.1)));
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
 if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
@@ -1896,8 +1896,10 @@ moon.position.set(cam.x - 12, 30, cam.z + 9);
 moon.target.position.set(cam.x, 0, cam.z);
 render();
 // labels
+const meE = players.get(myId);
 for (const e of players.values()) {
-place(e.tag, e.pos, 1.75);
+if (battle && e !== meE) { e.tag.style.display = "none"; continue; }
+place(e.tag, e.pos, 1.95);
 if (e.bubble) { if (real > e.bubbleUntil) { e.bubble.remove(); e.bubble = null; } else place(e.bubble, e.pos, 2.2); }
 if (e.hpbar) { if (real > e.hpUntil) { e.hpbar.remove(); e.hpbar = null; } else place(e.hpbar, e.pos, 1.85); }
 }
@@ -1905,6 +1907,7 @@ for (const e of mons.values()) {
 if (e.hpbar) { if (real > e.hpUntil || e.dead) { e.hpbar.remove(); e.hpbar = null; } else place(e.hpbar, e.pos, 1.45); }
 }
 for (const e of npcs.values()) {
+if (battle && e !== battle.foe) { e.tag.style.display = "none"; if (e.bubble) e.bubble.style.display = "none"; continue; }
 place(e.tag, e.obj.position, e.tagH || 1.85);
 if (e.bubble) { if (real > e.bubbleUntil) { e.bubble.remove(); e.bubble = null; } else place(e.bubble, e.obj.position, (e.tagH || 1.85) + 0.5); }
 }

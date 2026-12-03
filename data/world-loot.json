@@ -683,7 +683,7 @@
     "firewall-golem": {
       "name": "Firewall Golem",
       "step": 1,
-      "hp": 14,
+      "hp": 12,
       "ac": 8,
       "atk": 1,
       "look": "golem",
