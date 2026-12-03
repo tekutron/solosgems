@@ -6866,7 +6866,7 @@ if (!box) return;
 if (!chase) { box.hidden = true; if (vig) vig.hidden = true; return; }
 box.hidden = false;
 $("#w-ch-stars").textContent = "★".repeat(chase.tier) + "☆".repeat(Math.max(0, (chase.max || 4) - chase.tier));
-const st = chase.hide === 2 ? "THEY SAW YOU HIDE" : chase.hide ? `HIDDEN · clear in ${chase.lose}s` : chase.seen ? "SEEN · break line of sight" : `SEARCHING · clear in ${chase.lose}s`;
+const st = chase.hide === 2 ? "THEY SAW YOU HIDE" : chase.hide ? `HIDDEN · clear in ${chase.lose}s` : chase.seen ? "SEEN · break line of sight" : chase.trk ? "DISPATCH HAS YOUR LOCATION" : `SEARCHING · clear in ${chase.lose}s`;
 $("#w-ch-st").textContent = st;
 box.classList.toggle("seen", !!chase.seen && !chase.hide);
 box.classList.toggle("hid", !!chase.hide);

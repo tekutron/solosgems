@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v20)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v21)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -7660,6 +7660,8 @@ let ev = "";
 if (seen) { if (!c.seen) ev = "seen"; c.seenT = now; c.lkp = [h.x, h.y]; }
 else if (c.seen) ev = "lost";
 c.seen = seen;
+// for the first few seconds dispatch has your live location, so the pursuit converges on you
+if (now - c.t0 < (C.dispatch || 6) * 1000) { c.seenT = now; c.lkp = [h.x, h.y]; }
 for (const m of ms) this.chaseMove(a, m, p, c, now);
 // close enough to grab you? (the chopper can't; in a car only the cars can box you in)
 let boxed = false;
@@ -7689,7 +7691,7 @@ if (!c) return { on: false };
 const J = C.jam, sm = this.labModel(J.model);
 const jamOk = this.bestIdx(b) >= this.modelIdx(J.model), cool = Math.max(0, Math.ceil(((b.jamT || 0) + J.cool * 1000 - now) / 1000));
 const lose = (c.hide && !c.hide.seen ? C.hideLose : C.lose);
-return { on: true, tier: c.tier, max: C.tiers.length, name: C.tiers[c.tier - 1].name, seen: c.seen, lose: c.seen ? 0 : Math.max(0, Math.ceil(lose - (now - c.seenT) / 1000)), hide: c.hide ? (c.hide.seen ? 2 : 1) : 0, jam: jamOk && !cool && now >= c.jamUntil, jamWhy: !jamOk ? `needs a trained ${sm ? sm.name : J.model}` : cool ? `cooling down (${cool}s)` : now < c.jamUntil ? "jamming now" : "", n: this.areas.get(p.hero.area).mons.filter((m) => m.cp === p.key).length };
+return { on: true, trk: now - c.t0 < (C.dispatch || 6) * 1000 ? 1 : 0, tier: c.tier, max: C.tiers.length, name: C.tiers[c.tier - 1].name, seen: c.seen, lose: c.seen ? 0 : Math.max(0, Math.ceil(lose - (now - c.seenT) / 1000)), hide: c.hide ? (c.hide.seen ? 2 : 1) : 0, jam: jamOk && !cool && now >= c.jamUntil, jamWhy: !jamOk ? `needs a trained ${sm ? sm.name : J.model}` : cool ? `cooling down (${cool}s)` : now < c.jamUntil ? "jamming now" : "", n: this.areas.get(p.hero.area).mons.filter((m) => m.cp === p.key).length };
 }
 // Hiding spots: dumpsters, tarp alleys, canal culverts.
 hideSpot(p, o) {

@@ -1829,6 +1829,7 @@
   "hot": 95,
   "cool": 240,
   "grace": 3,
+  "dispatch": 6,
   "spawn": [
    11,
    15
