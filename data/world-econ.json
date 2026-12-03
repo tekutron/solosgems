@@ -914,7 +914,7 @@
   }
  ],
  "lab": {
-  "about": "Train models from real AI history on your rig. Time = flop / (your effective FLOP/s x warp), at least minSecs. Training needs VRAM of about 16 bytes per parameter (weights, gradients and Adam optimizer state in mixed precision), summed over online racks. Effective FLOP/s = peak TFLOPS x MFU (model FLOPs utilization). Rent pauses while training. A trained model multiplies rig income by serve. Models past the Perceptron need their dataset first (license it with cash, scrape it for Heat, or burn a Leaked Data). Contracts: NPC clients pay for jobs your best model can do; serving needs about 2 bytes per parameter of VRAM (FP16 weights) and live jobs need tokens/sec, which is memory bandwidth / model bytes. A running contract pauses rent and training.",
+  "about": "Train models from real AI history on your rig. Time = flop / (your effective FLOP/s x warp), at least minSecs. Training needs VRAM of about 16 bytes per parameter (weights, gradients and Adam optimizer state in mixed precision), summed over online racks. Effective FLOP/s = peak TFLOPS x MFU (model FLOPs utilization). Rent pauses while training. A trained model multiplies rig income by serve. Models past the Perceptron need their dataset first (license it with cash, scrape it for Heat, or burn a Leaked Data). Contracts: NPC clients pay for jobs your best model can do; serving needs about 2 bytes per parameter of VRAM (FP16 weights) and live jobs need tokens/sec, which is memory bandwidth / model bytes. A running contract pauses rent and training. Dataset quality (licensed 100%, leaked 92%, scraped 82%) sets the model's benchmark score and its contract failure rate; fine-tune on licensed data to fix a dirty model. Serving precision (FP16/INT8/INT4) trades VRAM and speed against hallucinations.",
   "bytesPerParam": 16,
   "models": [
    {
@@ -952,6 +952,13 @@
      "cash": 8,
      "heat": 4,
      "who": "Yann LeCun's site, free for research"
+    },
+    "bench": {
+     "name": "MNIST test accuracy",
+     "val": 99.05,
+     "floor": 10,
+     "unit": "%",
+     "src": "LeCun et al. 1998: 0.95% error"
     }
    },
    {
@@ -974,6 +981,13 @@
      "cash": 40,
      "heat": 8,
      "who": "Stanford and Princeton; the photos were labeled by crowd workers for pennies"
+    },
+    "bench": {
+     "name": "ImageNet top-5 accuracy",
+     "val": 84.7,
+     "floor": 0.5,
+     "unit": "%",
+     "src": "ILSVRC-2012: 15.3% top-5 error"
     }
    },
    {
@@ -996,6 +1010,13 @@
      "cash": 90,
      "heat": 10,
      "who": "European Parliament transcripts and news"
+    },
+    "bench": {
+     "name": "BLEU, English to German",
+     "val": 27.3,
+     "floor": 0,
+     "unit": "",
+     "src": "Vaswani et al. 2017, base model on WMT14"
     }
    },
    {
@@ -1018,6 +1039,13 @@
      "cash": 150,
      "heat": 12,
      "who": "Common Crawl, cleaned and filtered by Hugging Face"
+    },
+    "bench": {
+     "name": "HellaSwag",
+     "val": 29.5,
+     "floor": 25,
+     "unit": "%",
+     "src": "GPT-2 124M; 25% is random guessing"
     }
    },
    {
@@ -1040,6 +1068,13 @@
      "cash": 400,
      "heat": 15,
      "who": "every outbound Reddit link with 3+ karma"
+    },
+    "bench": {
+     "name": "LAMBADA accuracy",
+     "val": 63.2,
+     "floor": 0,
+     "unit": "%",
+     "src": "Radford et al. 2019, GPT-2 1.5B"
     }
    },
    {
@@ -1062,6 +1097,13 @@
      "cash": 6000,
      "heat": 25,
      "who": "basically the whole internet, minus the worst of it"
+    },
+    "bench": {
+     "name": "MMLU (5-shot)",
+     "val": 43.9,
+     "floor": 25,
+     "unit": "%",
+     "src": "Hendrycks et al.; 25% is random guessing"
     }
    },
    {
@@ -1084,6 +1126,13 @@
      "cash": 15000,
      "heat": 30,
      "who": "web, books, news and code"
+    },
+    "bench": {
+     "name": "MMLU (5-shot)",
+     "val": 67.6,
+     "floor": 25,
+     "unit": "%",
+     "src": "Hoffmann et al. 2022"
     }
    },
    {
@@ -1106,6 +1155,13 @@
      "cash": 80000,
      "heat": 40,
      "who": "the internet, licensed deals and a lot of lawyers"
+    },
+    "bench": {
+     "name": "MMLU (5-shot)",
+     "val": 86.4,
+     "floor": 25,
+     "unit": "%",
+     "src": "GPT-4 technical report, 2023"
     }
    }
   ],
@@ -1122,7 +1178,8 @@
     "flopPer": 1000,
     "secs": 30,
     "pay": 28,
-    "flavor": "Yes or no is all a Perceptron does. Perfect."
+    "flavor": "Yes or no is all a Perceptron does. Perfect.",
+    "oops": "labeled a corn dog 'hot dog' and the truck owner considers that a betrayal"
    },
    {
     "id": "spam",
@@ -1134,7 +1191,8 @@
     "flopPer": 1000,
     "secs": 35,
     "pay": 24,
-    "flavor": "Spoiler: it's all spam."
+    "flavor": "Spoiler: it's all spam.",
+    "oops": "marked the goblin's eviction notice as spam. He found out the hard way"
    },
    {
     "id": "checks",
@@ -1146,7 +1204,8 @@
     "flopPer": 700000,
     "secs": 40,
     "pay": 70,
-    "flavor": "LeNet's actual 1990s day job."
+    "flavor": "LeNet's actual 1990s day job.",
+    "oops": "read a $7 check as $7,000,000. The credit union would like a word"
    },
    {
     "id": "zips",
@@ -1159,7 +1218,8 @@
     "secs": 45,
     "pay": 110,
     "heat": 6,
-    "flavor": "Don't ask whose parcels."
+    "flavor": "Don't ask whose parcels.",
+    "oops": "routed 4,000 parcels to the same zip code. That zip code is a lake"
    },
    {
     "id": "tags",
@@ -1171,7 +1231,8 @@
     "flopPer": 1400000000,
     "secs": 60,
     "pay": 190,
-    "flavor": "Your AI will label most of them 'golden retriever'."
+    "flavor": "Your AI will label most of them 'golden retriever'.",
+    "oops": "tagged a CEO's profile photo 'possum'. Matches went up, but he's suing"
    },
    {
     "id": "drones",
@@ -1184,7 +1245,8 @@
     "secs": 60,
     "pay": 150,
     "heat": -15,
-    "flavor": "Knowing where the drones fly lowers your Heat."
+    "flavor": "Knowing where the drones fly lowers your Heat.",
+    "oops": "flagged a pigeon as a Compliance drone 3,000 times. The Watch shot the pigeon"
    },
    {
     "id": "mayor",
@@ -1197,7 +1259,8 @@
     "secs": 70,
     "pay": 300,
     "heat": 10,
-    "flavor": "He's in 41 of them. He's in a lampshade in 12."
+    "flavor": "He's in 41 of them. He's in a lampshade in 12.",
+    "oops": "found the mayor in 300 photos. 290 of them were a lamp"
    },
    {
     "id": "menu",
@@ -1209,7 +1272,8 @@
     "flopPer": 130000000,
     "secs": 70,
     "pay": 460,
-    "flavor": "Attention: the broth is 70% MSG in every language."
+    "flavor": "Attention: the broth is 70% MSG in every language.",
+    "oops": "translated 'tonkotsu' as 'pig crime' in 12 languages"
    },
    {
     "id": "memos",
@@ -1222,7 +1286,8 @@
     "secs": 80,
     "pay": 700,
     "heat": 12,
-    "flavor": "Mostly about the coffee machine. Some of it is about you."
+    "flavor": "Mostly about the coffee machine. Some of it is about you.",
+    "oops": "translated 'quarterly synergy' as 'ritual sacrifice'. Arguably correct, but the Intern can't use it"
    },
    {
     "id": "reviews",
@@ -1235,7 +1300,8 @@
     "secs": 90,
     "pay": 1800,
     "heat": 8,
-    "flavor": "\"Best stims I've ever had, and I have had stims\" x5000."
+    "flavor": "\"Best stims I've ever had, and I have had stims\" x5000.",
+    "oops": "wrote 5,000 reviews praising Grubbins' 'excellent sushi'. He sells stims"
    },
    {
     "id": "ramenbot",
@@ -1248,7 +1314,8 @@
     "secs": 90,
     "pay": 1400,
     "tps": 30,
-    "flavor": "Live chat: customers bail if it types slower than 30 tokens/sec."
+    "flavor": "Live chat: customers bail if it types slower than 30 tokens/sec.",
+    "oops": "promised every customer free ramen for life. Confidently. In writing"
    },
    {
     "id": "linkedin",
@@ -1261,7 +1328,8 @@
     "secs": 120,
     "pay": 16000,
     "tps": 20,
-    "flavor": "Agree? Thoughts? 🚀"
+    "flavor": "Agree? Thoughts? 🚀",
+    "oops": "invented a Harvard degree for the CEO. It went viral, then it went to court"
    },
    {
     "id": "copilot",
@@ -1274,7 +1342,8 @@
     "secs": 150,
     "pay": 45000,
     "tps": 40,
-    "flavor": "Valuation: vibes."
+    "flavor": "Valuation: vibes.",
+    "oops": "suggested `rm -rf /` with a friendly comment saying 'cleanup'"
    },
    {
     "id": "omnisupport",
@@ -1288,9 +1357,39 @@
     "pay": 300000,
     "heat": 20,
     "tps": 40,
-    "flavor": "Every ticket you close funds the drones hunting you. Poetic."
+    "flavor": "Every ticket you close funds the drones hunting you. Poetic.",
+    "oops": "told 40,000 OmniGuild customers that refunds are 'a social construct'"
    }
   ],
-  "jobsAbout": "Clients pay for what your best trained model can do. Serving needs the weights in VRAM at about 2 bytes per parameter (FP16), far less than the 16 B/param training needs. Chatbots are memory-bound: tokens/sec = memory bandwidth / model bytes. Small models are cheap to run: the compute for 50,000 checks is a fraction of a second; the slow part is the paperwork."
+  "jobsAbout": "Clients pay for what your trained models can do. Serving needs the weights in VRAM: 2 bytes per parameter in FP16, 1 in INT8, half a byte in INT4, far less than the 16 B/param training needs. Chatbots are memory-bound: tokens/sec = memory bandwidth / model bytes, so smaller weights decode faster. Every job can fail: a model trained on dirty data, or squeezed to 4 bits, hallucinates more. Failures pay nothing and cost you client rating; rating scales what new clients offer.",
+  "prec": {
+   "fp16": {
+    "name": "FP16",
+    "bytes": 2,
+    "speed": 1,
+    "fail": 0,
+    "tip": "Full 16-bit weights: 2 bytes per parameter. Biggest and slowest, but no quantization error."
+   },
+   "int8": {
+    "name": "INT8",
+    "bytes": 1,
+    "speed": 0.85,
+    "fail": 0.03,
+    "tip": "8-bit weights: half the VRAM, and about 2x tokens/s because decoding is memory-bound. Careful 8-bit costs real models about 1-3% accuracy."
+   },
+   "int4": {
+    "name": "INT4",
+    "bytes": 0.5,
+    "speed": 0.75,
+    "fail": 0.12,
+    "tip": "4-bit weights: a quarter of the VRAM and about 4x tokens/s. Your garage uses quick round-to-nearest quantization, which hurts at 4 bits (good labs use GPTQ-style methods to keep the loss small)."
+   }
+  },
+  "dataQ": {
+   "buy": 1,
+   "leak": 0.92,
+   "scrape": 0.82
+  },
+  "qualityAbout": "A model is only as good as its data. Licensed data is clean (quality 100%). Leaked data is decent but messy (92%). Scraping it yourself gets you duplicates, spam and wrong labels (82%). Quality lowers your benchmark score and makes your AI hallucinate on contracts. Fine-tuning on licensed data later fixes it (about 20% of the original training run)."
  }
 }

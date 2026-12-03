@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v9)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v10)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -5173,7 +5173,8 @@ if (npc.buyer && this.econ.archetypes[npc.buyer]) return this.buyerTalk(p, npc);
 const opts = [];
 if (npc.supplier && this.econ.suppliers[npc.supplier]) opts.push({ id: "supply", label: "Buy product & parts" });
 let text = worldPick(npc.lines || ["..."]);
-if (npc.shop) opts.push({ id: "trade", label: "Sell junk / buy gear" });
+// the old RPG junk shop only shows on NPCs that aren't Octane suppliers (suppliers already sell parts)
+if (npc.shop && !npc.supplier) opts.push({ id: "trade", label: "Sell junk / buy gear" });
 if (npc.mission && this.missions[npc.mission]) {
 const ms = this.missions[npc.mission];
 const st = h.missions[npc.mission];
@@ -5988,6 +5989,8 @@ if (!b.lab || typeof b.lab !== "object") b.lab = { cur: "", frac: 0, got: {} };
 if (!b.lab.got || typeof b.lab.got !== "object") b.lab.got = {};
 if (!b.lab.data || typeof b.lab.data !== "object") b.lab.data = {};
 if (!Array.isArray(b.lab.offers)) b.lab.offers = [];
+if (!b.lab.q || typeof b.lab.q !== "object") b.lab.q = {};
+if (!(b.lab.rep >= 0)) b.lab.rep = 50;
 if (b.lab.job && typeof b.lab.job !== "object") b.lab.job = null;
 for (const k of ["heat", "flops", "compute", "earned", "cashFrac", "deals", "busts", "scavs"]) if (!(b[k] >= 0)) b[k] = 0;
 if (!b.last) b.last = Date.now();
@@ -6002,7 +6005,7 @@ return { stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.
 }
 bzMsg(p) {
 const b = p.hero.biz;
-return { t: "bz", heat: Math.round(b.heat * 10) / 10, flops: Math.round((b.flops || 0) * 10) / 10, cash: p.hero.gold, lab: b.lab && b.lab.cur ? { cur: b.lab.cur, frac: Math.round((b.lab.frac || 0) * 1000) / 1000, why: b.lab.why || "" } : null, job: b.lab && b.lab.job ? { tpl: b.lab.job.tpl, pay: b.lab.job.pay, secs: b.lab.job.secs, frac: Math.round((b.lab.job.frac || 0) * 1000) / 1000, why: b.lab.job.why || "" } : null };
+return { t: "bz", heat: Math.round(b.heat * 10) / 10, flops: Math.round((b.flops || 0) * 10) / 10, cash: p.hero.gold, lab: b.lab && b.lab.cur ? { cur: b.lab.cur, ft: !!b.lab.ft, frac: Math.round((b.lab.frac || 0) * 1000) / 1000, why: b.lab.why || "" } : null, job: b.lab && b.lab.job ? { tpl: b.lab.job.tpl, pay: b.lab.job.pay, secs: b.lab.job.secs, frac: Math.round((b.lab.job.frac || 0) * 1000) / 1000, why: b.lab.job.why || "" } : null };
 }
 distAt(h) {
 const a = this.areas.get(h.area);
@@ -6447,7 +6450,10 @@ labPriv(b, c) {
 const L = b.lab || {};
 const best = this.labBest(b);
 const J = L.job;
-return { cur: L.cur || "", frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => ({ n: o.n, tpl: o.tpl, pay: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true) })), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "" } : null };
+const pr = this.labPrec(b);
+const q = {};
+for (const id of Object.keys(L.got || {})) q[id] = this.labQ(b, id);
+return { cur: L.cur || "", ft: !!L.ft, q, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16" } : null };
 }
 // Advance the current run. Returns true while the rig is busy training (so it earns no rent).
 labStep(p, c, secs, offline) {
@@ -6465,13 +6471,27 @@ if (!(c.eflops > 0)) why = "rig offline";
 else if (c.vram < need) why = `needs ${need} GB VRAM, you have ${c.vram} GB`;
 L.why = why;
 if (why) return true;
-L.frac = Math.min(1, (L.frac || 0) + (secs * (offline ? this.econ.sim.offlineRate : 1)) / this.labSecs(m, c));
+L.frac = Math.min(1, (L.frac || 0) + (secs * (offline ? this.econ.sim.offlineRate : 1)) / (this.labSecs(m, c) * (L.ft ? this.ftFrac() : 1)));
 if (L.frac >= 1) this.labDone(p, m, offline);
 return true;
 }
 labDone(p, m, offline) {
 const h = p.hero, b = h.biz;
+if (b.lab.ft) {
+b.lab.ft = false; b.lab.cur = ""; b.lab.frac = 0; b.lab.why = "";
+const was = this.labQ(b, m.id);
+b.lab.q[m.id] = 1;
+this.recent(p, `fine-tuned ${m.name} on clean data`);
+p.privDirty = true;
+this.touch(p);
+if (offline) return;
+this.sfx(p, `${m.name.toUpperCase()} CLEANED UP`, "level");
+const bn = m.bench ? ` ${m.bench.name}: ${this.benchStr(m, was)} → ${this.benchStr(m, 1)}.` : "";
+this.send(p, { t: "msg", k: "herald", text: `Fine-tuned ${m.name} on licensed data. Data quality ${Math.round(was * 100)}% → 100%.${bn} It hallucinates less now. Mostly.` });
+return;
+}
 b.lab.got[m.id] = Date.now();
+b.lab.q[m.id] = this.dataQOf(b.lab.data[m.id]);
 b.lab.cur = "";
 b.lab.frac = 0;
 b.lab.why = "";
@@ -6482,15 +6502,17 @@ p.privDirty = true;
 this.touch(p);
 if (offline) return;
 this.sfx(p, `${m.name.toUpperCase()} TRAINED!`, "level");
-this.send(p, { t: "trained", id: m.id, name: m.name, year: m.year, reward: m.reward || 0, serve: m.serve, does: m.does, fact: m.fact });
+this.send(p, { t: "trained", id: m.id, name: m.name, year: m.year, reward: m.reward || 0, serve: m.serve, does: m.does, fact: m.fact, q: b.lab.q[m.id], bench: m.bench ? `${m.bench.name} ${this.benchStr(m, b.lab.q[m.id])} (the paper got ${this.benchStr(m, 1)})` : "" });
 const ai = (b.ai && b.ai.name) || "Your AI";
 this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${m.serve}x rent.` });
 }
 labOp(p, m) {
 const b = p.hero.biz;
 const L = b.lab;
-if (m.op === "stop") { if (L.cur) { const md = this.labModel(L.cur); L.cur = ""; L.frac = 0; L.why = ""; this.game(p, `Training stopped${md ? `: ${md.name}` : ""}. Progress lost. The rig goes back to renting.`); } p.privDirty = true; return; }
+if (m.op === "stop") { if (L.cur) { const md = this.labModel(L.cur); L.cur = ""; L.frac = 0; L.why = ""; L.ft = false; this.game(p, `Training stopped${md ? `: ${md.name}` : ""}. Progress lost. The rig goes back to renting.`); } p.privDirty = true; return; }
 if (m.op === "data") return this.labData(p, m);
+if (m.op === "prec") { const P = (this.econ.lab && this.econ.lab.prec) || {}; if (P[m.prec]) { L.prec = m.prec; this.game(p, `Serving precision: ${P[m.prec].name}. ${P[m.prec].tip}`); } p.privDirty = true; return; }
+if (m.op === "clean") return this.labClean(p, m);
 if (m.op === "take") return this.jobTake(p, m);
 if (m.op === "quit") { if (L.job) { const t = this.jobTpl(L.job.tpl); L.job = null; this.game(p, `Contract dropped${t ? `: ${t.client} is NOT leaving a review` : ""}. The rig goes back to renting.`); } p.privDirty = true; return; }
 if (m.op !== "train") return;
@@ -6533,12 +6555,52 @@ st.n--;
 if (st.n <= 0) delete b.stash["leaked-data"];
 this.game(p, `Fed one Leaked Data drive to the rig and it coughed up ${ds.name}. Data is data. Ethics is a later chapter.`);
 } else return;
-L.data[md.id] = Date.now();
+L.data[md.id] = { t: Date.now(), q: ((this.econ.lab && this.econ.lab.dataQ) || {})[how] || 1 };
 this.recent(p, `got ${ds.name} for the lab`);
 p.privDirty = true;
 this.touch(p);
 }
+// ---- quality: dirty data makes a worse model; fine-tuning on licensed data fixes it ----
+dataQOf(d) { return d && typeof d === "object" && d.q > 0 ? d.q : 1; }
+labQ(b, id) { const v = b.lab && b.lab.q && b.lab.q[id]; return v > 0 ? v : 1; }
+ftFrac() { return (this.econ.lab && this.econ.lab.ftFrac) || 0.2; }
+// The model's benchmark score at this data quality: chance level + (paper score - chance) x quality.
+benchStr(m, q) { const B = m.bench; if (!B) return ""; const v = B.floor + (B.val - B.floor) * q; return (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + (B.unit || ""); }
+labClean(p, m) {
+const h = p.hero, b = h.biz, L = b.lab;
+const md = this.labModel(String(m.id || ""));
+if (!md || !L.got[md.id]) return;
+if (this.labQ(b, md.id) >= 1) return this.send(p, { t: "aierr", text: `${md.name} already trained on clean data.` });
+if (L.cur || L.job) return this.send(p, { t: "aierr", text: "The rig is busy. One run at a time." });
+const ds = md.dataset;
+const cost = ds ? ds.cash : 0;
+if (h.gold < cost) return this.send(p, { t: "aierr", text: `Licensing clean ${ds.name} costs $${cost}. You have $${h.gold}.` });
+const c = this.gridCalc(b);
+if (!(c.eflops > 0)) return this.send(p, { t: "aierr", text: "No compute online. Get a rack online in your garage first." });
+const need = this.labNeedGb(md);
+if (c.vram < need) return this.send(p, { t: "aierr", text: `Fine-tuning ${md.name} still needs about ${need} GB of VRAM. Your online racks have ${c.vram} GB.` });
+h.gold -= cost;
+L.data[md.id] = { t: Date.now(), q: 1 };
+L.cur = md.id; L.frac = 0; L.why = ""; L.ft = true;
+this.game(p, `Licensed clean ${ds ? ds.name : "data"} for $${cost} and started fine-tuning ${md.name}: about ${Math.round(this.labSecs(md, c) * this.ftFrac())} s. Rent pauses while it trains.`);
+p.privDirty = true;
+this.touch(p);
+}
 // ---- contracts: NPC clients pay for what your trained models can do ----
+labPrec(b) { const P = (this.econ.lab && this.econ.lab.prec) || {}; return b.lab && P[b.lab.prec] ? b.lab.prec : "fp16"; }
+precOf(b) { const P = (this.econ.lab && this.econ.lab.prec) || {}; return P[this.labPrec(b)] || { name: "FP16", bytes: 2, speed: 1, fail: 0 }; }
+// Chance this job goes wrong: dirty training data and aggressive quantization make a model
+// hallucinate; an overqualified (newer) model is steadier on an old job.
+jobFail(b, t) {
+const over = Math.max(0, this.bestIdx(b) - this.modelIdx(t.tier));
+const f = (1 - this.labQ(b, t.tier)) * 1.2 + this.precOf(b).fail + 0.02 - 0.03 * over;
+return Math.max(0.01, Math.min(0.6, f));
+}
+jobSecs(b, c, t) {
+const rate = c.eflops * 1e12 * (this.econ.sim.warp || 3600);
+return Math.round(Math.max(t.secs || 40, rate > 0 ? (t.units * t.flopPer) / rate : 0) * this.precOf(b).speed);
+}
+repMult(b) { return 0.8 + Math.min(100, Math.max(0, (b.lab && b.lab.rep) || 0)) / 250; }
 jobTpl(id) { return ((this.econ.lab && this.econ.lab.jobs) || []).find((j) => j.id === id) || null; }
 modelIdx(id) { return ((this.econ.lab && this.econ.lab.models) || []).findIndex((m) => m.id === id); }
 bestIdx(b) { const bm = this.labBest(b); return bm ? this.modelIdx(bm.id) : -1; }
@@ -6552,9 +6614,10 @@ const md = this.labModel(t.tier);
 if (!md) return "gone";
 if (this.bestIdx(b) < this.modelIdx(t.tier)) return `needs a trained ${md.name}`;
 if (!(c.eflops > 0)) return "rig offline";
-const gb = (md.params * ((this.econ.lab && this.econ.lab.servePerParam) || 2)) / 1e9;
-if (c.vram < gb) return `needs ${Math.round(gb * 10) / 10} GB VRAM to serve ${md.name}, you have ${c.vram}`;
-if (t.tps) { const tps = ((c.bw || 0) * 1e9) / (md.params * 2); if (tps < t.tps) return `too slow: ${Math.round(tps)} tokens/s, needs ${t.tps} (more memory bandwidth)`; }
+const pr = this.precOf(b), small = pr.bytes > 0.5 ? " (or quantize smaller)" : "";
+const gb = (md.params * pr.bytes) / 1e9;
+if (c.vram < gb) return `needs ${Math.round(gb * 10) / 10} GB VRAM to serve ${md.name} in ${pr.name}, you have ${c.vram}${small}`;
+if (t.tps) { const tps = ((c.bw || 0) * 1e9) / (md.params * pr.bytes); if (tps < t.tps) return `too slow: ${Math.round(tps)} tokens/s in ${pr.name}, needs ${t.tps} (more memory bandwidth${small})`; }
 if (!idleOk && (b.lab.cur || b.lab.job)) return "rig busy";
 return "";
 }
@@ -6582,9 +6645,10 @@ if (Math.random() < 0.65) pool = pool.filter((t) => this.modelIdx(t.tier) === to
 const t = worldPick(pool);
 have.add(t.id);
 L.n = (L.n || 0) + 1;
-L.offers.push({ n: L.n, tpl: t.id, pay: Math.round(t.pay * (0.85 + Math.random() * 0.35)), until: Math.round(now + (8 + Math.random() * 6) * 60000) });
+const pay = Math.round(t.pay * (0.85 + Math.random() * 0.35) * this.repMult(b));
+L.offers.push({ n: L.n, tpl: t.id, pay, until: Math.round(now + (8 + Math.random() * 6) * 60000) });
 L.nextOffer = now + 90000;
-if (!first) break;
+if (!first) { this.send(p, { t: "call", tpl: t.id, client: t.client, title: t.title, pay, ok: !this.jobWhy(b, this.gridCalc(b), t.id, true) }); break; }
 }
 if (L.offers.length !== before) p.privDirty = true;
 }
@@ -6597,11 +6661,11 @@ const why = this.jobWhy(b, c, o.tpl, false);
 if (why) return this.send(p, { t: "aierr", text: `Can't take it: ${why}.` });
 const t = this.jobTpl(o.tpl);
 L.offers = L.offers.filter((x) => x !== o);
-const rate = c.eflops * 1e12 * (this.econ.sim.warp || 3600);
-const secs = Math.round(Math.max(t.secs || 40, rate > 0 ? (t.units * t.flopPer) / rate : 0));
-L.job = { tpl: t.id, pay: o.pay, secs, frac: 0, why: "" };
+const secs = this.jobSecs(b, c, t);
+const fail = this.jobFail(b, t);
+L.job = { tpl: t.id, pay: o.pay, secs, frac: 0, why: "", fail, prec: this.labPrec(b) };
 this.milestone(p, "contract");
-this.game(p, `Contract: ${t.title} for ${t.client}. About ${secs} s on your rig. Rent pauses while you work it.`);
+this.game(p, `Contract: ${t.title} for ${t.client}. About ${secs} s on your rig in ${this.precOf(b).name}, ${Math.round(fail * 100)}% chance it hallucinates. Rent pauses while you work it.`);
 p.privDirty = true;
 this.touch(p);
 }
@@ -6617,6 +6681,20 @@ J.frac = Math.min(1, (J.frac || 0) + (secs * (offline ? this.econ.sim.offlineRat
 if (J.frac < 1) return true;
 const h = p.hero;
 L.job = null;
+const ai = (b.ai && b.ai.name) || "Your AI";
+if (Math.random() < (J.fail || 0)) {
+L.jobsFailed = (L.jobsFailed || 0) + 1;
+L.rep = Math.max(0, (L.rep || 0) - 12);
+this.recent(p, `botched a contract for ${t.client}`);
+p.privDirty = true;
+this.touch(p);
+if (offline) return true;
+this.sfx(p, "HALLUCINATED!", "death");
+this.send(p, { t: "jobfail", tpl: t.id, rep: L.rep, oops: t.oops || "made something up" });
+this.send(p, { t: "msg", k: "herald", text: `${ai} hallucinated: it ${t.oops || "made something up"}. ${t.client} isn't paying, and your client rating drops. Cleaner data or less quantization would have helped.` });
+return true;
+}
+L.rep = Math.min(100, (L.rep || 0) + 4);
 L.jobsDone = (L.jobsDone || 0) + 1;
 h.gold += J.pay;
 b.earned += J.pay;
@@ -6627,8 +6705,7 @@ p.privDirty = true;
 this.touch(p);
 if (offline) return true;
 this.sfx(p, `+$${J.pay} CONTRACT DONE`, "level");
-const ai = (b.ai && b.ai.name) || "Your AI";
-this.send(p, { t: "jobdone", tpl: t.id, pay: J.pay, heat: t.heat || 0 });
+this.send(p, { t: "jobdone", tpl: t.id, pay: J.pay, heat: t.heat || 0, rep: L.rep });
 this.send(p, { t: "msg", k: "herald", text: `${ai} finished "${t.title}" for ${t.client}. +$${J.pay}${t.heat > 0 ? `, +${t.heat} Heat` : t.heat < 0 ? `, ${t.heat} Heat` : ""}. Look at you, a B2B SaaS criminal.` });
 return true;
 }
@@ -6857,7 +6934,7 @@ return (this.events || []).map((e) => ({ kind: e.kind, d: e.d || "", dn: e.d ? t
 async aiOp(p, m) {
 const h = p.hero;
 const b = h.biz;
-if (["train", "stop", "data", "take", "quit"].includes(m.op)) return this.labOp(p, m);
+if (["train", "stop", "data", "take", "quit", "prec", "clean"].includes(m.op)) return this.labOp(p, m);
 if (m.op === "name") {
 const name = worldClean(m.name, 16).replace(/[^A-Za-z0-9 _.-]/g, "").trim();
 if (name.length < 2) return this.send(p, { t: "aierr", text: "Two characters minimum. Even 'Al' made the cut." });

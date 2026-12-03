@@ -2124,7 +2124,7 @@ lerpEnt(e, info.x, info.y);
 e.info = Object.assign(e.info || {}, info);
 e.hp = info.hp;
 e.max = info.max;
-e.tag.innerHTML = `${esc(e.info.name)}${e.info.guest ? ' <span class="g">guest</span>' : ""}${e.info.lvl ? ` <span class="g">R${e.info.lvl}</span>` : ""}`;
+e.tag.innerHTML = `${esc(e.info.name)}${e.info.guest ? ' <span class="g">guest</span>' : ""}`;
 dressPlayer(e);
 return e;
 }
@@ -3342,6 +3342,7 @@ const hpPct = Math.max(0, Math.min(100, (hero.hp / hero.max) * 100));
 $("#w-hp-fill").style.width = hpPct + "%";
 $("#w-hp-num").textContent = `${hero.hp} / ${hero.max} HP`;
 $(".w-meter.hp").classList.toggle("low", hero.hp <= hero.max * 0.3);
+$(".w-meter.hp").classList.toggle("full", hero.hp >= hero.max);
 const en = hero.en == null ? 100 : hero.en;
 $("#w-en-fill").style.width = Math.max(0, Math.min(100, en)) + "%";
 $("#w-en-num").textContent = `${en} energy`;
@@ -3809,7 +3810,7 @@ case "bstart": startBattleUi(m); return;
 case "bturn": onBTurn(m); return;
 case "bend": onBEnd(m); return;
 case "bz":
-if (hero && hero.biz) { hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; if (hero.biz.lab) { const HL = hero.biz.lab, key = () => HL.cur + "|" + (HL.why || "") + "|" + (HL.job ? HL.job.tpl + (HL.job.why || "") : ""); const was = key(); if (m.lab) Object.assign(HL, m.lab); else { HL.cur = ""; HL.why = ""; } HL.job = m.job || null; labTick(was !== key()); } renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
+if (hero && hero.biz) { hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; if (hero.biz.lab) { const HL = hero.biz.lab, key = () => HL.cur + "|" + (HL.why || "") + "|" + (HL.job ? HL.job.tpl + (HL.job.why || "") : ""); const was = key(); if (m.lab) Object.assign(HL, m.lab); else { HL.cur = ""; HL.why = ""; HL.ft = false; } HL.job = m.job || null; labTick(was !== key()); } renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
 return;
 case "want":
 if (m.p) WANTS[m.id] = [m.p, m.n]; else delete WANTS[m.id];
@@ -3838,8 +3839,10 @@ gPuff(px, py, m.op === "del" ? "#888" : "#ffd23f", 14, 0.6);
 if (m.op === "place") { snd.poof(); GS.sel = m.k === "rack" ? null : GS.sel; chatter(GRID && !GRID.items.some((i) => i.k === "rack") && m.k === "rack" ? "firstRack" : "build", m.k === "rack" ? 0.8 : 0.25); }
 return;
 }
-case "jobdone": { const t = labJob(m.tpl); burst2(`+${money(m.pay)}`); showToast(`💼 Contract done${t ? `: ${t.title}` : ""}. +${money(m.pay)}${m.heat > 0 ? `, +${m.heat} Heat` : m.heat < 0 ? `, ${m.heat} Heat` : ""}.`); snd.chime(); if (activeTab === "phone") renderPhone(); return; }
-case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.does} +${money(m.reward)}, rent now ×${m.serve}.`); snd.chime(); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
+case "jobdone": { const t = labJob(m.tpl); burst2(`+${money(m.pay)}`); showToast(`💼 Contract done${t ? `: ${t.title}` : ""}. +${money(m.pay)}${m.heat > 0 ? `, +${m.heat} Heat` : m.heat < 0 ? `, ${m.heat} Heat` : ""}. Rating ${STARS(m.rep)}`); snd.chime(); if (activeTab === "phone") renderPhone(); return; }
+case "jobfail": { const t = labJob(m.tpl); burst2("HALLUCINATED"); showToast(`🫠 ${t ? t.client : "The client"} isn't paying: your AI ${m.oops}. Rating ${STARS(m.rep)}`); if (activeTab === "phone") renderPhone(); return; }
+case "call": { snd.chime(); showToast(`📞 ${m.client} is calling: "${m.title}" for ${money(m.pay)}.${m.ok ? " Phone > AI > Contracts." : " Your AI can't do it yet."}`); if (m.ok) pingTab("phone"); return; }
+case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.bench ? `📊 ${m.bench}. ` : ""}+${money(m.reward)}, rent now ×${m.serve}.`); snd.chime(); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
 case "online": chatter(bizOf() && bizOf().ms && bizOf().ms.online ? "rackOnline" : "firstOnline", 1, true); burst2("COMPUTE ONLINE!"); return;
 case "patrol": chatter("patrol", 1, true); shakeCam(0.25); snd.hit(true); return;
 case "busted": chatter("busted", 1, true); showToast(`BUSTED: -${money(m.cash)}, -${m.units} units`); return;
@@ -4055,21 +4058,62 @@ const pc = Math.round((L.frac || 0) * 100);
 bar.querySelector("i").style.width = pc + "%";
 bar.querySelector("span").textContent = pc + "%";
 const m = ECON.lab.models.find((x) => x.id === L.cur), eta = document.querySelector(".w-lab-run:not(.w-job-run) .w-lab-eta");
-if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (1 - (L.frac || 0)))} left at ${L.eflops} useful TF.`;
+if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) * (1 - (L.frac || 0)))} left at ${L.eflops} useful TF.`;
 }
-function renderJobs(box, L) {
+// Phone > AI has three screens: Contracts (the money), Lab (the ladder) and Chat.
+let aiTab = "";
+const STARS = (r) => { const n = Math.max(0, Math.min(5, Math.round((r || 0) / 20))); return "★".repeat(n) + "☆".repeat(5 - n); };
+function benchStr(m, q) { const B = m && m.bench; if (!B) return ""; const v = B.floor + (B.val - B.floor) * q; return (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + (B.unit || ""); }
+function qOf(L, id) { const v = L.q && L.q[id]; return v > 0 ? v : 1; }
+function failCls(f) { return f >= 20 ? "bad" : f >= 8 ? "meh" : "good"; }
+function renderRuns(box, L, M) {
+if (L.cur) {
+const m = M.find((x) => x.id === L.cur);
+if (m) {
+const secs = labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1), left = secs * (1 - (L.frac || 0));
+const run = el("div", "w-lab-run");
+run.innerHTML = `<b>${L.ft ? "Fine-tuning" : "Training"} ${esc(m.name)} (${m.year})</b><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">Paused: ${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} left at ${L.eflops} useful TF.</span>`} ${L.ft ? "Clean, licensed data this time." : `Data: ${esc(m.data)}.`}</small>`;
+const st = el("button", "w-btn sm warn", "Stop");
+st.type = "button";
+st.title = "Stop training (progress is lost) and go back to renting";
+st.onclick = () => send({ t: "ai", op: "stop" });
+run.appendChild(st);
+box.appendChild(run);
+}
+}
 const J = L.job, t = J && labJob(J.tpl);
 if (J && t) {
+const P = (ECON.lab.prec || {})[J.prec] || { name: "FP16" };
 const run = el("div", "w-lab-run w-job-run");
-run.innerHTML = `<b>💼 ${esc(t.title)}</b><div class="w-lab-bar"><i style="width:${Math.round((J.frac || 0) * 100)}%"></i><span>${Math.round((J.frac || 0) * 100)}%</span></div><small>${J.why ? `<span class="bad">Paused: ${esc(J.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur((J.secs || 0) * (1 - (J.frac || 0)))} left.</span>`} For ${esc(t.client)}: pays ${money(J.pay)}${t.heat > 0 ? `, +${t.heat} Heat` : t.heat < 0 ? `, ${t.heat} Heat` : ""}.</small>`;
+run.innerHTML = `<b>💼 ${esc(t.title)}</b><div class="w-lab-bar"><i style="width:${Math.round((J.frac || 0) * 100)}%"></i><span>${Math.round((J.frac || 0) * 100)}%</span></div><small>${J.why ? `<span class="bad">Paused: ${esc(J.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur((J.secs || 0) * (1 - (J.frac || 0)))} left.</span>`} For ${esc(t.client)}: pays ${money(J.pay)}${t.heat > 0 ? `, +${t.heat} Heat` : t.heat < 0 ? `, ${t.heat} Heat` : ""}. Serving in ${esc(P.name)}, <span class="${failCls(J.fail || 0)}">${J.fail || 0}% chance it hallucinates</span>.</small>`;
 const q = el("button", "w-btn sm warn", "Quit");
 q.type = "button"; q.title = "Drop the contract (no pay) and go back to renting";
 q.onclick = () => send({ t: "ai", op: "quit" });
 run.appendChild(q);
 box.appendChild(run);
 }
+}
+function renderJobs(box, L) {
 const offers = L.offers || [];
-box.appendChild(el("div", "w-q-head", offers.length ? "Contracts: clients pay for what your AI can do" : "Contracts: train a Perceptron and the clients start calling"));
+const P = ECON.lab.prec || {};
+// client rating + serving precision: the two dials that decide what a contract is worth
+const bar = el("div", "w-job-bar");
+bar.innerHTML = `<div class="w-job-rep" title="Client rating. Finished jobs raise it, hallucinations drop it hard. New offers pay ×${(0.8 + Math.min(100, L.rep || 0) / 250).toFixed(2)} at this rating."><span class="stars">${STARS(L.rep)}</span><small>Client rating · offers ×${(0.8 + Math.min(100, L.rep || 0) / 250).toFixed(2)}</small></div>`;
+const pr = el("div", "w-prec");
+pr.appendChild(el("small", "", "Serve weights in"));
+for (const [id, d] of Object.entries(P)) {
+const bt = el("button", "w-prec-b" + ((L.prec || "fp16") === id ? " on" : ""), d.name);
+bt.type = "button";
+bt.title = d.tip;
+bt.setAttribute("aria-pressed", (L.prec || "fp16") === id ? "true" : "false");
+bt.onclick = () => { if ((L.prec || "fp16") !== id) send({ t: "ai", op: "prec", prec: id }); };
+pr.appendChild(bt);
+}
+bar.appendChild(pr);
+box.appendChild(bar);
+const cur = P[L.prec || "fp16"];
+if (cur) box.appendChild(el("p", "w-prec-tip", `${cur.name}: ${cur.bytes} byte${cur.bytes === 1 ? "" : "s"} per parameter. ${cur.tip}`));
+box.appendChild(el("div", "w-q-head", offers.length ? "Clients pay for what your AI can do" : "Train a Perceptron and the clients start calling"));
 const now = Date.now() + clockOff;
 for (const o of offers) {
 const t2 = labJob(o.tpl), md = t2 && labModelOf(t2.tier);
@@ -4077,10 +4121,12 @@ if (!t2 || !md) continue;
 const busy = !!(L.cur || L.job);
 const c = el("div", "w-lab-m w-job" + (o.why ? " later" : " next"));
 const total = t2.units * t2.flopPer;
-const gb = (md.params * ((ECON.lab && ECON.lab.servePerParam) || 2)) / 1e9;
-const tps = L.bw > 0 ? Math.round((L.bw * 1e9) / (md.params * 2)) : 0;
+const bytes = (cur && cur.bytes) || 2;
+const gb = (md.params * bytes) / 1e9;
+const tps = L.bw > 0 ? Math.round((L.bw * 1e9) / (md.params * bytes)) : 0;
 const mins = Math.max(0, Math.round((o.until - now) / 60000));
-c.innerHTML = `<b>${o.why ? "🔒" : "💼"} ${esc(t2.title)} <em>${esc(t2.client)}</em></b><small>Needs <b>${esc(md.name)}</b> · ${fmtN(t2.units)} ${esc(t2.unit)} × ${fmtSci(t2.flopPer)} FLOPs = ${fmtSci(total)} FLOPs · serve ${gb < 0.1 ? "<0.1" : +gb.toFixed(1)} GB${t2.tps ? ` · live: ≥${t2.tps} tok/s (you: ${tps})` : ""}</small><small class="w-lab-fact">${esc(t2.flavor)}</small><small>Pays <b>${money(o.pay)}</b>${t2.heat > 0 ? ` · <span class="bad">+${t2.heat} Heat</span>` : t2.heat < 0 ? ` · <b>${t2.heat} Heat</b>` : ""} · about ${fmtDur(t2.secs)} · expires in ${mins} min${o.why ? ` · <span class="bad">${esc(o.why)}</span>` : ""}</small>`;
+const f = o.fail || 0;
+c.innerHTML = `<b>${o.why ? "🔒" : "💼"} ${esc(t2.title)} <em>${esc(t2.client)}</em></b><small class="w-lab-fact">${esc(t2.flavor)}</small><div class="w-job-nums"><span>💵 <b>${money(o.pay)}</b></span><span>⏱ ${fmtDur(o.secs || t2.secs)}</span>${o.why ? "" : `<span class="${failCls(f)}" title="Chance your AI hallucinates and the client pays nothing. Dirty training data and aggressive quantization raise it; a newer model on an old job lowers it.">🎲 ${f}% fail</span>`}${t2.heat > 0 ? `<span class="bad">🔥 +${t2.heat} Heat</span>` : t2.heat < 0 ? `<span class="good">🧊 ${t2.heat} Heat</span>` : ""}<span>⌛ ${mins} min</span></div><small>Needs <b>${esc(md.name)}</b> · ${fmtN(t2.units)} ${esc(t2.unit)} × ${fmtSci(t2.flopPer)} = ${fmtSci(total)} FLOPs · ${gb < 0.1 ? "<0.1" : +gb.toFixed(1)} GB to serve${t2.tps ? ` · live chat: ≥${t2.tps} tok/s (you: ${tps})` : ""}${o.why ? ` · <span class="bad">${esc(o.why)}</span>` : ""}</small>`;
 if (!o.why) {
 const bt = el("button", "w-btn sm", "Take it");
 bt.type = "button";
@@ -4091,55 +4137,41 @@ c.appendChild(bt);
 }
 box.appendChild(c);
 }
-if (offers.length) { const ab = el("details", "w-lab-how"); ab.innerHTML = `<summary>How contracts work</summary><p>${esc((ECON.lab && ECON.lab.jobsAbout) || "")}</p><p>A new client calls about every 90 seconds. Renting is the idle income; contracts are where the money is.</p>`; box.appendChild(ab); }
+const ab = el("details", "w-lab-how"); ab.innerHTML = `<summary>How contracts work</summary><p>${esc((ECON.lab && ECON.lab.jobsAbout) || "")}</p><p>A new client calls about every 90 seconds. Renting is the idle income; contracts are where the money is.</p>`; box.appendChild(ab);
 }
-function renderLab(box, b) {
-const L = Object.assign({ got: [], cur: "", frac: 0, eflops: 0, peak: 0, vram: 0, serve: 1 }, b.lab || {});
-const M = (ECON.lab && ECON.lab.models) || [];
-const best = M.find((m) => m.id === L.best);
-if (!b.ai) {
-const f = el("form", "w-ph-ai");
-f.innerHTML = `<p class="w-note">${b.flops > 0 ? "Your rig is thinking. Name the thing before it names itself." : "Your AI lives on your rig. Name it now; it starts talking once a rack is online."}</p><input maxlength="16" placeholder="Name your AI" aria-label="AI name"><button class="w-btn" type="submit">Boot it</button>`;
-f.onsubmit = (e) => { e.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
-box.appendChild(f);
-}
-const head = el("div", "w-ph-aihead");
-const mfu = L.peak > 0 ? Math.round((L.eflops / L.peak) * 100) : 0;
-head.innerHTML = `<span class="bot">🤖</span><div><b>${esc(b.ai || "Unnamed AI")}</b> <span class="w-lab-brain">${best ? `${esc(best.name)} · ${best.year}` : "random weights"}</span><small>${L.peak > 0 ? `${L.peak} TFLOPS peak × ${mfu}% MFU = <b>${L.eflops} TF useful</b> · ${L.vram} GB VRAM` : "Offline: get a rack online in your garage."}</small><small>${L.cur ? "Rig busy training: rent paused" : L.job ? "Rig busy on a contract: rent paused" : `Renting compute: ${money(b.cashMin || 0)}/min${L.serve > 1 ? ` (×${L.serve} for serving ${esc(best.name)})` : ""}`}</small></div>`;
-box.appendChild(head);
-if (L.cur) {
-const m = M.find((x) => x.id === L.cur);
-if (m) {
-const secs = labSecs(m, L), left = secs * (1 - (L.frac || 0));
-const run = el("div", "w-lab-run");
-run.innerHTML = `<b>Training ${esc(m.name)} (${m.year})</b><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">Paused: ${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} left at ${L.eflops} useful TF.</span>`} Data: ${esc(m.data)}.</small>`;
-const st = el("button", "w-btn sm warn", "Stop");
-st.type = "button";
-st.title = "Stop training (progress is lost) and go back to renting";
-st.onclick = () => send({ t: "ai", op: "stop" });
-run.appendChild(st);
-box.appendChild(run);
-}
-}
-renderJobs(box, L);
-box.appendChild(el("div", "w-q-head", "The Lab: train your way through AI history"));
+function renderLadder(box, b, L, M) {
 const nextIdx = M.findIndex((m) => !L.got.includes(m.id));
 M.forEach((m, i) => {
 const done = L.got.includes(m.id), isNext = i === nextIdx, cur = L.cur === m.id;
 const need = labNeedGb(m), secs = labSecs(m, L);
 const card = el("div", "w-lab-m" + (done ? " done" : isNext ? " next" : " later") + (cur ? " cur" : ""));
 const meta = `${fmtN(m.params)} params · ${fmtSci(m.flop)} FLOPs · ${need < 1 ? "<1" : need} GB VRAM`;
-if (done) { card.innerHTML = `<b>✓ ${esc(m.name)} <em>${m.year}</em></b><small>${esc(m.does)} Serves at ×${m.serve}.</small>`; box.appendChild(card); return; }
-card.innerHTML = `<b>${isNext ? "▶" : "🔒"} ${esc(m.name)} <em>${m.year} · ${esc(m.who)}</em></b><small>${meta}</small><small>${esc(m.does)}</small>${isNext ? `<small class="w-lab-fact">${esc(m.fact)}</small>` : ""}<small>${L.eflops > 0 ? `On your rig: <b>${fmtDur(secs)}</b>` : "Needs a rack online"}${L.vram < need ? ` · <span class="bad">needs ${need} GB VRAM, you have ${L.vram}</span>` : ""} · reward ${money(m.reward)}, then ×${m.serve} rent</small>`;
+if (done) {
+const q = qOf(L, m.id), dirty = q < 1;
+card.innerHTML = `<b>✓ ${esc(m.name)} <em>${m.year}</em>${dirty ? ` <span class="w-q-tag">data ${Math.round(q * 100)}%</span>` : ""}</b><small>${esc(m.does)} Serves at ×${m.serve}.</small>${m.bench ? `<small>📊 ${esc(m.bench.name)}: <b>${benchStr(m, q)}</b>${dirty ? ` <span class="bad">(paper: ${benchStr(m, 1)})</span>` : ` <span class="good">(matches the paper)</span>`} <span class="w-lab-src">${esc(m.bench.src)}</span></small>` : ""}`;
+if (dirty && m.dataset) {
+const ft = el("button", "w-btn sm", `Fine-tune on licensed data · ${money(m.dataset.cash)}`);
+ft.type = "button";
+ft.disabled = !!L.cur || !!L.job || !(L.eflops > 0) || hero.gold < m.dataset.cash;
+ft.title = `License clean ${m.dataset.name} and retrain briefly (about ${fmtDur(secs * (ECON.lab.ftFrac || 0.2))}). Data quality goes to 100%, hallucinations drop.`;
+ft.onclick = () => send({ t: "ai", op: "clean", id: m.id });
+card.appendChild(ft);
+}
+box.appendChild(card);
+return;
+}
+card.innerHTML = `<b>${isNext ? "▶" : "🔒"} ${esc(m.name)} <em>${m.year} · ${esc(m.who)}</em></b><small>${meta}</small><small>${esc(m.does)}</small>${isNext ? `<small class="w-lab-fact">${esc(m.fact)}</small>` : ""}${isNext && m.bench ? `<small>📊 Paper result: ${esc(m.bench.name)} ${benchStr(m, 1)}</small>` : ""}<small>${L.eflops > 0 ? `On your rig: <b>${fmtDur(secs)}</b>` : "Needs a rack online"}${L.vram < need ? ` · <span class="bad">needs ${need} GB VRAM, you have ${L.vram}</span>` : ""} · reward ${money(m.reward)}, then ×${m.serve} rent</small>`;
 const ds = m.dataset, hasData = !ds || (L.data || []).includes(m.id);
 if (ds && isNext && !cur) {
 const dr = el("div", "w-lab-data" + (hasData ? " ok" : ""));
-dr.innerHTML = hasData ? `<small>📀 Data: <b>${esc(ds.name)}</b> (${esc(ds.size)}) ✓</small>` : `<small>📀 Needs data: <b>${esc(ds.name)}</b>, ${esc(ds.size)}. Source: ${esc(ds.who)}.</small>`;
+const DQ = ECON.lab.dataQ || { buy: 1, leak: 0.92, scrape: 0.82 };
+dr.innerHTML = hasData ? `<small>📀 Data: <b>${esc(ds.name)}</b> (${esc(ds.size)}) ✓</small>` : `<small>📀 Needs data: <b>${esc(ds.name)}</b>, ${esc(ds.size)}. Source: ${esc(ds.who)}. Dirty data trains a model that scores lower and hallucinates more.</small>`;
 if (!hasData) {
 const leak = (b.stash && b.stash["leaked-data"] && b.stash["leaked-data"].n) || 0;
-const opts = [["buy", `License ${money(ds.cash)}`, `Pay for it. Clean and legal.`], ["scrape", `Scrape it (+${ds.heat} Heat)`, "Free, but OmniGuild's lawyers notice"], ["leak", `Use Leaked Data (${leak})`, leak ? "Burn 1 Leaked Data from your stash" : "Buy Leaked Data from the Freed Intern"]];
+const pct = (k) => Math.round((DQ[k] || 1) * 100) + "% clean";
+const opts = [["buy", `License ${money(ds.cash)}`, pct("buy"), `Pay for it. Clean and legal.`], ["scrape", `Scrape it (+${ds.heat} Heat)`, pct("scrape"), "Free, but OmniGuild's lawyers notice, and scraped data is full of duplicates and wrong labels"], ["leak", `Leaked Data (${leak})`, pct("leak"), leak ? "Burn 1 Leaked Data from your stash. Decent data, some mess." : "Buy Leaked Data from the Freed Intern"]];
 const row = el("div", "w-lab-dbtns");
-for (const [how, label, tip] of opts) { const db = el("button", "w-btn sm" + (how === "scrape" ? " warn" : ""), label); db.type = "button"; db.title = tip; db.disabled = (how === "buy" && hero.gold < ds.cash) || (how === "leak" && !leak); db.onclick = () => send({ t: "ai", op: "data", id: m.id, how }); row.appendChild(db); }
+for (const [how, label, q, tip] of opts) { const db = el("button", "w-btn sm" + (how === "scrape" ? " warn" : ""), ""); db.innerHTML = `${esc(label)}<small>${q}</small>`; db.type = "button"; db.title = tip; db.disabled = (how === "buy" && hero.gold < ds.cash) || (how === "leak" && !leak); db.onclick = () => send({ t: "ai", op: "data", id: m.id, how }); row.appendChild(db); }
 dr.appendChild(row);
 }
 card.appendChild(dr);
@@ -4155,17 +4187,18 @@ card.appendChild(bt);
 box.appendChild(card);
 });
 const how = el("details", "w-lab-how");
-how.innerHTML = `<summary>How the Lab works (the real math)</summary><ul><li><b>Training compute ≈ 6 × parameters × training tokens.</b> That's the rule labs use to budget runs. The FLOP counts above are the real published or estimated numbers.</li><li><b>VRAM ≈ 16 bytes per parameter</b> to train with the Adam optimizer in mixed precision (weights, gradients and optimizer state). That's why GPT-2 wants 24 GB and GPT-3 wants about 35 A100s.</li><li><b>MFU</b> (model FLOPs utilization) is the share of peak FLOPS you actually use. Real runs hit 30–55%. A slow CPU, little RAM or a floppy drive starves the GPU.</li><li><b>Chatbots are memory-bound:</b> each new token reads every weight once, so tokens/sec ≈ memory bandwidth ÷ model size in bytes.</li><li>Lab time is a montage: 1 real second = ${Math.round((ECON.sim.warp || 3600) / 3600)} hour${Math.round((ECON.sim.warp || 3600) / 3600) === 1 ? "" : "s"} of rig time.</li><li><b>Data matters:</b> every model in history was only as good as its dataset. MNIST is 11 MB; GPT-3 read 300 billion tokens.</li><li><b>Serving is cheaper than training:</b> about 2 bytes per parameter (FP16 weights) instead of 16. A GPU too small to train GPT-2 can still run it.</li></ul>`;
+how.innerHTML = `<summary>How the Lab works (the real math)</summary><ul><li><b>Training compute ≈ 6 × parameters × training tokens.</b> That's the rule labs use to budget runs. The FLOP counts above are the real published or estimated numbers.</li><li><b>VRAM ≈ 16 bytes per parameter</b> to train with the Adam optimizer in mixed precision (weights, gradients and optimizer state). That's why GPT-2 wants 24 GB and GPT-3 wants about 35 A100s.</li><li><b>MFU</b> (model FLOPs utilization) is the share of peak FLOPS you actually use. Real runs hit 30–55%. A slow CPU, little RAM or a floppy drive starves the GPU.</li><li><b>Chatbots are memory-bound:</b> each new token reads every weight once, so tokens/sec ≈ memory bandwidth ÷ model size in bytes. That's why quantizing to INT8 or INT4 speeds them up.</li><li>Lab time is a montage: 1 real second = ${Math.round((ECON.sim.warp || 3600) / 3600)} hour${Math.round((ECON.sim.warp || 3600) / 3600) === 1 ? "" : "s"} of rig time.</li><li><b>Data matters:</b> ${esc(ECON.lab.qualityAbout || "")}</li><li><b>Benchmarks</b> are the real scores from each paper. Your run scores chance level + (paper − chance) × data quality: a simplification, but the direction is true.</li><li><b>Serving is cheaper than training:</b> about 2 bytes per parameter (FP16 weights) instead of 16. A GPU too small to train GPT-2 can still run it.</li></ul>`;
 box.appendChild(how);
-if (!b.ai) return;
-box.appendChild(el("div", "w-q-head", `Talk to ${b.ai}`));
+}
+function renderChat(box, b, best) {
+if (!b.ai) { box.appendChild(el("p", "w-note", "Name your AI above and it starts talking.")); return; }
 const lg = el("div", "w-ph-ailog");
-for (const l of aiLog.slice(-6)) lg.appendChild(el("p", l.me ? "me" : "", (l.me ? "You: " : "") + l.text));
+for (const l of aiLog.slice(-8)) lg.appendChild(el("p", l.me ? "me" : "", (l.me ? "You: " : "") + l.text));
 if (!aiLog.length) lg.appendChild(el("p", "", best ? `Say hi. It thinks like a ${best.name} now.` : "Say hi. It's untrained random weights, so expect gibberish."));
 box.appendChild(lg);
 const f = el("form", "w-ph-ai");
 f.innerHTML = `<input maxlength="200" placeholder="Talk to ${esc(b.ai)}..." aria-label="Message your AI" enterkeyhint="send"><button class="w-btn" type="submit">Send</button>`;
-f.onsubmit = (e) => { e.preventDefault(); const i = f.querySelector("input"); const v = i.value.trim(); if (!v) return; aiLog.push({ me: 1, text: v }); send({ t: "ai", op: "say", text: v }); i.value = ""; renderPhone(); };
+f.onsubmit = (e) => { e.preventDefault(); const i = f.querySelector("input"); const v = i.value.trim(); if (!v) return; aiLog.push({ me: 1, text: v }); send({ t: "ai", op: "say", text: v }); i.value = ""; renderPhone(); setTimeout(() => { const n = document.querySelector("#w-phone .w-ph-ai input[aria-label='Message your AI']"); if (n) n.focus(); }, 0); };
 box.appendChild(f);
 const rn = el("details", "w-ph-rename");
 rn.innerHTML = `<summary>Rename</summary>`;
@@ -4174,6 +4207,41 @@ rf.innerHTML = `<input maxlength="16" placeholder="New name"><button class="w-bt
 rf.onsubmit = (e) => { e.preventDefault(); const v = rf.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
 rn.appendChild(rf);
 box.appendChild(rn);
+}
+function renderLab(box, b) {
+const L = Object.assign({ got: [], cur: "", frac: 0, eflops: 0, peak: 0, vram: 0, serve: 1, rep: 50, prec: "fp16", q: {} }, b.lab || {});
+const M = (ECON.lab && ECON.lab.models) || [];
+const best = M.find((m) => m.id === L.best);
+if (!b.ai) {
+const f = el("form", "w-ph-ai");
+f.innerHTML = `<p class="w-note">${b.flops > 0 ? "Your rig is thinking. Name the thing before it names itself." : "Your AI lives on your rig. Name it now; it starts talking once a rack is online."}</p><input maxlength="16" placeholder="Name your AI" aria-label="AI name"><button class="w-btn" type="submit">Boot it</button>`;
+f.onsubmit = (e) => { e.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
+box.appendChild(f);
+}
+const head = el("div", "w-ph-aihead");
+const mfu = L.peak > 0 ? Math.round((L.eflops / L.peak) * 100) : 0;
+const bq = best ? qOf(L, best.id) : 1;
+head.innerHTML = `<span class="bot">🤖</span><div><b>${esc(b.ai || "Unnamed AI")}</b> <span class="w-lab-brain">${best ? `${esc(best.name)} · ${best.year}` : "random weights"}</span>${best && best.bench ? `<small>📊 ${esc(best.bench.name)} <b>${benchStr(best, bq)}</b></small>` : ""}<small>${L.peak > 0 ? `${L.peak} TFLOPS peak × ${mfu}% MFU = <b>${L.eflops} TF useful</b> · ${L.vram} GB VRAM` : "Offline: get a rack online in your garage."}</small><small>${L.cur ? "Rig busy training: rent paused" : L.job ? "Rig busy on a contract: rent paused" : `Renting compute: ${money(b.cashMin || 0)}/min${L.serve > 1 ? ` (×${L.serve} for serving ${esc(best.name)})` : ""}`}</small></div>`;
+box.appendChild(head);
+renderRuns(box, L, M);
+const ready = (L.offers || []).filter((o) => !o.why).length;
+if (!aiTab) aiTab = ready || L.job ? "jobs" : "lab";
+const nx = M.find((m) => !L.got.includes(m.id));
+const tabs = el("div", "w-ai-tabs");
+tabs.setAttribute("role", "tablist");
+for (const [id, label] of [["jobs", `💼 Contracts${ready ? ` <i>${ready}</i>` : ""}`], ["lab", `🧪 Lab${nx ? `<small>${esc(nx.name)}</small>` : ""}`], ["chat", "💬 Chat"]]) {
+const bt = el("button", aiTab === id ? "on" : "", "");
+bt.innerHTML = label;
+bt.type = "button";
+bt.setAttribute("role", "tab");
+bt.setAttribute("aria-selected", aiTab === id ? "true" : "false");
+bt.onclick = () => { aiTab = id; renderPhone(); };
+tabs.appendChild(bt);
+}
+box.appendChild(tabs);
+if (aiTab === "jobs") renderJobs(box, L);
+else if (aiTab === "lab") renderLadder(box, b, L, M);
+else renderChat(box, b, best);
 }
 function renderPhone() {
 document.querySelectorAll("#w-ph-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.ph === phTab));
@@ -4966,17 +5034,17 @@ else if (tg === "buyer" && me) {
 let bd = 1e9;
 for (const [id, w] of Object.entries(WANTS)) { const e = npcs.get(id); if (!e) continue; const have = b.stash[w[0]] && b.stash[w[0]].n > 0; const d = Math.hypot(e.obj.position.x - me.pos.x, e.obj.position.z - me.pos.z) + (have ? 0 : 1000); if (d < bd) { bd = d; bid = id; x = Math.floor(e.obj.position.x); y = Math.floor(e.obj.position.z); } }
 }
-return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false, npc: tg.startsWith("npc:") ? tg.slice(4) : bid, obj: oid, phone: !tg && /Phone/.test(T.goal) ? "ai" : "" };
+return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false, npc: tg.startsWith("npc:") ? tg.slice(4) : bid, obj: oid, phone: !tg && /Phone/.test(T.goal) ? "ai" : "", sub: /contract/i.test(T.goal) ? "jobs" : /train/i.test(T.goal) ? "lab" : "" };
 }
 if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 const lab = b && b.lab, LM = ECON && ECON.lab && ECON.lab.models;
 if (lab && LM) {
-if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `Training ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%`, side: false, phone: "ai" }; }
-if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract: ${t.title} ${Math.round((lab.job.frac || 0) * 100)}%`, side: false, phone: "ai" }; }
+if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "lab" }; }
+if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract: ${t.title} ${Math.round((lab.job.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "jobs" }; }
 const ready = (lab.offers || []).filter((o) => !o.why);
-if (ready.length && !lab.cur) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open Phone > AI`, side: false, phone: "ai" };
+if (ready.length && !lab.cur) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
 const nx = LM.find((m) => !(lab.got || []).includes(m.id));
-if (nx) { const need = labNeedGb(nx); const nd = nx.dataset && !(lab.data || []).includes(nx.id); return { x: null, text: lab.vram < need ? `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}). The Freed Intern sells GPUs.` : nd ? `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai" }; }
+if (nx) { const need = labNeedGb(nx); const nd = nx.dataset && !(lab.data || []).includes(nx.id); return { x: null, text: lab.vram < need ? `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}). The Freed Intern sells GPUs.` : nd ? `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" }; }
 }
 const kill = (hero.side || [])[0];
 if (kill) return { x: null, text: `${kill.title} (${kill.have || 0}/${kill.n})`, side: true };
@@ -4988,7 +5056,7 @@ e.stopPropagation();
 const ob = objective();
 if (!ob || !connected) return;
 activity();
-if (ob.phone) { phTab = ob.phone; if (activeTab !== "phone") setTab("phone"); else renderPhone(); return; }
+if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); return; }
 if (ob.npc && npcs.get(ob.npc)) { const e2 = npcs.get(ob.npc); send({ t: "act", k: "npc", id: ob.npc }); showMarker(Math.floor(e2.obj.position.x), Math.floor(e2.obj.position.z), true); return; }
 if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); return; }
 if (ob.x != null) { send({ t: "move", x: ob.x, y: ob.y }); showMarker(ob.x, ob.y, true); }
