@@ -5082,6 +5082,8 @@ function recipeOf(m) { if (!m || !m.recipes) return null; const L = bizOf() && b
 function paramsOf(m) { const r = recipeOf(m); return r ? r.params : m.params; }
 function labNeedGb(m) { return Math.round((paramsOf(m) * (ECON.lab.bytesPerParam || 16)) / 1e9 * 100) / 100; }
 function labSecs(m, L) { const nx = ECON.lab.models.find((x) => !(L.got || []).includes(x.id)); const tf = nx && nx.id === m.id && L.nxRate > 0 ? L.nxRate : L.eflops || 0; const rate = tf * 1e12 * (m.warp || ECON.sim.warp || 3600); return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity; }
+// the frontier run is on a leased cluster, not your racks
+function rateTxt(m, L) { const F = ECON.finale || {}; return m && m.finale ? `left on ${(F.gpus || 16384).toLocaleString()} leased ${F.gpu || "H100"}s` : `left at ${L.eflops} useful TF`; }
 function lrOf(id) { const LR = (ECON.lab && ECON.lab.lr) || {}; return LR[id] || LR.std || { name: "Standard", speed: 1, spike: 0 }; }
 function lrOn(m) { const M = ECON.lab.models, i = M.findIndex((x) => x.id === (ECON.lab.lrFrom || "alexnet")); return i >= 0 && M.indexOf(m) >= i; }
 // The training loss curve: what ML people actually stare at during a run. Shape is illustrative
@@ -5117,7 +5119,7 @@ const pc = Math.round((L.frac || 0) * 100);
 bar.querySelector("i").style.width = pc + "%";
 bar.querySelector("span").textContent = pc + "%";
 const m = ECON.lab.models.find((x) => x.id === L.cur), eta = document.querySelector(".w-lab-run:not(.w-job-run) .w-lab-eta");
-if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) / lrOf(L.lr).speed * (1 - (L.frac || 0)))} left at ${L.eflops} useful TF.`;
+if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) / lrOf(L.lr).speed * (1 - (L.frac || 0)))} ${rateTxt(m, L)}.`;
 drawLoss(document.querySelector(".w-lab-run:not(.w-job-run) .w-loss"), L);
 }
 // Phone > AI has three screens: Contracts (the money), Lab (the ladder) and Chat.
@@ -5133,7 +5135,7 @@ if (m) {
 const secs = labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) / lrOf(L.lr).speed, left = secs * (1 - (L.frac || 0));
 const run = el("div", "w-lab-run" + (L.spike ? " spiked" : ""));
 const lrTxt = !L.ft && lrOn(m) ? ` · LR ${esc(lrOf(L.lr).val || "")} (${esc(lrOf(L.lr).name)})` : "";
-run.innerHTML = `<b>${L.ft ? "Fine-tuning" : "Training"} ${esc(m.name)} (${m.year})</b><canvas class="w-loss" width="300" height="64" aria-label="Training loss curve"></canvas><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">${L.spike ? "" : "Paused: "}${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} left at ${L.eflops} useful TF.</span>`} ${L.ft ? "Clean, licensed data this time." : `Data: ${esc(m.data)}${lrTxt}.`}</small>`;
+run.innerHTML = `<b>${L.ft ? "Fine-tuning" : "Training"} ${esc(m.name)} (${m.year})</b><canvas class="w-loss" width="300" height="64" aria-label="Training loss curve"></canvas><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">${L.spike ? "" : "Paused: "}${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} ${rateTxt(m, L)}.</span>`} ${L.ft ? "Clean, licensed data this time." : `Data: ${esc(m.data)}${lrTxt}.`}</small>`;
 if (L.call) {
 const C = L.call, left = Math.max(0, Math.round((C.until - Date.now() - clockOff) / 1000));
 const cd = el("div", "w-call");
@@ -5153,7 +5155,7 @@ run.appendChild(cd);
 }
 if (L.rl && !L.call && (L.rl.pair || L.rl.last)) {
 const R = L.rl, cd = el("div", "w-call w-rl");
-cd.innerHTML = `<b>🏷️ Label for the reward model <em>${R.n}/${R.per}</em></b>${R.last ? `<small class="${R.last.ok ? "good" : "bad"}">${R.last.ok ? "✓" : "✗"} <b>${esc(R.last.tag)}:</b> ${esc(R.last.why)}</small>` : `<small>${esc(ECON.lab.rlhfAbout || "Pick the better answer.")}</small>`}`;
+cd.innerHTML = `<b>🏷️ Label for the reward model <em>${R.n}/${R.per}</em></b>${R.last ? `<small class="${R.last.ok ? "good" : "bad"}"><b>${R.last.ok ? "✓ Right" : "✗ Wrong"} (${esc(R.last.tag.toLowerCase())}).</b> ${esc(R.last.why)}</small>` : `<small>${esc(ECON.lab.rlhfAbout || "Pick the better answer.")}</small>`}`;
 if (R.pair) {
 cd.appendChild(el("small", "w-rl-q", `Prompt: ${R.pair.p}`));
 const row = el("div", "w-call-row w-rl-row");
@@ -6871,8 +6873,13 @@ const lab = b && b.lab, LM = ECON && ECON.lab && ECON.lab.models;
 if (lab && lab.deliver) { const D = lab.deliver, left = Math.round((D.until - Date.now() - clockOff) / 60000); return { x: D.x, y: D.y, text: `📦 Deliver to ${D.spot}${left > 0 ? ` (${left} min)` : " (late: half pay)"}`, side: false, npc: D.npc && npcs.get(D.npc) ? D.npc : "" }; }
 if (lab && LM && lab.call && lab.cur) return { x: null, text: `⚖️ ${lab.call.title}: your call (tap)`, side: false, phone: "ai", sub: "lab" };
 if (lab && LM && lab.spike && lab.cur) return { x: null, text: "⚠ Loss spike! Tap to roll back to a checkpoint", side: false, phone: "ai", sub: "lab" };
+// New Game+: the tutorial is done but nothing is trained yet, so say where the second run starts
+if (lab && LM && !(lab.got || []).length && !lab.cur && b.legacy && b.legacy.n) {
+if (!(lab.eflops > 0)) { const g = MAP.objects.find((o) => o.type === "garage"); if (g) return { x: g.x, y: g.y, text: `New Game+ ★${b.legacy.n}: rebuild a rack in your garage and get it online`, side: false, obj: g.id }; }
+return { x: null, text: `New Game+ ★${b.legacy.n}: train the Perceptron again, faster (Phone > AI Lab)`, side: false, phone: "ai", sub: "lab" };
+}
 if (lab && LM && (lab.got || []).length) {
-if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%${lab.rl && lab.rl.pair ? ` · 🏷️ ${lab.rl.left} answers to judge (tap)` : ""}`, side: false, phone: "ai", sub: "lab" }; }
+if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name}${lab.rl && lab.rl.pair ? "" : ` (${m.year})`}: ${Math.round((lab.frac || 0) * 100)}%${lab.rl && lab.rl.pair ? ` · 🏷️ judge ${lab.rl.left}` : ""}`, side: false, phone: "ai", sub: "lab" }; }
 if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract: ${t.title} ${Math.round((lab.job.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "jobs" }; }
 const ready = (lab.offers || []).filter((o) => !o.why);
 const nx = LM.find((m) => !(lab.got || []).includes(m.id));
@@ -6902,7 +6909,7 @@ e.stopPropagation();
 const ob = objective();
 if (!ob || !connected) return;
 activity();
-if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); return; }
+if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); requestAnimationFrame(() => { const t = ob.sub === "lab" && (document.querySelector(".w-lab-run:not(.w-job-run) .w-call") || document.querySelector(".w-lab-run.spiked button") || document.querySelector(".w-lab-run:not(.w-job-run)")); if (t) t.scrollIntoView({ block: "nearest" }); }); return; } // what the tracker named is in view, not wherever you'd scrolled
 if (ob.npc && npcs.get(ob.npc)) { const e2 = npcs.get(ob.npc); send({ t: "act", k: "npc", id: ob.npc }); showMarker(Math.floor(e2.obj.position.x), Math.floor(e2.obj.position.z), true); return; }
 if (ob.chase) { chaseAuto = true; chaseSent = ob.obj; }
 if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); return; }

@@ -6554,7 +6554,8 @@ p.privDirty = true;
 if (!offline) {
 this.sfx(p, "LOSS SPIKE!", "fumble");
 const ai = (b.ai && b.ai.name) || "Your AI";
-this.send(p, { t: "msg", k: "herald", text: `${ai}'s loss just shot to NaN at ${Math.round(L.frac * 100)}%. The ${this.lrOf(L.lr).name.toLowerCase()} learning rate took one step too many. Roll back to a checkpoint in Phone > AI > Lab; real labs do this constantly.` });
+const fe = m.finale && ((this.econ.finale || {}).events || []).find((e) => e.kind === "spike");
+this.send(p, { t: "msg", k: "herald", text: `${ai}'s loss just shot to NaN at ${Math.round(L.frac * 100)}%. ${fe ? fe.text.replace(/^The loss spikes at \d+%\. /, "") : `The ${this.lrOf(L.lr).name.toLowerCase()} learning rate took one step too many.`} Roll back to a checkpoint in Phone > AI > Lab; real labs do this constantly.` });
 }
 return true;
 }
@@ -6654,7 +6655,7 @@ rl.last = { ok: right, tag: pr.tag, why: pr.why };
 p.privDirty = true;
 this.touch(p);
 const ai = (b.ai && b.ai.name) || "Your AI";
-this.game(p, `${right ? "✓" : "✗"} ${pr.tag}: ${pr.why} Run quality ${right ? "+" : "−"}${Math.abs(Math.round((right ? R.q : R.miss) * 1000) / 10)}%.`);
+this.game(p, `${right ? "✓ Right" : "✗ Wrong"} (${pr.tag.toLowerCase()}). ${pr.why} Run quality ${right ? "+" : "−"}${Math.abs(Math.round((right ? R.q : R.miss) * 1000) / 10)}%.`);
 if (rl.left <= 0) this.send(p, { t: "msg", k: "herald", text: rl.ok === rl.n ? `${rl.n} for ${rl.n}. You'd make a fine RLHF contractor. The pay is terrible, but ${ai} will be a little less of a liar.` : rl.ok === 0 ? `0 for ${rl.n}. You just taught ${ai} to be a confident, flattering liar. So, a consultant.` : `${rl.ok} of ${rl.n} right. ${ai}'s reward model now has your taste. God help it.` });
 }
 lrOf(id) { const LR = (this.econ.lab && this.econ.lab.lr) || {}; return LR[id] || LR.std || { name: "Standard", speed: 1, spike: 0 }; }

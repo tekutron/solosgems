@@ -1874,7 +1874,7 @@
     "id": "redteam",
     "model": "frontier",
     "at": 0.82,
-    "title": "Red-team before launch?",
+    "title": "Red-team before launch",
     "text": "Almost done. The Intern, in a hard hat, wants a week of red-teaming: hire people to try to make your AI say horrible things, then fix what breaks.",
     "def": "redteam",
     "learn": "OpenAI spent six months testing and tuning GPT-4 before release, with 50+ outside experts red-teaming it. In 2023 a car dealership's chatbot that skipped that step was talked into 'agreeing' to sell an SUV for $1.",
@@ -1903,7 +1903,7 @@
   ],
   "callsAbout": "Decisions mid-run (real problems real labs hit). Training pauses until you pick; after callAuto seconds the safe default is picked for you. Effects: cash (paid now), gold (paid now), q (model quality, added), frac (run progress), spike (chance the loss spikes later), rep (client rating), heat.",
   "callAuto": 60,
-  "rlhfAbout": "While a run trains you can moonlight as your own reward model's labeler: pick the better of two answers. That's how RLHF works for real (InstructGPT, 2022): humans compare model outputs, a reward model learns their taste, and the model is tuned toward it. Each right pick adds run quality; each wrong one teaches your AI the wrong lesson.",
+  "rlhfAbout": "That's real RLHF: humans compare two answers, a reward model learns their taste, the AI is tuned toward it. Pick the better one.",
   "rlhf": {
    "per": 4,
    "q": 0.005,
