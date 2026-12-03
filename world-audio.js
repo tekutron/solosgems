@@ -790,7 +790,7 @@ const list = SHOTS[env.district] || SHOTS.m;
 oneShot(list[Math.floor(Math.random() * list.length)], Math.random() * 1.6 - 0.8, 0.4 + Math.random() * 0.5);
 }
 // crowd murmur: soft pitched babble when people are around
-if (env.crowd > 0.05 && Math.random() < dt * env.crowd * 2.2) A.babble("crowd" + Math.floor(Math.random() * 9), 1 + Math.floor(Math.random() * 3), Math.random() * 1.6 - 0.8, 0.75 + Math.random() * 0.2);
+if (env.crowd > 0.05 && Math.random() < dt * env.crowd * 0.8) A.babble("crowd" + Math.floor(Math.random() * 9), 1 + Math.floor(Math.random() * 3), Math.random() * 1.6 - 0.8, 0.75 + Math.random() * 0.2);
 // passerby footsteps
 if (env.walkers) for (const w of env.walkers) { w.acc = (w.acc || 0); if (Math.random() < dt * 2.4) oneShot("step", w.pan, Math.min(0.95, 0.55 + w.dist * 0.08)); }
 // your footsteps
