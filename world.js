@@ -4711,6 +4711,7 @@ switch (m.t) {
 case "init": {
 connected = true;
 myId = m.me;
+if (chase) { chase = null; renderChaseHud(); } // a reconnect starts clean; the server re-sends any live pursuit
 tickMs = m.tick || 600;
 xpTable = m.xpTable || xpTable;
 clearEntities();
