@@ -4387,6 +4387,13 @@ try { old.ws.close(4001, "replaced"); } catch (err) {}
 }
 if (this.players.size >= WORLD_MAX_PLAYERS) return new Response("The world is full", { status: 409 });
 let hero = await this.ctx.storage.get("hero:" + key);
+// First time on a new account: bring the guest hero from this browser along.
+// The guest id is a random secret only that browser holds, so it proves ownership.
+if (!hero && !guest) {
+const g = (url.searchParams.get("g") || "").replace(/[^a-z0-9]/gi, "").slice(0, 32);
+const gh = g.length >= 12 && !this.players.has("g:" + g) ? await this.ctx.storage.get("hero:g:" + g) : null;
+if (gh) { hero = gh; hero.key = key; hero.name = name; await this.ctx.storage.put("hero:" + key, hero); await this.ctx.storage.delete("hero:g:" + g); }
+}
 if (!hero) hero = this.newHero(key, name, guest);
 if (guest) hero.name = name;
 hero.guest = guest;

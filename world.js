@@ -8430,10 +8430,34 @@ account = j && j.user;
 } catch (e) {}
 const who = $("#w-start-who");
 if (account) {
-who.innerHTML = `Playing as <b>${esc(account)}</b>. Your hero saves to your account.`;
+who.innerHTML = `Playing as <b>${esc(account)}</b>. Your hero saves to your account, on any device. <a href="#" id="w-acct-out">Log out</a>`;
 $("#w-start-name-row").hidden = true;
+$("#w-acct-out").onclick = async (e) => { e.preventDefault(); try { await fetch("/api/account/logout", { method: "POST", credentials: "same-origin" }); } catch (err) {} location.reload(); };
 } else {
-who.innerHTML = `You're a guest: your hero saves in this browser. <a href="/herald">Sign in on the Herald page</a> to keep it on any device.`;
+// Guests save in this browser. A username + password keeps the hero on any device;
+// a new account takes this browser's guest hero with it (the server moves it over).
+who.innerHTML = `You're a guest: your hero only saves in this browser. <a href="#" id="w-acct-open">💾 Save it with a username + password</a>
+<form id="w-acct" hidden autocomplete="on">
+<input id="w-acct-u" name="username" maxlength="20" autocomplete="username" placeholder="Username" required>
+<input id="w-acct-p" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Password (8+ characters)" required>
+<div class="w-acct-btns"><button type="submit" data-act="signup">Create account</button><button type="submit" data-act="login">Log in</button></div>
+<div id="w-acct-msg" role="status"></div>
+</form>`;
+const form = $("#w-acct");
+$("#w-acct-open").onclick = (e) => { e.preventDefault(); form.hidden = !form.hidden; if (!form.hidden) $("#w-acct-u").focus(); };
+form.onsubmit = async (e) => {
+e.preventDefault();
+const act = (e.submitter && e.submitter.dataset.act) || "login", msg = $("#w-acct-msg");
+$("#w-acct-p").autocomplete = act === "signup" ? "new-password" : "current-password";
+msg.textContent = act === "signup" ? "Creating your account..." : "Logging in...";
+try {
+const r = await fetch("/api/account/" + act, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: $("#w-acct-u").value.trim(), password: $("#w-acct-p").value }) });
+const j = await r.json();
+if (!r.ok || !j.user) { msg.textContent = r.status === 409 && act === "signup" ? "That name is taken. If it's yours, hit Log in." : j.error || "That didn't work. Try again."; return; }
+msg.textContent = act === "signup" ? "Saved. Your hero is coming with you..." : "Welcome back...";
+location.reload();
+} catch (err) { msg.textContent = "Couldn't reach the server. Try again."; }
+};
 }
 if (typeof THREE === "undefined") { $("#w-enter").textContent = "3D failed to load. Refresh?"; return; }
 try {
