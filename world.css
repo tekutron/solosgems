@@ -544,3 +544,4 @@ button, input { font: inherit; }
 .w-lab-how ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
 .w-ph-aihead small b { font: 800 11px/1.35 Inter, sans-serif; letter-spacing: 0; text-shadow: none; -webkit-text-stroke: 0; }
 @media (min-width: 761px) { #w-bar .w-tabs:not(.w-more-pop) { margin-left: auto; } }
+@media (max-width: 760px) { .w-vitals { flex: 1 1 100%; } }
