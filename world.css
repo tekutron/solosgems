@@ -503,7 +503,7 @@ button, input { font: inherit; }
   #w-biz .b-clock { display: none; }
   #w-online { display: none; }
   #w-track { top: 92px; }
-  #w-narr { top: 130px; }
+  #w-narr { top: 130px; bottom: auto; }
   .w-g-head b { font-size: 22px; }
   .w-g-pal { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }
   .w-g-pi { width: auto; }
