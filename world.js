@@ -7139,7 +7139,8 @@ if (real > EGG.ghostCheck) { EGG.ghostCheck = real + 1000; eggGhostSync(); }
 if (EGG.ghost) {
 const sp = EGG.ghost.sp;
 sp.position.y = EGG.ghost.y + 0.15 + Math.sin(t * 1.3) * 0.12;
-sp.material.opacity = 0.42 + Math.sin(t * 2.1) * 0.12 + (Math.random() < 0.03 ? -0.3 : 0);
+sp.material.opacity = 0.72 + Math.sin(t * 2.1) * 0.14 + (Math.random() < 0.03 ? -0.4 : 0);
+if (real > (EGG.ghost.say || 0) && real - EGG.ghostTalk > 30000) { EGG.ghost.say = real + 7000; floatyAt(new THREE.Vector3(EGG.ghost.x + 0.5, EGG.ghost.y, EGG.ghost.z + 0.5), 3.0, "> HELLO?", ""); }
 }
 }
 function eggClock() { const d = new Date(); if (EGG.fake) d.setHours(EGG.fake[0], EGG.fake[1], 30); return d; }
@@ -7148,9 +7149,9 @@ const d = eggClock(), want = d.getHours() === 3 && d.getMinutes() === 33;
 const f = eggFragOf("ghost");
 if (want && !EGG.ghost && f) {
 const [gx, gy] = f.at;
-const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: artTex("ghost"), transparent: true, depthWrite: false, opacity: 0.5, blending: THREE.AdditiveBlending }));
+const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: artTex("ghost"), transparent: true, depthWrite: false, opacity: 0.8 }));
 sp.center.set(0.5, 0.03);
-sp.scale.set(2.2, 2.2, 1);
+sp.scale.set(2.8, 2.8, 1);
 const y = terrainY(gx + 0.5, gy + 0.5);
 sp.position.set(gx + 0.5, y, gy + 0.5);
 scene.add(sp);
