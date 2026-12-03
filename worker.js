@@ -6685,7 +6685,7 @@ L.job = null;
 const ai = (b.ai && b.ai.name) || "Your AI";
 if (Math.random() < (J.fail || 0)) {
 L.jobsFailed = (L.jobsFailed || 0) + 1;
-L.rep = Math.max(0, (L.rep || 0) - 12);
+L.rep = Math.max(0, (L.rep || 0) - 8);
 this.recent(p, `botched a contract for ${t.client}`);
 p.privDirty = true;
 this.touch(p);
