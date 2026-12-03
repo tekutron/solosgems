@@ -4063,7 +4063,7 @@ if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (L.ft 
 // Phone > AI has three screens: Contracts (the money), Lab (the ladder) and Chat.
 let aiTab = "";
 const STARS = (r) => { const n = Math.max(0, Math.min(5, Math.round((r || 0) / 20))); return "★".repeat(n) + "☆".repeat(5 - n); };
-function benchStr(m, q) { const B = m && m.bench; if (!B) return ""; const v = B.floor + (B.val - B.floor) * q; return (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + (B.unit || ""); }
+function benchStr(m, q) { const B = m && m.bench; if (!B) return ""; const v = B.floor + (B.val - B.floor) * q; return (v >= 95 || v < 10 ? v.toFixed(2) : v.toFixed(1)) + (B.unit || ""); }
 function qOf(L, id) { const v = L.q && L.q[id]; return v > 0 ? v : 1; }
 function failCls(f) { return f >= 20 ? "bad" : f >= 8 ? "meh" : "good"; }
 function renderRuns(box, L, M) {
@@ -4106,13 +4106,13 @@ const bt = el("button", "w-prec-b" + ((L.prec || "fp16") === id ? " on" : ""), d
 bt.type = "button";
 bt.title = d.tip;
 bt.setAttribute("aria-pressed", (L.prec || "fp16") === id ? "true" : "false");
-bt.onclick = () => { if ((L.prec || "fp16") !== id) send({ t: "ai", op: "prec", prec: id }); };
+bt.onclick = () => { if ((L.prec || "fp16") === id) return; send({ t: "ai", op: "prec", prec: id }); const BL = bizOf() && bizOf().lab; if (BL) { BL.prec = id; renderPhone(); } };
 pr.appendChild(bt);
 }
 bar.appendChild(pr);
 box.appendChild(bar);
 const cur = P[L.prec || "fp16"];
-if (cur) box.appendChild(el("p", "w-prec-tip", `${cur.name}: ${cur.bytes} byte${cur.bytes === 1 ? "" : "s"} per parameter. ${cur.tip}`));
+if (cur) box.appendChild(el("p", "w-prec-tip", `${cur.name}: ${cur.tip}`));
 box.appendChild(el("div", "w-q-head", offers.length ? "Clients pay for what your AI can do" : "Train a Perceptron and the clients start calling"));
 const now = Date.now() + clockOff;
 for (const o of offers) {
@@ -4165,7 +4165,8 @@ const ds = m.dataset, hasData = !ds || (L.data || []).includes(m.id);
 if (ds && isNext && !cur) {
 const dr = el("div", "w-lab-data" + (hasData ? " ok" : ""));
 const DQ = ECON.lab.dataQ || { buy: 1, leak: 0.92, scrape: 0.82 };
-dr.innerHTML = hasData ? `<small>📀 Data: <b>${esc(ds.name)}</b> (${esc(ds.size)}) ✓</small>` : `<small>📀 Needs data: <b>${esc(ds.name)}</b>, ${esc(ds.size)}. Source: ${esc(ds.who)}. Dirty data trains a model that scores lower and hallucinates more.</small>`;
+const dq = (L.dq && L.dq[m.id]) || 1;
+dr.innerHTML = hasData ? `<small>📀 Data: <b>${esc(ds.name)}</b> (${esc(ds.size)}) ✓ <span class="${dq < 1 ? "w-q-tag" : "good"}">${Math.round(dq * 100)}% clean</span>${dq < 1 ? ` · expect about ${benchStr(m, dq) || "a worse model"} instead of ${benchStr(m, 1) || "the paper's"}` : ""}</small>` : `<small>📀 Needs data: <b>${esc(ds.name)}</b>, ${esc(ds.size)}. Source: ${esc(ds.who)}. Dirty data trains a model that scores lower and hallucinates more.</small>`;
 if (!hasData) {
 const leak = (b.stash && b.stash["leaked-data"] && b.stash["leaked-data"].n) || 0;
 const pct = (k) => Math.round((DQ[k] || 1) * 100) + "% clean";

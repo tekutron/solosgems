@@ -6451,9 +6451,10 @@ const L = b.lab || {};
 const best = this.labBest(b);
 const J = L.job;
 const pr = this.labPrec(b);
-const q = {};
+const q = {}, dq = {};
 for (const id of Object.keys(L.got || {})) q[id] = this.labQ(b, id);
-return { cur: L.cur || "", ft: !!L.ft, q, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16" } : null };
+for (const id of Object.keys(L.data || {})) dq[id] = this.dataQOf(L.data[id]);
+return { cur: L.cur || "", ft: !!L.ft, q, dq, rep: Math.round(L.rep || 0), prec: pr, frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10, bw: Math.round(c.bw || 0), data: Object.keys(L.data || {}), offers: (L.offers || []).map((o) => { const t = this.jobTpl(o.tpl); return { n: o.n, tpl: o.tpl, pay: o.pay, until: o.until, why: this.jobWhy(b, c, o.tpl, true), fail: t ? Math.round(this.jobFail(b, t) * 100) : 0, secs: t ? this.jobSecs(b, c, t) : 0 }; }), job: J ? { tpl: J.tpl, pay: J.pay, frac: Math.round((J.frac || 0) * 1000) / 1000, secs: J.secs, why: J.why || "", fail: Math.round((J.fail || 0) * 100), prec: J.prec || "fp16" } : null };
 }
 // Advance the current run. Returns true while the rig is busy training (so it earns no rent).
 labStep(p, c, secs, offline) {
@@ -6504,7 +6505,7 @@ if (offline) return;
 this.sfx(p, `${m.name.toUpperCase()} TRAINED!`, "level");
 this.send(p, { t: "trained", id: m.id, name: m.name, year: m.year, reward: m.reward || 0, serve: m.serve, does: m.does, fact: m.fact, q: b.lab.q[m.id], bench: m.bench ? `${m.bench.name} ${this.benchStr(m, b.lab.q[m.id])} (the paper got ${this.benchStr(m, 1)})` : "" });
 const ai = (b.ai && b.ai.name) || "Your AI";
-this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${m.serve}x rent.` });
+this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${m.serve}x rent.${m.bench ? ` ${m.bench.name}: ${this.benchStr(m, b.lab.q[m.id])}${b.lab.q[m.id] < 1 ? ` (the paper got ${this.benchStr(m, 1)}; that's what ${Math.round(b.lab.q[m.id] * 100)}%-clean data buys you)` : ", right on the paper's number"}.` : ""}` });
 }
 labOp(p, m) {
 const b = p.hero.biz;
@@ -6565,7 +6566,7 @@ dataQOf(d) { return d && typeof d === "object" && d.q > 0 ? d.q : 1; }
 labQ(b, id) { const v = b.lab && b.lab.q && b.lab.q[id]; return v > 0 ? v : 1; }
 ftFrac() { return (this.econ.lab && this.econ.lab.ftFrac) || 0.2; }
 // The model's benchmark score at this data quality: chance level + (paper score - chance) x quality.
-benchStr(m, q) { const B = m.bench; if (!B) return ""; const v = B.floor + (B.val - B.floor) * q; return (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + (B.unit || ""); }
+benchStr(m, q) { const B = m.bench; if (!B) return ""; const v = B.floor + (B.val - B.floor) * q; return (v >= 95 || v < 10 ? v.toFixed(2) : v.toFixed(1)) + (B.unit || ""); }
 labClean(p, m) {
 const h = p.hero, b = h.biz, L = b.lab;
 const md = this.labModel(String(m.id || ""));
