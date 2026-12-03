@@ -4882,14 +4882,15 @@ if (h.hp <= 0) this.die(p, m);
 die(p, m) {
 const h = p.hero;
 const a = this.areas.get(h.area);
-const lost = Math.floor(h.gold * 0.1);
+// a bust already takes its own cut, so Compliance doesn't double-dip
+const lost = m.temp ? 0 : Math.floor(h.gold * 0.1);
 h.gold -= lost;
 h.deaths = (h.deaths || 0) + 1;
 if (p.veh) this.dismount(p, true);
 if (m.temp) { this.busted(p, m); this.dropMon(a, m); }
 this.recent(p, `got knocked out by a ${m.def.name}`);
 this.sfx(p, "K.O.!", "death");
-this.herald(this.bark("death", { name: h.name, killer: "a " + m.def.name }), p, "area");
+if (!m.temp) this.herald(this.bark("death", { name: h.name, killer: "a " + m.def.name }), p, "area");
 for (const mm of a.mons) if (mm.target === p.key) mm.target = null;
 this.stopAct(p);
 p.path = [];

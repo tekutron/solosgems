@@ -3944,6 +3944,12 @@ $("#w-online").textContent = `${online} nearby${totalOnline > online ? ` · ${to
 
 // ---------- Octane: the hustle layer (HUD, phone, suppliers, garage) ----------
 let ECON = null, WANTS = {}, NEWS = [], clockOff = 0, aiLog = [], lastSupply = null;
+// walk away from a supplier and their window closes on its own
+setInterval(() => {
+if (winMode !== "supply" || !lastSupply) return;
+const n = npcs.get(lastSupply.npc), me = players.get(myId);
+if (n && me && Math.max(Math.abs(n.obj.position.x - me.pos.x), Math.abs(n.obj.position.z - me.pos.z)) > 4.5) { lastSupply = null; closeWin(); }
+}, 700);
 const bizOf = () => (hero && hero.biz) || null;
 const stashN = (b) => Object.values(b.stash || {}).reduce((s, x) => s + (x.n || 0), 0);
 const partsN = (b) => Object.values(b.parts || {}).reduce((s, n) => s + n, 0);
