@@ -56,7 +56,7 @@ let renderer, scene, camera, groundMesh, waterTex, clock, moon, composer = null,
 const pickables = [];
 const cam = { yaw: Math.PI * 0.25, pitch: 0.78, dist: 15, x: 0, z: 0 };
 // ?dbg exposes a few handles for testing the scene from the console.
-if (params.has("dbg")) window.__w = { cam, get info() { return Object.assign({ q: quality }, renderer.info.render, { geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }); }, get scene() { return scene; }, setQ: (q) => setQuality(q), get world() { return world; }, get hero() { return hero; }, set hero(h) { hero = h; }, get apply() { return applyWorldState; }, send: (m) => send(m), get grid() { return GRID; }, get players() { return players; }, get npcs() { return npcs; }, get myId() { return myId; }, handle: (m) => handle(m) };
+if (params.has("dbg")) window.__w = { cam, get info() { return Object.assign({ q: quality }, renderer.info.render, { geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }); }, get scene() { return scene; }, setQ: (q) => setQuality(q), get world() { return world; }, get hero() { return hero; }, set hero(h) { hero = h; }, get apply() { return applyWorldState; }, send: (m) => send(m), get grid() { return GRID; }, get players() { return players; }, get npcs() { return npcs; }, get snd() { return snd; }, get myId() { return myId; }, handle: (m) => handle(m) };
 const gradTex = (() => {
 const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 t.minFilter = t.magFilter = THREE.NearestFilter;

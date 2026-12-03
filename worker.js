@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v14)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v15)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -6524,6 +6524,8 @@ const pay = Math.round(t.pay * (0.85 + Math.random() * 0.35) * this.repMult(b));
 L.offers.push({ n: L.n, tpl: t.id, pay, until: Math.round(now + (8 + Math.random() * 6) * 60000) });
 L.nextOffer = now + 90000;
 p.privDirty = true;
+// brand-new players (no trained model yet) don't get strangers walking up mid-tutorial
+if (!first && bi < 0) break;
 if (!first) { this.send(p, Object.assign({ t: "call", n: L.n, tpl: t.id, client: t.client, title: t.title, pay, ok: !this.jobWhy(b, this.gridCalc(b), t.id, true) }, this.walkUp(p))); break; }
 }
 if (L.offers.length !== before) p.privDirty = true;
