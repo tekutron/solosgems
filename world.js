@@ -7110,14 +7110,33 @@ const now = performance.now();
 if (!drag.walk) { if (now - drag.t0 < 280) return; drag.walk = true; }
 if (now - drag.last < 180) return;
 drag.last = now;
-const hit = pickAt(drag.x, drag.y);
-if (!hit || !hit.tile) return;
-const [x, y] = hit.tile, key = x + "," + y;
+const hit = pickAt(drag.x, drag.y), me = players.get(myId);
+if (!hit || !hit.tile || !me) return;
+// steer toward the pointer a few tiles at a time; a far-off or unreachable spot
+// would otherwise get refused and stall you
+let dx = hit.tile[0] - me.tx, dz = hit.tile[1] - me.ty;
+const L = Math.hypot(dx, dz);
+if (L < 0.5) return;
+const near = L <= 9;
+dx /= L; dz /= L;
+const [x, y] = near ? hit.tile : aimRay(me, dx, dz, me.info.veh ? 14 : 9), key = x + "," + y;
+if (x === me.tx && y === me.ty) return;
 if (key === drag.key) return;
 drag.key = key;
 chaseAuto = false;
 send({ t: "move", x, y });
 activity();
+}
+// Walk the ray out from you and stop at the first wall: a short, always-reachable
+// target, so held movement never paths around a building or asks for the impossible.
+function aimRay(me, dx, dz, ahead) {
+let tx = me.tx, ty = me.ty;
+for (let r = 1; r <= ahead; r++) {
+const x = Math.round(me.tx + 0.5 + dx * r - 0.5), y = Math.round(me.ty + 0.5 + dz * r - 0.5);
+if (!legend(x, y).walk) break;
+tx = x; ty = y;
+}
+return [tx, ty];
 }
 function stepWalk(dt, real) {
 holdWalk();
@@ -7142,13 +7161,7 @@ let dx = fx * f + rx * s, dz = fz * f + rz * s;
 const L = Math.hypot(dx, dz);
 dx /= L; dz /= L;
 const ahead = me.info.veh ? 14 : 9; // far enough ahead that you never arrive and stop between updates
-let tx = me.tx, ty = me.ty;
-// walk the ray out from you and stop at the first wall, so WASD never paths around a building
-for (let r = 1; r <= ahead; r++) {
-const x = Math.round(me.tx + 0.5 + dx * r - 0.5), y = Math.round(me.ty + 0.5 + dz * r - 0.5);
-if (!legend(x, y).walk) break;
-tx = x; ty = y;
-}
+const [tx, ty] = aimRay(me, dx, dz, ahead);
 const key = tx + "," + ty;
 if (key !== lastWalkKey || real - lastWalk > 250) {
 if (key === me.tx + "," + me.ty) return;
