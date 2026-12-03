@@ -5776,7 +5776,7 @@ const top = el("div", "w-cas-top");
 top.innerHTML = `<span>Cash <b>${money(st.cash)}</b></span><span>Limit <b>${money(st.max)}</b>${st.vip ? ' <i class="w-pc up">HIGH-ROLLER</i>' : ""}</span><span>Today <b class="${st.net >= 0 ? "up" : "dn"}">${st.net >= 0 ? "+" : "−"}${money(Math.abs(st.net))}</b> / cap ${money(st.cap)}</span>`;
 box.appendChild(top);
 const tabs = el("div", "w-cas-tabs");
-for (const [k, label] of CAS_TABS) { const b = el("button", "w-btn sm" + (CAS.tab === k ? "" : " ghost"), label); b.type = "button"; b.disabled = CAS.busy; b.onclick = () => { CAS.tab = k; renderCasino(); }; tabs.appendChild(b); }
+for (const [k, label] of CAS_TABS) { const b = el("button", "w-btn sm" + (CAS.tab === k ? "" : " ghost"), label); b.type = "button"; b.disabled = CAS.busy; b.onclick = () => { CAS.tab = k; CAS.raceShow = null; CAS.last = null; if (CAS.next) CAS.race = CAS.next; renderCasino(); }; tabs.appendChild(b); }
 box.appendChild(tabs);
 const bets = el("div", "w-cas-bet");
 bets.appendChild(el("span", "", "Bet"));
@@ -5867,7 +5867,7 @@ if (m.trim) setTimeout(() => chatter("casCap", 1, true), 1800);
 }
 function casMsg(m) {
 if (m.st) { CAS.prevSt = CAS.st; CAS.st = m.st; }
-if (m.game === "open") { CAS.race = m.race; CAS.bj = m.bj; CAS.npc = m.npc; CAS.last = null; CAS.raceShow = null; CAS.busy = false; renderCasino(); return; }
+if (m.game === "open") { closeDlg(); CAS.race = m.race; CAS.bj = m.bj; CAS.npc = m.npc; CAS.last = null; CAS.raceShow = null; CAS.busy = false; renderCasino(); return; }
 if (m.game === "dbg") { addLog("game", "casino dbg: " + esc(JSON.stringify(m.rig || ""))); if (winMode === "casino") renderCasino(); return; }
 if (m.game === "card") { CAS.next = m.race; if (!CAS.busy && !CAS.raceShow) { CAS.race = m.race; if (winMode === "casino") renderCasino(); } return; }
 if (m.game === "err") { snd.fx("error"); casResult(esc(m.text), "lose"); if (/pit boss/i.test(m.text)) chatter("casCap", 1, true); return; }
@@ -5910,7 +5910,7 @@ snd.fx("chip");
 const iv = setInterval(() => {
 const t = performance.now() - t0;
 m.racers.forEach((_, i) => { const f = Math.min(1, t / fin[i]); const p = Math.min(100, 100 * (f + Math.sin(f * 9 + wob[i]) * 0.05 * (1 - f))); CAS.raceShow.pos[i] = p; const b = $("#w-race-" + i); if (b) { b.style.width = p + "%"; b.classList.toggle("won", t >= fin[i] && i === m.order[0]); } });
-if (t > fin[m.order[0]] + 60 && !CAS.raceShow.won) { CAS.raceShow.won = 1; casOutcome(m); casResult(`${esc(m.racers[m.order[0]])} wins “${esc(m.bench)}”. ${CAS.last.html}`, CAS.last.cls); }
+if (t > fin[m.order[0]] + 60 && !CAS.raceShow.won) { CAS.raceShow.won = 1; casOutcome(m); const rounded = m.order[0] === m.pick && m.ret <= m.bet ? ` Your pick won, but ×${m.odds[m.pick]} on ${money(m.bet)} rounds down to ${money(m.ret)}. Bet bigger on favourites.` : ""; casResult(`${esc(m.racers[m.order[0]])} wins “${esc(m.bench)}”. ${CAS.last.html}${rounded}`, CAS.last.cls); }
 if (t > Math.max(...Object.values(fin)) + 100) { clearInterval(iv); CAS.busy = false; if (CAS.next) CAS.race = CAS.next; renderCasino(); }
 }, 50);
 return;
