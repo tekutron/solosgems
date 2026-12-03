@@ -189,7 +189,7 @@ button, input { font: inherit; }
 .w-tree-note { font-size: 11px; color: #a99fc7; margin: 6px 0 0; line-height: 1.4; }
 
 /* dialog */
-#w-dlg { position: absolute; left: 10px; bottom: calc(var(--bar) + 8px + env(safe-area-inset-bottom)); width: min(540px, calc(100vw - 20px)); background: rgba(255, 246, 225, .97); color: #1a1200; border: 2px solid #000; border-radius: 12px; box-shadow: 4px 4px 0 #000, 0 0 20px rgba(255, 62, 200, .3); display: flex; gap: 10px; padding: 10px; z-index: 8; }
+#w-dlg { position: absolute; left: 10px; bottom: calc(var(--bar) + 8px + env(safe-area-inset-bottom)); width: min(540px, calc(100vw - 20px)); background: #fff6e1; color: #1a1200; border: 2px solid #000; border-radius: 12px; box-shadow: 4px 4px 0 #000, 0 0 20px rgba(255, 62, 200, .3); display: flex; gap: 10px; padding: 10px; z-index: 8; }
 #w-dlg-img { width: 92px; height: 92px; object-fit: cover; border: 2px solid #000; border-radius: 8px; flex: 0 0 92px; background: #ece0c0; }
 .w-dlg-main { flex: 1; min-width: 0; }
 .w-dlg-name { font-family: Bangers, Impact, sans-serif; font-size: 20px; letter-spacing: 1px; color: #7b4dff; }
@@ -219,7 +219,7 @@ button, input { font: inherit; }
 .w-b-next { margin-top: 6px; display: inline-block; background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 210, 63, .5); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; color: var(--gold); }
 .w-b-next.warn { border-color: var(--hp); color: #fff; background: rgba(255, 59, 92, .55); animation: pulse 0.8s infinite; }
 .w-b-bottom { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(620px, calc(100vw - 16px)); background: var(--glass2); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(46, 230, 255, .45); border-radius: 14px; padding: 10px; box-shadow: 0 0 24px rgba(46, 230, 255, .25); }
-.w-b-log { min-height: 36px; font-size: 13px; line-height: 1.35; margin-bottom: 6px; }
+.w-b-log { min-height: 36px; padding-right: 56px; font-size: 13px; line-height: 1.35; margin-bottom: 6px; }
 .w-b-log b { color: var(--gold); }
 .w-b-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .w-b-stats .w-b-bar { margin: 0; }

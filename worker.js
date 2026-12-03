@@ -3689,9 +3689,9 @@ const WORLD_BRANCHES = { netrunner: "Netrunner", samurai: "Street Samurai", mage
 // Turn-based fight moves. The three base moves are always known; each skill
 // tree branch unlocks one move per tier (1 to 3), learned with tree points.
 const WORLD_MOVES = {
-strike: { name: "Strike", cost: 0, desc: "d20 + attack vs AC, 1d6 + damage.", fx: "slash" },
+strike: { name: "Strike", cost: 0, desc: "d20 + attack vs AC, 1d6 + 1 + damage.", fx: "slash" },
 guard: { name: "Guard", cost: 0, desc: "Halve the next hit and gain 15 extra focus.", fx: "shield" },
-patch: { name: "Patch Up", cost: 20, desc: "Heal 5 + half your Fighting level.", fx: "heal" },
+patch: { name: "Patch Up", cost: 15, desc: "Heal 5 + half your Fighting level.", fx: "heal" },
 hack: { branch: "netrunner", tier: 1, name: "Hack", cost: 20, desc: "Never misses: 3 damage and enemy AC -3 for 3 turns.", fx: "hack" },
 virus: { branch: "netrunner", tier: 2, name: "Overclock Virus", cost: 30, desc: "4 damage a turn for 3 turns.", fx: "hack" },
 crash: { branch: "netrunner", tier: 3, name: "System Crash", cost: 50, desc: "10 damage and the enemy skips its next turn.", fx: "hack" },
@@ -5165,7 +5165,7 @@ dmg = hurt(dmg);
 ev.push({ a: "p", mv, fx: move.fx, kind: r.hit ? "hit" : "miss", dmg, crit: r.crit, roll: { d: r.d, b: r.b, tot: r.tot, vs: r.vs } });
 };
 switch (mv) {
-case "strike": swing(0, 6, dmgB); break;
+case "strike": swing(0, 6, dmgB + 1); break;
 case "dash": swing(2, 6, dmgB + 4); break;
 case "thousand": for (let i = 0; i < 4 && b.ehp > 0; i++) swing(-2, 4, Math.floor(dmgB / 2)); break;
 case "guard": b.fx.guard = 1; b.focus = Math.min(100, b.focus + 15); ev.push({ a: "p", mv, fx: "shield", kind: "buff", text: "You raise your guard." }); break;
@@ -5185,7 +5185,7 @@ ev.push({ a: "e", kind: "stunned", text: `The ${b.def.name} is rebooting.` });
 } else {
 const em = b.def.pattern[b.pi % b.def.pattern.length];
 b.pi++;
-const pac = 10 + mods.def + Math.floor(fl / 8);
+const pac = 11 + mods.def + Math.floor(fl / 8);
 if (em.type === "tele") ev.push({ a: "e", mv: em.name, kind: "tele", text: em.text });
 else if (em.type === "heal") { const amt = Math.min(em.amt, b.emax - b.ehp); b.ehp += amt; ev.push({ a: "e", mv: em.name, kind: "heal", amt, text: em.text }); }
 else {
@@ -5210,7 +5210,7 @@ b.fx.counter = 0;
 if (b.ehp > 0 && b.fx.dotT > 0) { b.fx.dotT--; ev.push({ a: "p", kind: "dot", fx: "hack", dmg: hurt(b.fx.dot), text: "The virus bites." }); }
 if (b.ehp > 0 && b.fx.drone) ev.push({ a: "p", kind: "drone", fx: "drone", dmg: hurt(b.fx.drone), text: "Your drone zaps it." });
 if (b.fx.acT > 0) b.fx.acT--;
-b.focus = Math.min(100, b.focus + 12);
+b.focus = Math.min(100, b.focus + 15);
 this.touch(p);
 this.dirty(p);
 this.send(p, { t: "bturn", ev, state: this.battleState(p) });

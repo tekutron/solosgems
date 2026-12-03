@@ -893,7 +893,7 @@ g = new THREE.Group();
 const body = new THREE.Group();
 g.add(body);
 const col = n.color || "#9ff3ff";
-const mat = new THREE.MeshBasicMaterial({ color: neonCol(col, 0.2), transparent: true, opacity: 0.55, depthWrite: false });
+const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(0.75), transparent: true, opacity: 0.45, depthWrite: false });
 part(body, G.sph, 0, 0.6, 0.6, 0.6, 0, 1.05, 0, { mat, noOutline: true });
 rot(part(body, G.cone6, 0, 0.6, 0.8, 0.6, 0, 0.6, 0, { mat, noOutline: true }), "x", Math.PI);
 part(body, G.sph, 0x111111, 0.1, 0.16, 0.05, -0.11, 1.1, 0.27, { noOutline: true });
@@ -905,7 +905,7 @@ if (n.id === "ghost-neeva") part(body, G.box, 0x3ddc4a, 0.3, 0.03, 0.05, 0, 0.78
 const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 0.08, 16), glowMat(col, 0.8, 0.3));
 base.position.y = 0.04;
 g.add(base);
-const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.35, 1.6, 16, 1, true), glowMat(col, 0.08, 0.2));
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.35, 1.6, 16, 1, true), glowMat(col, 0.05, 0));
 beam.position.y = 0.85;
 g.add(beam);
 body.userData.mat = mat;
@@ -1436,7 +1436,7 @@ for (const e of npcs.values()) animEnt(e, t, real, false);
 for (const g of dyn.ghosts) {
 const b = g.userData.body;
 b.position.y = Math.sin(t * 2 + g.position.x) * 0.12 + 0.1;
-if (b.userData.mat) b.userData.mat.opacity = Math.random() < 0.03 ? 0.2 : 0.5 + Math.sin(t * 7 + g.position.z) * 0.06;
+if (b.userData.mat) b.userData.mat.opacity = Math.random() < 0.03 ? 0.15 : 0.42 + Math.sin(t * 7 + g.position.z) * 0.05;
 }
 for (const g of dyn.floaters) { const b = g.userData.body; b.position.y = 0.25 + Math.sin(t * 1.6) * 0.15; if (b.userData.orbit) b.userData.orbit.rotation.y = t * 0.8; }
 for (const f of dyn.fires) {
@@ -2026,7 +2026,8 @@ openWin(o.title, "bill", box);
 let lastEar = 0, lastActivity = performance.now(), lastLines = [];
 function earLine(text, fromAi) {
 lastEar = performance.now();
-addLog("ear", `<b>Herald${fromAi ? "" : ""}:</b> ${esc(text)}`);
+addLog("ear", `<b>Herald:</b> ${esc(text)}`);
+if (battle) return;
 const n = $("#w-narr");
 if (!n.hidden && !n.classList.contains("ear")) return; // a big Herald moment is showing
 n.classList.add("ear");
@@ -2146,12 +2147,13 @@ me.obj.rotation.y = Math.atan2(dx, dz);
 foe.obj.rotation.y = Math.atan2(-dx, -dz);
 // side-on camera, like a fighting game
 cam.yaw = Math.atan2(dx, dz) + Math.PI / 2;
-cam.pitch = 0.32;
-cam.dist = Math.max(6.5, Math.hypot(dx, dz) * 2.4);
+cam.pitch = 0.45;
+cam.dist = Math.max(8.5, Math.hypot(dx, dz) * 3);
 }
 $("#w-b-ename").textContent = m.enemy.name + (m.practice ? " (practice)" : "");
 $("#w-b-log").innerHTML = `<b>${esc(m.enemy.name)}:</b> ${esc(m.intro || "")}`;
 battleUiShow(true);
+$("#w-narr").hidden = true;
 renderBattle();
 burst(me ? me.tx : 0, me ? me.ty : 0, "FIGHT!", "level");
 shakeCam(0.25);
