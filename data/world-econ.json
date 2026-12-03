@@ -1905,5 +1905,245 @@
    "secs": 8,
    "tip": "GPT-2 writes a fake dispatch call good enough to fool a radio: 'Suspect seen heading the other way.' Generated text has been fooling people since 2019."
   }
+ },
+ "pawn": {
+  "about": "Grubbins' No-Questions Pawn (queue 3d). Lefty runs the counter. worth = what the thing is worth in use: a part's cheapest supplier price or rarity value, a bag item's value, a stolen product's wholesale. Lefty pays worth x rate x condition, x hotMult when it's hot (recently stolen: drone wreck salvage, loot piles, prototype silicon, Stolen GPUs and Leaked Data), and never more than worth x maxQuote even after a haggle. Selling hot goods adds hotHeat Heat each. Buy-back: the last few things players pawned plus oddities that rotate every stock.secs (the same for everyone), sometimes a rare part you can't buy anywhere else.",
+  "npc": "lefty",
+  "rate": 0.42,
+  "maxQuote": 0.8,
+  "hotMult": 0.6,
+  "hotHeat": 2.5,
+  "hotSecs": 900,
+  "rarity": {
+   "common": 12,
+   "uncommon": 45,
+   "rare": 320,
+   "mythic": 2400
+  },
+  "cond": [
+   [
+    "Mint",
+    1.0
+   ],
+   [
+    "Used",
+    0.82
+   ],
+   [
+    "Busted",
+    0.6
+   ]
+  ],
+  "hotProducts": [
+   "hot-gpu",
+   "leaked-data"
+  ],
+  "products": [
+   "hot-gpu",
+   "leaked-data",
+   "bootleg-model"
+  ],
+  "haggle": {
+   "dc": 12,
+   "up": 0.25,
+   "crit": 0.45,
+   "down": 0.15,
+   "cool": 60
+  },
+  "stock": {
+   "secs": 900,
+   "n": 5,
+   "players": 4,
+   "markup": 1.2,
+   "rareChance": 0.35,
+   "keepSecs": 86400
+  },
+  "lines": {
+   "common": [
+    "Lefty sniffs it. \"Smells like a tetanus shot. I'll give you something.\"",
+    "\"I got a bucket of these. The bucket's worth more.\"",
+    "\"Every pawn shop in the Undercity has nine of these. Now I have ten.\"",
+    "\"Common as rain. And it IS raining. On it. Right now.\""
+   ],
+   "uncommon": [
+    "\"Ooh. This one's only been stolen twice.\"",
+    "Lefty holds it to the light. \"Decent. Don't tell anyone I said decent.\"",
+    "\"Somebody loved this once. Then they needed rent money.\""
+   ],
+   "rare": [
+    "Lefty's eyebrows go up. Then he forces them back down. \"Eh. It's fine.\"",
+    "\"Where'd you get this? Don't answer. I'll give you a number that insults us both.\"",
+    "\"This is real. Which is rare. Which is the problem.\""
+   ],
+   "mythic": [
+    "Lefty locks the door. \"You did NOT bring this in here. Also: how much.\"",
+    "\"OmniGuild serial numbers. Lovely. I'll file them off with my feelings.\""
+   ],
+   "junk": [
+    "\"I'll take it. Not because it's worth anything. Because I'm lonely.\"",
+    "\"This is garbage. I'm a garbage-adjacent business. We'll work it out.\"",
+    "Lefty pokes it with a pencil. The pencil gets worse.",
+    "\"I'll give you a dollar and a look of pity. The look is free.\""
+   ],
+   "hot": [
+    "\"This is still WARM. Literally. Why is it warm.\"",
+    "\"That's got a Compliance asset tag on it. I'll scrape it off. It'll cost you.\"",
+    "\"Hot goods, cold cash. Less cash, actually. Way less.\""
+   ],
+   "fish": [
+    "\"A fish. At a pawn shop. You're a visionary.\"",
+    "\"It's looking at me. Price goes down when they look at me.\""
+   ],
+   "product": [
+    "\"I don't sell this. I 'relocate' it. Out of town. Fast.\"",
+    "\"Leaked data, stolen silicon, bootleg brains. My three food groups.\""
+   ]
+  },
+  "sold": [
+   "Lefty slides the cash across like it's contagious.",
+   "Lefty counts it out twice and still shorts you a dollar. Then gives it back. \"Habit.\"",
+   "\"Pleasure doing business. Mostly business. Barely pleasure.\"",
+   "The cash smells like a dumpster. It spends the same."
+  ],
+  "roast": [
+   "\"You brought me THIS? I've seen better stuff in a drone's lunchbox.\"",
+   "\"If I wanted junk I'd look in a mirror. Hey, don't tell my mirror.\"",
+   "\"Your taste in salvage is a cry for help.\""
+  ],
+  "odd": [
+   "pawn-guitar",
+   "pawn-trophy",
+   "pawn-tv",
+   "pawn-teeth",
+   "pawn-sword",
+   "pawn-ring",
+   "pawn-ai",
+   "pawn-plant",
+   "pawn-mask",
+   "pawn-vinyl"
+  ]
+ },
+ "casino": {
+  "about": "The Overfit Casino (queue 3e). In-game cash only: no real money, no purchases, nothing converts to anything real. Every outcome is rolled on the server with crypto.getRandomValues, and every game has a visible house edge (slots RTP is computed from the paytable; blackjack pays 6:5 with the dealer hitting soft 17 and no splits; double-zero roulette; Benchmark Betting odds carry a raceEdge margin). Table limits scale with the best model you have trained (limits[i] = max bet once model index i-1 is trained; index 0 = nothing trained yet). The daily cap is cap x the table limit in NET winnings per UTC day: past it, payouts are trimmed and the pit boss stops you. Winnings are dirty money: heatBase + heatPer x (profit / limit) Heat, at most heatMax per win. The high-roller room doubles the limit (not the cap) while you hold vipCash x the limit in cash.",
+  "npcs": [
+   "jolene",
+   "dealer7"
+  ],
+  "min": 1,
+  "limits": [
+   25,
+   40,
+   75,
+   150,
+   300,
+   600,
+   1200,
+   3000,
+   6000,
+   12000
+  ],
+  "cap": 5,
+  "vip": 2,
+  "vipCash": 20,
+  "heatBase": 0.5,
+  "heatPer": 1.5,
+  "heatMax": 6,
+  "slots": {
+   "syms": {
+    "bug": {
+     "w": 6,
+     "icon": "🐛",
+     "name": "Bug"
+    },
+    "chip": {
+     "w": 6,
+     "icon": "🔲",
+     "name": "Chip"
+    },
+    "coin": {
+     "w": 5,
+     "icon": "🪙",
+     "name": "KaiCoin"
+    },
+    "drone": {
+     "w": 4,
+     "icon": "🛸",
+     "name": "Drone"
+    },
+    "neuron": {
+     "w": 3,
+     "icon": "🧠",
+     "name": "Neuron"
+    },
+    "gpu": {
+     "w": 2,
+     "icon": "🎞️",
+     "name": "GPU"
+    },
+    "herald": {
+     "w": 1,
+     "icon": "🧙",
+     "name": "Herald"
+    }
+   },
+   "three": {
+    "herald": 500,
+    "gpu": 50,
+    "neuron": 25,
+    "drone": 12,
+    "coin": 8,
+    "chip": 5,
+    "bug": 2
+   },
+   "two": {
+    "herald": 10,
+    "gpu": 4,
+    "neuron": 3,
+    "drone": 2,
+    "coin": 2,
+    "chip": 1,
+    "bug": 0
+   },
+   "anyHerald": 1
+  },
+  "bj": {
+   "bjPays": 1.2,
+   "h17": true,
+   "edge": 2.5,
+   "about": "edge: measured with basic strategy over 2,000,000 simulated hands (infinite deck, 6:5 blackjack, dealer hits soft 17, double on any two cards, no splits): 2.47% of money staked."
+  },
+  "roulette": {
+   "zeros": 2
+  },
+  "race": {
+   "edge": 0.1,
+   "n": 4,
+   "names": [
+    "Overfit-9000",
+    "LlamaDrama",
+    "Clippy Reborn",
+    "Hallucinator XL",
+    "Gradient Gary",
+    "Tokenator",
+    "Sir Prompts-a-Lot",
+    "Captcha Crusher",
+    "Paperclip Maximizer",
+    "Vibe Coder 3",
+    "Mixture of Excuses",
+    "Autocomplete Andy",
+    "Beam Search Bob",
+    "Temperature 2.0"
+   ],
+   "benches": [
+    "Count the R's in Strawberry",
+    "Trolley Problem Speedrun",
+    "Captcha Gauntlet",
+    "Haiku-Off",
+    "Vibes-Bench",
+    "Long Division Under Pressure",
+    "Explain a Joke Without Ruining It",
+    "Write Code That Compiles First Try"
+   ]
+  }
  }
 }

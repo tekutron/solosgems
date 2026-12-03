@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v21)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v22)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -3971,6 +3971,7 @@ for (const a of this.areas.values()) for (const n of a.npcs.values()) if (n.buye
 const ai = await this.ctx.storage.get("aiday");
 if (ai) this.aiDay = ai;
 try { this.lb = (await this.ctx.storage.get("lb:finale")) || []; } catch (err) { this.lb = []; }
+try { this.pawnW = (await this.ctx.storage.get("pawn")) || null; } catch (err) { this.pawnW = null; }
 })().catch((err) => {
 this.loaded = null;
 throw err;
@@ -4541,6 +4542,10 @@ case "chase":
 return this.chaseOp(p, m);
 case "egg":
 return this.eggOp(p, m);
+case "pawn":
+return this.pawnOp(p, m);
+case "cas":
+return this.casOp(p, m);
 case "look": {
 const l = worldLook(m.look);
 if (!l) return;
@@ -5078,6 +5083,8 @@ const DL = h.biz && h.biz.lab && h.biz.lab.deliver;
 if (DL && DL.npc === npc.id) return this.deliverCheck(p, 2);
 const opts = [];
 if (npc.supplier && this.econ.suppliers[npc.supplier]) opts.push({ id: "supply", label: "Buy product & parts" });
+if (npc.pawn && this.econ.pawn) opts.push({ id: "pawn", label: "Pawn stuff / browse the case" });
+if (npc.casino && this.econ.casino) opts.push({ id: "casino", label: npc.casino === "dealer" ? "Deal me in" : "Hit the tables" });
 let text = worldPick(npc.lines || ["..."]);
 // the old RPG junk shop only shows on NPCs that aren't Octane suppliers (suppliers already sell parts)
 if (npc.shop && !npc.supplier) opts.push({ id: "trade", label: "Sell junk / buy gear" });
@@ -5116,6 +5123,8 @@ if (opt === "trade" && npc.shop) return this.openShop(p);
 if (opt === "supply" && npc.supplier) return this.supplyWin(p, npc);
 if (opt === "sell" && npc.buyer) return this.sell(p, npc);
 if (opt === "haggle" && npc.buyer) return this.haggle(p, npc);
+if (opt === "pawn" && npc.pawn) return this.pawnWin(p, npc);
+if (opt === "casino" && npc.casino) return this.casWin(p, npc);
 if (opt === "job" && npc.buyer) { p.talking = null; this.sideNew(p, npc.name); return; }
 if (opt === "bye") { p.talking = null; return; }
 if (opt === "main" && npc.id === "herald" && !(h.main.step > 0)) {
@@ -5294,7 +5303,7 @@ p.act = null;
 if (def.drive) return this.mount(p, t);
 if (t.kind === "pile") {
 let got = 0;
-while (t.items.length && this.freeSlot(h) >= 0) { const id = t.items.shift(); const s = this.freeSlot(h); h.inv[s] = id; got++; }
+while (t.items.length && this.freeSlot(h) >= 0) { const id = t.items.shift(); const s = this.freeSlot(h); h.inv[s] = id; got++; if (h.biz && t.owner !== p.key) this.markHot(h.biz, "i:" + id, 1); }
 if (t.gold) { h.gold += t.gold; got++; t.gold = 0; }
 this.touch(p);
 this.game(p, got ? `You scoop up ${got} thing${got > 1 ? "s" : ""} from the pile.${t.items.length ? " Your bag is full, the rest stays." : ""}` : "Your bag is full. The pile mocks you.");
@@ -5327,6 +5336,7 @@ t.got[p.key] = 1;
 const tab = this.econ.partTables.drone;
 const id = worldPick(tab[this.scavTier(h.biz, tab, this.rollTier(this.mods(h).luck + 2))] || tab.common);
 h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1);
+this.markHot(h.biz, "p:" + id, 1); // Compliance property: hot at the pawn shop for a while
 this.send(p, { t: "parts", got: [id], why: "drone" });
 this.sfx(p, "+" + this.econ.parts[id].name.toUpperCase(), "rare", t.x, t.y);
 this.xp(p, "salvage", 20);
@@ -5477,6 +5487,9 @@ h.biz.parts[id] = Math.min(99, (h.biz.parts[id] || 0) + 1);
 this.send(p, { t: "parts", got: [id], why: "herald" });
 this.touch(p);
 done.push("handed you a " + this.econ.parts[id].name);
+// sometimes a weird extra for the bag: worthless to you, pawnable at Lefty's
+const odd = this.econ.pawn && Math.random() < 0.4 ? worldPick(this.econ.pawn.odd || []) : null;
+if (odd && this.loot.items[odd] && this.freeSlot(h) >= 0) { h.inv[this.freeSlot(h)] = odd; done.push("tossed a " + this.loot.items[odd].name + " in your bag (Lefty at the pawn shop might want it)"); }
 } else if (x.do === "cash" || x.do === "gold") {
 const n = Math.max(-20, Math.min(10, Math.round(+x.n || 0)));
 if (!n) continue;
@@ -6070,12 +6083,8 @@ const dl = p.deal;
 if (!dl || dl.npc !== npc.id || dl.hag) return;
 const arch = E.archetypes[npc.buyer];
 const loyal = Math.min(5, h.biz.loyal[npc.id] || 0);
-const bonus = Math.floor(this.lvl(h, "hustle") / 3) + loyal + Math.floor(this.mods(h).luck / 2);
-const d = worldD20();
-const tot = d + bonus;
-const ok = d === 20 || (d !== 1 && tot >= arch.dc);
+const { d, ok, text: roll } = this.hagRoll(p, arch.dc, loyal);
 dl.hag = 1;
-const roll = `Hustle roll ${d}${bonus ? ` +${bonus}` : ""} = ${tot}, needed ${arch.dc}`;
 this.send(p, { t: "roll", text: "Haggle: " + roll, ok, d });
 if (ok) {
 dl.price = Math.round(dl.price * (d === 20 ? 1.5 : 1.3));
@@ -6241,7 +6250,7 @@ const id = worldPick(tab[tier] && tab[tier].length ? tab[tier] : tab.common);
 const pt = E.parts[id];
 b.parts[id] = Math.min(99, (b.parts[id] || 0) + 1);
 this.send(p, { t: "parts", got: [id], why: o.src });
-if (pt.rarity === "mythic") { this.sfx(p, "PROTOTYPE!", "mythic"); this.heraldMoment(p, "mythic", { name: h.name, item: pt.name }, `${h.name} just dug a ${pt.name} out of the trash. OmniGuild wants it back. Badly.`, false); this.addHeat(p, 15, "owning stolen prototype silicon"); }
+if (pt.rarity === "mythic") { this.sfx(p, "PROTOTYPE!", "mythic"); this.heraldMoment(p, "mythic", { name: h.name, item: pt.name }, `${h.name} just dug a ${pt.name} out of the trash. OmniGuild wants it back. Badly.`, false); this.addHeat(p, 15, "owning stolen prototype silicon"); this.markHot(b, "p:" + id, 1); }
 else if (pt.rarity === "rare") this.sfx(p, "RARE PART!", "rare");
 else this.sfx(p, "+" + pt.name.toUpperCase(), "level");
 this.game(p, `Salvaged: ${pt.icon} ${pt.name} (${pt.rarity}).`);
@@ -7792,6 +7801,11 @@ this.send(p, { t: "chase", ev: "escape", on: false, how, text, heat: Math.round(
 this.send(p, this.bzMsg(p));
 this.herald(`${h.name} shook a ${c.tier}-star OmniGuild pursuit. Somewhere a drone is being yelled at by its manager.`, p, "area");
 this.recent(p, `escaped a ${c.tier}-star cop chase`);
+// loot from the getaway: a pursuit drone goes down nearby, full of hot parts to fence at the pawn shop
+if (C.wreck !== false && (c.tier >= 2 || Math.random() < 0.5)) {
+const spot = this.freeNear(a, h.x, h.y, p, 3, 7);
+if (spot) { this.addThing(a, "dronewreck", spot[0], spot[1], { got: {} }); this.game(p, "One of the pursuit drones clipped a billboard and went down nearby. Strip it, then launder the hot parts at Grubbins' No-Questions Pawn in the Scrapyard."); }
+}
 this.touch(p);
 }
 
@@ -7849,5 +7863,454 @@ npcSay(p, npc, text, canned) {
 if (!this.players.has(p.key)) return;
 this.send(p, { t: "npcsay", npc: npc.id, name: npc.name, text, canned: !!canned });
 this.toArea(p.hero.area, { t: "say", id: "n:" + npc.id, text: text.slice(0, 90) }, p);
+}
+// ---- Grubbins' No-Questions Pawn (queue 3d) ----
+// Lefty buys parts, bag items and stolen tech for quick cash, always below what the
+// thing is worth in use. Hot goods (drone-wreck salvage, loot piles, prototype silicon,
+// Stolen GPUs, Leaked Data) sell lower and add Heat. Tuning: econ.pawn.
+hagRoll(p, dc, loyal) {
+const h = p.hero;
+const bonus = Math.floor(this.lvl(h, "hustle") / 3) + (loyal || 0) + Math.floor(this.mods(h).luck / 2);
+const d = worldD20();
+const tot = d + bonus;
+return { d, bonus, tot, ok: d === 20 || (d !== 1 && tot >= dc), text: `Hustle roll ${d}${bonus ? ` +${bonus}` : ""} = ${tot}, needed ${dc}` };
+}
+hotN(b, key) {
+const H = b && b.hot && b.hot[key];
+if (!H) return 0;
+if (!(H.until > Date.now()) || !(H.n > 0)) { delete b.hot[key]; return 0; }
+return H.n;
+}
+markHot(b, key, n) {
+const P = this.econ.pawn;
+if (!P || !b) return;
+if (!b.hot || typeof b.hot !== "object" || Array.isArray(b.hot)) b.hot = {};
+const cur = this.hotN(b, key);
+b.hot[key] = { n: Math.min(99, cur + (n || 1)), until: Date.now() + P.hotSecs * 1000 };
+}
+useHot(b, key, n) {
+const cur = this.hotN(b, key);
+if (!cur) return;
+if (cur - n <= 0) delete b.hot[key]; else b.hot[key].n = cur - n;
+}
+pawnNpc(p) {
+const P = this.econ.pawn, h = p.hero, a = this.areas.get(h.area);
+const npc = P && a && a.npcs.get(P.npc);
+return npc && worldCheb(h.x, h.y, npc.x, npc.y) <= 3 ? npc : null;
+}
+// What the thing is worth in use: a part's cheapest supplier price (or its rarity value),
+// a bag item's value, a stolen product's wholesale price.
+pawnWorth(kind, id) {
+const E = this.econ, P = E.pawn;
+if (kind === "p") {
+const pt = E.parts[id];
+if (!pt) return 0;
+let best = null;
+for (const sp of Object.values(E.suppliers || {})) { const v = (sp.parts || {})[id]; if (v != null && (best == null || v < best)) best = v; }
+return best != null ? best : P.rarity[pt.rarity] || 10;
+}
+if (kind === "i") { const it = this.loot.items[id]; return it && !it.quest && !it.pet ? it.value || 0 : 0; }
+if (kind === "s") return E.products[id] ? this.wholesale(id) || Math.round(E.products[id].base * 0.5) : 0;
+return 0;
+}
+pawnHash(s) { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x; }
+// Lefty's inspection: fixed per hero, item and day, so reopening the case can't reroll it.
+pawnCond(p, kind, id) {
+if (kind === "s") { const st = p.hero.biz.stash[id]; const q = st ? st.q : 60; return q >= 80 ? 0 : q >= 50 ? 1 : 2; }
+const r = this.pawnHash(p.key + "|" + kind + id + "|" + worldToday()) % 10;
+return r < 3 ? 0 : r < 8 ? 1 : 2;
+}
+pawnLine(p, kind, id, hot, worth) {
+const P = this.econ.pawn, L = P.lines, E = this.econ;
+let list;
+if (hot) list = L.hot;
+else if (kind === "s") list = L.product;
+else if (kind === "p") list = L[E.parts[id].rarity] || L.common;
+else { const it = this.loot.items[id]; list = it && (it.raw || it.cooked) ? L.fish : worth < 5 ? L.junk : L[it && it.rarity] || L.common; }
+return list[this.pawnHash(p.key + id + (hot ? "!" : "")) % list.length];
+}
+pawnRows(p) {
+const E = this.econ, P = E.pawn, h = p.hero, b = h.biz, now = Date.now();
+const rows = [];
+if (p.pawnHag && now - (p.pawnHag.t || 0) > 600000) p.pawnHag = null;
+const hag = (p.pawnHag && p.pawnHag.k) || {};
+const add = (kind, id, n, hot) => {
+const worth = this.pawnWorth(kind, id);
+const c = this.pawnCond(p, kind, id), cm = P.cond[c][1];
+const k = kind + ":" + id + (hot ? "!" : "");
+const base = worth * P.rate * cm * (hot ? P.hotMult : 1);
+const mult = hag[k] || 1;
+const price = worth >= 2 ? Math.max(1, Math.min(Math.floor(worth * P.maxQuote), Math.round(base * mult))) : 0;
+let name, icon, rarity;
+if (kind === "p") { const pt = E.parts[id]; name = pt.name; icon = pt.icon; rarity = pt.rarity; }
+else if (kind === "s") { const pr = E.products[id]; name = pr.name; icon = pr.icon; rarity = "product"; }
+else { const it = this.loot.items[id]; name = it.name; icon = it.icon; rarity = it.rarity; }
+const heat = hot ? Math.round(P.hotHeat * (rarity === "mythic" ? 3 : 1) * 10) / 10 : 0;
+rows.push({ k, kind, id, n, hot: hot ? 1 : 0, name, icon, rarity, cond: P.cond[c][0], worth, price, hag: hag[k] ? (hag[k] > 1 ? 1 : -1) : 0, heat, line: this.pawnLine(p, kind, id, hot, worth) });
+};
+for (const [id, n] of Object.entries(b.parts || {})) {
+if (!(n > 0) || !E.parts[id]) continue;
+const hn = Math.min(n, this.hotN(b, "p:" + id));
+if (n - hn > 0) add("p", id, n - hn, false);
+if (hn > 0) add("p", id, hn, true);
+}
+const inv = {};
+for (const id of h.inv) if (id && this.loot.items[id] && !this.loot.items[id].quest && !this.loot.items[id].pet) inv[id] = (inv[id] || 0) + 1;
+for (const [id, n] of Object.entries(inv)) {
+const hn = Math.min(n, this.hotN(b, "i:" + id));
+if (n - hn > 0) add("i", id, n - hn, false);
+if (hn > 0) add("i", id, hn, true);
+}
+for (const id of P.products || []) { const st = b.stash[id]; if (st && st.n > 0 && E.products[id]) add("s", id, st.n, (P.hotProducts || []).includes(id)); }
+return rows;
+}
+// The buy-back case: the last few things players pawned, plus oddities that rotate every
+// stock.secs, the same for everyone (seeded by the period), sometimes a rare part.
+pawnStock() {
+const E = this.econ, P = E.pawn, S = P.stock, now = Date.now();
+const per = Math.floor(now / (S.secs * 1000));
+const W = this.pawnW || (this.pawnW = { pl: [], sold: {}, seq: 0 });
+W.pl = (W.pl || []).filter((r) => now - r.t < S.keepSecs * 1000).slice(-S.players);
+for (const k of Object.keys(W.sold || {})) if (+k < per) delete W.sold[k];
+let seed = (per * 2654435761) >>> 0;
+const rnd = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const pool = [...(P.odd || []).filter((id) => this.loot.items[id]).map((id) => ["i", id]), ...Object.keys(E.parts).filter((id) => ["common", "uncommon"].includes(E.parts[id].rarity)).map((id) => ["p", id])];
+const picks = [];
+while (picks.length < S.n && pool.length) picks.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+if (rnd() < S.rareChance) {
+// a rare part, preferring ones no supplier sells (the reason to keep checking)
+const rares = Object.keys(E.parts).filter((id) => E.parts[id].rarity === "rare");
+const unsold = rares.filter((id) => !Object.values(E.suppliers).some((sp) => sp.parts && sp.parts[id] != null));
+const list = unsold.length ? unsold : rares;
+if (list.length) picks[picks.length - 1] = ["p", list[Math.floor(rnd() * list.length)]];
+}
+const sold = (W.sold && W.sold[per]) || [];
+const rows = [];
+picks.forEach(([kind, id], i) => {
+const sid = `o${per}-${i}`;
+const mk = S.markup + rnd() * 0.3;
+if (sold.includes(sid)) return;
+rows.push(this.pawnStockRow(sid, kind, id, Math.max(2, Math.round(this.pawnWorth(kind, id) * mk)), ""));
+});
+const pl = W.pl.map((r) => this.pawnStockRow(r.sid, r.kind, r.id, r.price, r.from)).filter((r) => r);
+return { per, until: (per + 1) * S.secs * 1000, rows: [...pl.reverse(), ...rows.filter((r) => r)] };
+}
+pawnStockRow(sid, kind, id, price, from) {
+const E = this.econ;
+if (kind === "p") { const pt = E.parts[id]; if (!pt) return null; return { sid, kind, id, price, from, name: pt.name, icon: pt.icon, rarity: pt.rarity, desc: this.partLine(pt) }; }
+const it = this.loot.items[id];
+if (!it) return null;
+return { sid, kind, id, price, from, name: it.name, icon: it.icon, rarity: it.rarity, desc: it.quirk || "" };
+}
+pawnSave() { if (this.pawnW) this.ctx.storage.put("pawn", this.pawnW).catch(() => {}); }
+pawnWin(p, npc) {
+const P = this.econ.pawn, b = p.hero.biz;
+if (!P || !b) return;
+p.pawnAt = npc.id;
+p.talking = null;
+const st = this.pawnStock();
+this.send(p, { t: "pawn", npc: npc.id, name: "Grubbins' No-Questions Pawn", rows: this.pawnRows(p), stock: st.rows, until: st.until, now: Date.now(), cool: Math.max(0, Math.ceil(((p.pawnCool || 0) - Date.now()) / 1000)), loyal: Math.min(5, b.loyal[npc.id] || 0), cash: p.hero.gold });
+}
+pawnOp(p, m) {
+const E = this.econ, P = E.pawn, h = p.hero, b = h.biz, now = Date.now();
+if (!P || !b) return;
+const npc = this.pawnNpc(p);
+if (!npc) return this.game(p, "Walk up to Lefty at the pawn counter first.");
+if (m.op === "open") return this.pawnWin(p, npc);
+if (m.op === "sell" || m.op === "haggle") {
+if ((p.pawnCool || 0) > now) return this.send(p, { t: "pawnres", ev: "cool", text: `Lefty won't even look at you for another ${Math.ceil((p.pawnCool - now) / 1000)}s. "You called my cousin ugly. He IS ugly. Still."` });
+const row = this.pawnRows(p).find((r) => r.k === String(m.k || ""));
+if (!row) return this.pawnWin(p, npc);
+if (m.op === "haggle") {
+if (row.hag || !row.price) return;
+const H = P.haggle;
+const loyal = Math.min(5, b.loyal[npc.id] || 0);
+const r = this.hagRoll(p, H.dc, loyal);
+p.pawnHag = p.pawnHag || { t: now, k: {} };
+p.pawnHag.t = now;
+let text;
+if (r.ok) { p.pawnHag.k[row.k] = 1 + (r.d === 20 ? H.crit : H.up); this.xp(p, "hustle", 8); text = r.d === 20 ? `${r.text}. Lefty's loupe falls out. "FINE. Highway robbery. I respect it."` : `${r.text}. Lefty grumbles and bumps the number. "Don't tell Grubbins."`; }
+else {
+p.pawnHag.k[row.k] = 1 - H.down;
+text = `${r.text}. "Oh, you want to negotiate? Now it's worse."`;
+if (r.d === 1) { p.pawnCool = now + H.cool * 1000; text = `${r.text}. Natural 1. You accidentally insult Lefty's mother, who is also Grubbins' aunt. "Out. One minute. Think about what you did."`; }
+}
+this.send(p, { t: "roll", text: "Haggle: " + r.text, ok: r.ok, d: r.d });
+this.send(p, { t: "pawnres", ev: "haggle", ok: r.ok ? 1 : 0, d: r.d, k: row.k, text });
+return this.pawnWin(p, npc);
+}
+const n = Math.max(1, Math.min(row.n, 10, m.n | 0 || 1));
+const [kind, id] = [row.kind, row.id];
+if (kind === "p") { b.parts[id] -= n; if (b.parts[id] <= 0) delete b.parts[id]; }
+else if (kind === "s") { const st = b.stash[id]; st.n -= n; if (st.n <= 0) delete b.stash[id]; }
+else { let left = n; for (let i = 0; i < h.inv.length && left > 0; i++) if (h.inv[i] === id) { h.inv[i] = null; left--; } }
+if (row.hot && kind !== "s") this.useHot(b, kind + ":" + id, n);
+const cash = row.price * n;
+h.gold += cash;
+b.loyal[npc.id] = Math.min(5, (b.loyal[npc.id] || 0) + 1);
+b.pawned = (b.pawned || 0) + n;
+if (row.hot) this.addHeat(p, row.heat * n, "fencing hot goods");
+this.xp(p, "hustle", Math.min(40, 3 + Math.round(cash / 10)));
+// it goes in the buy-back case for everyone else (stolen products get "relocated out of town")
+if (kind !== "s" && row.worth > 0) {
+const W = this.pawnW || (this.pawnW = { pl: [], sold: {}, seq: 0 });
+W.seq = (W.seq || 0) + 1;
+W.pl.push({ sid: "p" + W.seq + "-" + (now % 100000), kind, id, price: Math.max(row.price + 1, Math.round(row.worth * P.stock.markup)), from: h.name, t: now });
+W.pl = W.pl.slice(-P.stock.players);
+this.pawnSave();
+}
+const junk = row.worth < 5;
+const text = `Sold ${n > 1 ? n + "× " : ""}${row.icon} ${row.name} for $${cash}${row.hot ? ` (hot: +${Math.round(row.heat * n * 10) / 10} Heat)` : ""}. ${worldPick(junk ? P.roast : P.sold)}`;
+this.send(p, { t: "pawnres", ev: "sold", text, cash, hot: row.hot, junk: junk ? 1 : 0, rarity: row.rarity });
+this.sfx(p, `+$${cash}`, row.hot ? "fumble" : "rare", npc.x, npc.y);
+this.recent(p, `pawned ${n > 1 ? n + " " : "a "}${row.name} for $${cash}`);
+this.touch(p);
+return this.pawnWin(p, npc);
+}
+if (m.op === "buy") {
+const st = this.pawnStock();
+const row = st.rows.find((r) => r.sid === String(m.sid || ""));
+if (!row) return this.pawnWin(p, npc);
+if (h.gold < row.price) return this.send(p, { t: "pawnres", ev: "err", text: `"That's $${row.price}. You've got $${h.gold}. I take cash, not optimism."` });
+if (row.kind === "i" && this.freeSlot(h) < 0) return this.send(p, { t: "pawnres", ev: "err", text: "Your bag is full. Pawn something first. That's the circle of life." });
+if (row.kind === "p" && (b.parts[row.id] || 0) >= 99) return;
+h.gold -= row.price;
+if (row.kind === "p") { b.parts[row.id] = (b.parts[row.id] || 0) + 1; this.send(p, { t: "parts", got: [row.id], why: "pawn" }); }
+else { const s = this.freeSlot(h); h.inv[s] = row.id; }
+const W = this.pawnW || (this.pawnW = { pl: [], sold: {}, seq: 0 });
+if (row.sid[0] === "p") W.pl = W.pl.filter((r) => r.sid !== row.sid);
+else { W.sold = W.sold || {}; (W.sold[st.per] = W.sold[st.per] || []).push(row.sid); }
+this.pawnSave();
+this.send(p, { t: "pawnres", ev: "bought", text: `You buy the ${row.icon} ${row.name} for $${row.price}. ${row.from ? `Lefty: "${row.from} pawned that. They cried a little."` : `Lefty: "Excellent choice. By which I mean: no refunds."`}`, rarity: row.rarity });
+this.recent(p, `bought a ${row.name} at the pawn shop`);
+this.touch(p);
+return this.pawnWin(p, npc);
+}
+}
+
+// ---- The Overfit Casino (queue 3e) ----
+// In-game cash only. Every outcome is rolled here with crypto.getRandomValues and every
+// game carries a posted house edge. Limits scale with the best model you've trained, a
+// daily cap trims net winnings, and wins are dirty money (Heat). Tuning: econ.casino.
+casRnd() {
+const u = new Uint32Array(1);
+if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(u);
+else u[0] = Math.floor(Math.random() * 4294967296);
+return u[0] / 4294967296;
+}
+casNpc(p) {
+const C = this.econ.casino, h = p.hero, a = this.areas.get(h.area);
+if (!C || !a) return null;
+for (const id of C.npcs) { const n = a.npcs.get(id); if (n && worldCheb(h.x, h.y, n.x, n.y) <= 4) return n; }
+return null;
+}
+casDay(b) {
+const d = worldToday();
+if (!b.cas || typeof b.cas !== "object" || b.cas.d !== d) b.cas = { d, net: 0, n: 0, won: 0, lost: 0, big: 0 };
+return b.cas;
+}
+casState(p) {
+const C = this.econ.casino, h = p.hero, b = h.biz;
+const cd = this.casDay(b);
+const tier = Math.max(0, Math.min(C.limits.length - 1, this.bestIdx(b) + 1));
+const lim = C.limits[tier], vip = h.gold >= lim * C.vipCash;
+const max = vip ? lim * C.vip : lim, cap = lim * C.cap;
+return { tier, lim, max, vip: vip ? 1 : 0, vipNeed: lim * C.vipCash, cap, net: Math.round(cd.net), left: Math.max(0, Math.round(cap - cd.net)), cash: h.gold, min: C.min, nextLim: C.limits[tier + 1] || 0, edges: this.casEdges() };
+}
+casEdges() {
+if (this.casEdge) return this.casEdge;
+const C = this.econ.casino;
+return (this.casEdge = { slots: Math.round((1 - this.casSlotRtp()) * 1000) / 10, bj: C.bj.edge || 0, roulette: Math.round((C.roulette.zeros / (36 + C.roulette.zeros)) * 1000) / 10, race: Math.round(C.race.edge * 1000) / 10 });
+}
+casSlotRtp() {
+const S = this.econ.casino.slots, ks = Object.keys(S.syms), T = ks.reduce((s, k) => s + S.syms[k].w, 0);
+let rtp = 0;
+for (const a of ks) for (const b of ks) for (const c of ks) rtp += (S.syms[a].w * S.syms[b].w * S.syms[c].w) / (T * T * T) * this.casSlotPay([a, b, c]);
+return rtp;
+}
+casSlotPay(r) {
+const S = this.econ.casino.slots;
+if (r[0] === r[1] && r[1] === r[2]) return S.three[r[0]] || 0;
+for (const s of r) if (r.filter((x) => x === s).length === 2) return S.two[s] || 0;
+return r.includes("herald") ? S.anyHerald || 0 : 0;
+}
+casSpinReel() {
+const S = this.econ.casino.slots, ks = Object.keys(S.syms), T = ks.reduce((s, k) => s + S.syms[k].w, 0);
+let x = this.casRnd() * T;
+for (const k of ks) { x -= S.syms[k].w; if (x < 0) return k; }
+return ks[ks.length - 1];
+}
+// takes the stake; returns an error line or "" when the bet is good
+casStake(p, bet) {
+const st = this.casState(p);
+if (!(bet >= st.min) || bet !== Math.floor(bet)) return `Minimum bet is $${st.min}.`;
+if (bet > st.max) return `Table limit is $${st.max}${st.vip ? " (high-roller room)" : ""}. ${st.nextLim ? `Train a better model and the house raises it to $${st.nextLim}.` : ""}`.trim();
+if (bet > p.hero.gold) return `You have $${p.hero.gold}. Dealer Unit 7 does not extend credit. Dealer Unit 7 does not extend feelings.`;
+if (st.left <= 0) return `The pit boss flagged you: you've won the daily max ($${st.cap}) already. Come back tomorrow (UTC), champ.`;
+p.hero.gold -= bet;
+return "";
+}
+// pays out `ret` (stake included) for a `bet`, trimmed so today's net never passes the cap
+casSettle(p, game, bet, ret, extra) {
+const C = this.econ.casino, h = p.hero, b = h.biz, cd = this.casDay(b);
+const st = this.casState(p);
+let profit = ret - bet, trim = 0;
+const big = profit >= st.lim * 10;
+if (profit > 0 && cd.net + profit > st.cap) { trim = Math.ceil(cd.net + profit - st.cap); profit -= trim; ret -= trim; }
+ret = Math.max(0, Math.round(ret));
+h.gold += ret;
+cd.net += profit;
+cd.n++;
+if (profit > 0) cd.won += profit; else cd.lost += -profit;
+b.casN = (b.casN || 0) + 1;
+let heat = 0;
+if (profit > 0) { heat = Math.min(C.heatMax, C.heatBase + (C.heatPer * profit) / st.lim); heat = Math.round(heat * 10) / 10; this.addHeat(p, heat, "dirty casino money"); }
+if (big) { cd.big++; this.herald(`${h.name} just hit it big at the Overfit Casino. The lights are flashing. So are the Compliance drones.`, p, "area"); }
+if (profit > 0) this.recent(p, `won $${profit} at ${game}`);
+this.touch(p);
+const out = Object.assign({ t: "cas", game, bet, ret, profit, trim, heat, big: big ? 1 : 0 }, extra || {});
+out.st = this.casState(p);
+this.send(p, out);
+return out;
+}
+casCard() {
+const r = 1 + Math.floor(this.casRnd() * 13), s = "♠♥♦♣"[Math.floor(this.casRnd() * 4)];
+return (r === 1 ? "A" : r === 11 ? "J" : r === 12 ? "Q" : r === 13 ? "K" : String(r)) + s;
+}
+casHand(cards) {
+let t = 0, aces = 0;
+for (const c of cards) { const r = c.slice(0, -1); if (r === "A") { aces++; t += 11; } else t += ["J", "Q", "K"].includes(r) ? 10 : +r; }
+while (t > 21 && aces) { t -= 10; aces--; }
+return { t, soft: aces > 0 };
+}
+casBjMsg(p, done) {
+const B = p.hero.biz.casBj;
+if (!B) return { bj: null };
+return { bj: { p: B.p, d: done ? B.d : [B.d[0], "??"], pt: this.casHand(B.p).t, dt: done ? this.casHand(B.d).t : this.casHand([B.d[0]]).t, bet: B.bet, dbl: B.dbl ? 1 : 0, done: done ? 1 : 0 } };
+}
+casBjEnd(p) {
+const C = this.econ.casino, b = p.hero.biz, B = b.casBj;
+const pv = this.casHand(B.p), pbj = B.p.length === 2 && pv.t === 21 && !B.dbl;
+let dv = this.casHand(B.d);
+const dbj = B.d.length === 2 && dv.t === 21;
+let ret = 0, res;
+if (pv.t > 21) res = "bust";
+else if (pbj && dbj) { res = "push"; ret = B.bet; }
+else if (pbj) { res = "blackjack"; ret = Math.round(B.bet * (1 + C.bj.bjPays)); }
+else if (dbj) res = "dealer blackjack";
+else {
+while (dv.t < 17 || (C.bj.h17 && dv.t === 17 && dv.soft)) { B.d.push(this.casCard()); dv = this.casHand(B.d); }
+if (dv.t > 21) { res = "dealer bust"; ret = B.bet * 2; }
+else if (pv.t > dv.t) { res = "win"; ret = B.bet * 2; }
+else if (pv.t === dv.t) { res = "push"; ret = B.bet; }
+else res = "lose";
+}
+const view = this.casBjMsg(p, true);
+b.casBj = null;
+return this.casSettle(p, "blackjack", B.bet, ret, Object.assign(view, { res }));
+}
+casRaceCard(p) {
+const R = this.econ.casino.race;
+const names = R.names.slice();
+const racers = [];
+for (let i = 0; i < R.n; i++) racers.push(names.splice(Math.floor(this.casRnd() * names.length), 1)[0]);
+const w = racers.map(() => Math.pow(0.35 + this.casRnd(), 2.2));
+const T = w.reduce((s, v) => s + v, 0);
+const pr = w.map((v) => v / T);
+p.casRace = { racers, pr, odds: pr.map((q) => Math.max(1.1, Math.floor(((1 - R.edge) / q) * 10) / 10)), bench: worldPick(R.benches), t: Date.now() };
+return p.casRace;
+}
+casWin(p, npc) {
+if (!this.econ.casino || !p.hero.biz) return;
+p.talking = null;
+const card = p.casRace || this.casRaceCard(p);
+this.send(p, Object.assign({ t: "cas", game: "open", npc: npc.id, name: "The Overfit Casino", race: { racers: card.racers, odds: card.odds, bench: card.bench }, st: this.casState(p) }, this.casBjMsg(p, false)));
+}
+casOp(p, m) {
+const C = this.econ.casino, h = p.hero, b = h.biz;
+if (!C || !b) return;
+// ?dbg test hooks, guest heroes only (test slots): rig the next spin, reset today's cap
+if (m.op === "dbg" && h.guest) { if (m.reset) b.cas = null; b.casRig = ["jackpot", "win", "lose", "near"].includes(m.rig) ? m.rig : ""; this.touch(p); return this.send(p, { t: "cas", game: "dbg", st: this.casState(p), rig: b.casRig }); }
+const npc = this.casNpc(p);
+if (!npc) return this.game(p, "Walk up to Jackpot Jolene or Dealer Unit 7 at the Overfit Casino first.");
+if (m.op === "open") return this.casWin(p, npc);
+const err = (text) => this.send(p, { t: "cas", game: "err", text, st: this.casState(p) });
+if (m.op === "bj") {
+const B = b.casBj;
+if (m.act === "deal") {
+if (B) return this.send(p, Object.assign({ t: "cas", game: "bj", st: this.casState(p) }, this.casBjMsg(p, false)));
+const bet = +m.bet;
+const e = this.casStake(p, bet);
+if (e) return err(e);
+b.casBj = { bet, p: [this.casCard(), this.casCard()], d: [this.casCard(), this.casCard()], dbl: 0, t: Date.now() };
+const pv = this.casHand(b.casBj.p), dv = this.casHand(b.casBj.d);
+if (pv.t === 21 || dv.t === 21) return this.casBjEnd(p); // the dealer peeks
+this.touch(p);
+return this.send(p, Object.assign({ t: "cas", game: "bj", st: this.casState(p) }, this.casBjMsg(p, false)));
+}
+if (!B) return err("Deal a hand first.");
+if (m.act === "hit") {
+B.p.push(this.casCard());
+if (this.casHand(B.p).t >= 21) return this.casBjEnd(p);
+this.touch(p);
+return this.send(p, Object.assign({ t: "cas", game: "bj", st: this.casState(p) }, this.casBjMsg(p, false)));
+}
+if (m.act === "double") {
+if (B.p.length !== 2 || B.dbl) return;
+if (h.gold < B.bet) return err(`Doubling needs another $${B.bet}. You have $${h.gold}.`);
+h.gold -= B.bet; B.bet *= 2; B.dbl = 1;
+B.p.push(this.casCard());
+return this.casBjEnd(p);
+}
+if (m.act === "stand") return this.casBjEnd(p);
+return;
+}
+if (m.op === "slots") {
+const bet = +m.bet;
+const e = this.casStake(p, bet);
+if (e) return err(e);
+let r = [this.casSpinReel(), this.casSpinReel(), this.casSpinReel()];
+if (b.casRig && h.guest) { r = { jackpot: ["herald", "herald", "herald"], win: ["gpu", "gpu", "gpu"], lose: ["bug", "chip", "coin"], near: ["herald", "herald", "gpu"] }[b.casRig] || r; b.casRig = ""; }
+const mult = this.casSlotPay(r);
+const S = C.slots;
+return this.casSettle(p, "slots", bet, bet * mult, { reels: r, icons: r.map((k) => S.syms[k].icon), mult, jackpot: r.every((k) => k === "herald") ? 1 : 0, near: !(r[0] === r[1] && r[1] === r[2]) && r.filter((k) => k === "herald").length === 2 ? 1 : 0 });
+}
+if (m.op === "rl") {
+const bet = +m.bet, on = String(m.on || "");
+const ok = ["red", "black", "odd", "even", "low", "high", "d1", "d2", "d3", "n"].includes(on);
+const num = m.num === "00" ? 37 : m.num | 0;
+if (!ok || (on === "n" && !(num >= 0 && num <= 36 + (C.roulette.zeros - 1)))) return err("Pick a bet on the felt first.");
+const e = this.casStake(p, bet);
+if (e) return err(e);
+const pocket = Math.floor(this.casRnd() * (36 + C.roulette.zeros)); // 0..36, 37 = "00"
+const REDS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+const real = pocket >= 1 && pocket <= 36;
+const color = !real ? "green" : REDS.includes(pocket) ? "red" : "black";
+let mult = 0;
+if (on === "n") mult = pocket === num ? 36 : 0;
+else if (real) {
+if (on === "red" || on === "black") mult = color === on ? 2 : 0;
+else if (on === "odd" || on === "even") mult = (pocket % 2 === 1) === (on === "odd") ? 2 : 0;
+else if (on === "low" || on === "high") mult = (pocket <= 18) === (on === "low") ? 2 : 0;
+else { const dz = +on[1]; mult = Math.ceil(pocket / 12) === dz ? 3 : 0; }
+}
+return this.casSettle(p, "roulette", bet, bet * mult, { pocket: pocket === 37 ? "00" : String(pocket), color, on, num: on === "n" ? (num === 37 ? "00" : String(num)) : "", mult });
+}
+if (m.op === "race") {
+const card = p.casRace;
+const pick = m.pick | 0, bet = +m.bet;
+if (!card || !(pick >= 0 && pick < card.racers.length)) return this.casWin(p, npc);
+const e = this.casStake(p, bet);
+if (e) return err(e);
+let x = this.casRnd(), win = card.racers.length - 1;
+for (let i = 0; i < card.pr.length; i++) { x -= card.pr[i]; if (x < 0) { win = i; break; } }
+const rest = card.racers.map((_, i) => i).filter((i) => i !== win).sort(() => this.casRnd() - 0.5);
+const order = [win, ...rest];
+const ret = pick === win ? Math.floor(bet * card.odds[pick]) : 0;
+const out = this.casSettle(p, "Benchmark Betting", bet, ret, { order, pick, racers: card.racers, odds: card.odds, bench: card.bench });
+const nc = this.casRaceCard(p);
+this.send(p, { t: "cas", game: "card", race: { racers: nc.racers, odds: nc.odds, bench: nc.bench }, st: this.casState(p) });
+return out;
+}
 }
 }

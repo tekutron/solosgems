@@ -448,6 +448,96 @@
    "rarity": "common",
    "value": 0,
    "quirk": "It ticks. Don't shake it. Definitely don't lick it."
+  },
+  "pawn-guitar": {
+   "name": "Electric Guitar (Two Strings)",
+   "icon": "🎸",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 40,
+   "pawn": true,
+   "quirk": "Plays one song. Badly. The song is about regret."
+  },
+  "pawn-trophy": {
+   "name": "'World's Okayest Hacker' Trophy",
+   "icon": "🏆",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 25,
+   "pawn": true,
+   "quirk": "Engraved. Misspelled. Earned, apparently."
+  },
+  "pawn-tv": {
+   "name": "CRT TV That Only Shows Static",
+   "icon": "📺",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 30,
+   "pawn": true,
+   "quirk": "The static is the show. It has a cult following."
+  },
+  "pawn-teeth": {
+   "name": "Jar of Chrome Teeth",
+   "icon": "🦷",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 55,
+   "pawn": true,
+   "quirk": "Don't ask whose. They're still smiling."
+  },
+  "pawn-sword": {
+   "name": "Replica Katana (Very Replica)",
+   "icon": "🗡️",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 35,
+   "pawn": true,
+   "quirk": "Made of foil. Sharp in spirit."
+  },
+  "pawn-ring": {
+   "name": "Engagement Ring, Never Used",
+   "icon": "💍",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 80,
+   "pawn": true,
+   "quirk": "The story is sad. The price is not."
+  },
+  "pawn-ai": {
+   "name": "Retired Chatbot on a Thumb Drive",
+   "icon": "🤖",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 45,
+   "pawn": true,
+   "quirk": "It only says 'As a large language model'. Then it cries."
+  },
+  "pawn-plant": {
+   "name": "Haunted Bonsai",
+   "icon": "🪴",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 30,
+   "pawn": true,
+   "quirk": "Grows toward your secrets instead of the sun."
+  },
+  "pawn-mask": {
+   "name": "OmniGuild Mascot Head",
+   "icon": "🎭",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 60,
+   "pawn": true,
+   "quirk": "The smile is load-bearing. Wear it to feel compliant."
+  },
+  "pawn-vinyl": {
+   "name": "Vinyl: Dial-Up Modem Sounds Vol. 2",
+   "icon": "💿",
+   "slot": "none",
+   "rarity": "uncommon",
+   "value": 20,
+   "pawn": true,
+   "quirk": "Side B is just the handshake. It's beautiful."
   }
  },
  "tables": {
@@ -1442,6 +1532,50 @@
    "Caught. Pinned. Spotlit. Talk fast or pay up.",
    "And they got you. That was a pursuit, not a suggestion.",
    "Cornered. Should've taken the dumpster."
+  ],
+  "pawnSell": [
+   "You pawned it. Somewhere, its original owner just felt a chill.",
+   "Quick cash, terrible rate. That's the pawn-shop promise and Lefty keeps his promises.",
+   "Congratulations, you liquidated an asset. In the sense that you poured it down a drain.",
+   "Cash in hand. Dignity in the pawn case, tagged forty percent off."
+  ],
+  "pawnHot": [
+   "Fencing hot goods in broad neon. OmniGuild's spreadsheet just got a new row with your name on it.",
+   "Laundering stolen silicon through a goblin's cousin. Your Heat went up and your standards went down.",
+   "That was hot. Lefty knows it, you know it, and now Compliance kind of knows it."
+  ],
+  "pawnJunk": [
+   "Lefty paid you in pity. Pity spends at exactly one store and it's his.",
+   "You sold garbage to a garbage man. The circle of life, but damp."
+  ],
+  "pawnHaggleFail": [
+   "You tried to out-haggle a pawnbroker. That's like out-drinking a drain.",
+   "Lefty dropped the price because you annoyed him. That's a skill, just not a good one."
+  ],
+  "casWin": [
+   "You won. The house lets you win sometimes. It's called marketing.",
+   "Look at you, beating the odds. The odds will be filing an appeal.",
+   "Winner! Enjoy it. Statistically, this is the high point of your evening.",
+   "Dirty money, clean feeling. OmniGuild noticed the dirty part."
+  ],
+  "casLose": [
+   "And it's gone. The house thanks you for your donation.",
+   "You lost. The machine didn't even pretend to be sorry.",
+   "That's not gambling, that's a subscription with extra steps.",
+   "The house edge just edged you. Repeatedly.",
+   "Every loss trains you. You're overfitting to poverty."
+  ],
+  "casBig": [
+   "JACKPOT. The lights! The sounds! The Heat! Mostly the Heat.",
+   "You hit it big and every Compliance drone in the district just turned its head."
+  ],
+  "casCap": [
+   "The pit boss cut you off. You won too much, which is the only crime they actually enforce in here.",
+   "Daily winnings cap. The house doesn't lose, it just stops letting you win."
+  ],
+  "casBroke": [
+   "You're out of cash at a casino. That's not a bug, that's the business model.",
+   "Broke. In a casino. Somebody write this down as a case study."
   ]
  },
  "lookRoast": {

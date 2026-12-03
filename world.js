@@ -1168,6 +1168,10 @@ block: { wall: "#262236", trim: "#22e8ff", lit: ["#ffcf6b", "#22e8ff", "#ff2ec4"
 corp: { wall: "#221a44", trim: "#b44dff", lit: ["#8a7cd0", "#6a84c8", "#c8b8ff", "#4a3a8a"], litP: 0.5, floor: 16, glass: true },
 shack: { wall: "#5a3a26", trim: "#ffb020", lit: ["#ffcf6b"], litP: 0.8, floor: 30, shack: true },
 warehouse: { wall: "#3e434c", trim: "#22e8ff", lit: ["#8ab8ff", "#ffcf6b"], litP: 0.4, floor: 30, wh: true },
+// Grubbins' No-Questions Pawn: grimy brick, barred windows, a junk-stuffed display window
+pawn: { wall: "#4a2e26", trim: "#ffb020", lit: ["#ffcf6b", "#ffb060"], litP: 0.6, floor: 30, awn: ["#ffb020", "#2a1608"], blades: ["PAWN"], fire: false, tank: true, bars: true, pawn: true },
+// The Overfit Casino: a lacquered purple box covered in gold pilasters and marquee bulbs
+casino: { wall: "#2a0f3a", trim: "#ffd23f", lit: ["#ff2ec4", "#ffd23f", "#22e8ff"], litP: 0.9, floor: 22, casino: true },
 };
 const FACES = (b) => {
 const w = b.w - 0.1, d = b.h - 0.1, cx = b.x + b.w / 2, cz = b.y + b.h / 2;
@@ -1236,6 +1240,18 @@ if (on) { q.fillStyle = shade(col, 0.45); q.fillRect(X0 + xx, yy, 5, st.floor - 
 else { x.fillStyle = "rgba(180,160,255,.18)"; x.fillRect(X0 + xx, yy, 1, st.floor - 3); }
 }
 for (let yy = 0; yy < Hp - gf; yy += st.floor * 2) both(x, q, (ctx) => { ctx.fillStyle = "rgba(180,77,255,.8)"; ctx.fillRect(X0, yy, fw, 1); });
+} else if (st.casino) {
+// harlequin diamonds, gold pilasters with light strips, rows of marquee bulbs
+for (let yy = 0; yy < Hp - gf; yy += 12) for (let xx = (yy / 12) % 2 ? 6 : 0; xx < fw; xx += 12) {
+const cx0 = X0 + xx, cy0 = yy + 6;
+x.fillStyle = hash2(xx + seed, yy) < 0.5 ? "#3c1452" : "#4a1060";
+x.beginPath(); x.moveTo(cx0, cy0 - 6); x.lineTo(cx0 + 6, cy0); x.lineTo(cx0, cy0 + 6); x.lineTo(cx0 - 6, cy0); x.closePath(); x.fill();
+}
+for (let xx = 4; xx < fw - 2; xx += 22) {
+x.fillStyle = "#6a4a10"; x.fillRect(X0 + xx, 0, 4, Hp - gf);
+both(x, q, (ctx) => { ctx.fillStyle = ctx === q ? "#8a6a10" : "#ffd23f"; ctx.fillRect(X0 + xx + 1, 0, 2, Hp - gf); });
+}
+for (const by of [3, Math.round((Hp - gf) / 2), Hp - gf - 5]) for (let xx = 2; xx < fw - 1; xx += 4) both(x, q, (ctx) => { const on = ((xx / 4) | 0) % 2; ctx.fillStyle = ctx === q ? (on ? "#ffe8a0" : "#604010") : on ? "#fff4c0" : "#c08a20"; ctx.fillRect(X0 + xx, by, 2, 2); });
 } else {
 // floors: a ledge per floor and a window grid with frames, sills, blinds
 for (let yy = 4; yy < Hp - gf - 8; yy += st.floor) {
@@ -1256,6 +1272,7 @@ else if (kind < 0.62) { both(x, q, (ctx) => { ctx.fillStyle = NEON[(wx + yy) % 4
 x.fillStyle = "#121a2a"; x.fillRect(wx, yy, ww, wh); x.fillStyle = "rgba(160,180,255,.22)"; x.fillRect(wx + 1, yy + 1, 1, wh - 3); x.fillRect(wx + 2, yy + 1, 1, 2);
 }
 x.fillStyle = "#4a4458"; x.fillRect(wx - 1, yy + wh + 1, ww + 2, 1); // sill
+if (st.bars) for (let bx = wx + 1; bx < wx + ww; bx += 3) { x.fillStyle = "#121016"; x.fillRect(bx, yy - 1, 1, wh + 2); q.fillStyle = "#000"; q.fillRect(bx, yy - 1, 1, wh + 2); }
 }
 }
 }
@@ -1264,7 +1281,45 @@ if (!st.shack) {
 x.fillStyle = shade(st.wall, 0.6); x.fillRect(X0, Hp - gf, fw, gf);
 x.fillStyle = "#2a2632"; x.fillRect(X0, Hp - 4, fw, 4);
 both(x, q, (ctx) => { ctx.fillStyle = st.trim; ctx.fillRect(X0, Hp - gf - 2, fw, 2); });
-if (front) {
+if (front && st.pawn) {
+// the display window: junk silhouettes on lit shelves behind bars, price tags, a steel door
+const dx = X0 + (doorU + F.w / 2) * S;
+for (const side of [-1, 1]) {
+const wx0 = side < 0 ? X0 + 3 : dx + 9, wx1 = side < 0 ? dx - 9 : X0 + fw - 3;
+if (wx1 - wx0 < 10) continue;
+const top = Hp - gf + 4, wh = 17;
+x.fillStyle = "#0a0806"; x.fillRect(wx0 - 1, top - 1, wx1 - wx0 + 2, wh + 2);
+both(x, q, (ctx) => { ctx.fillStyle = ctx === q ? "#5a4020" : "#ffcf6b"; ctx.fillRect(wx0, top, wx1 - wx0, wh); });
+x.fillStyle = "#6a4428"; x.fillRect(wx0, top + 10, wx1 - wx0, 1);
+let k = 0;
+for (let jx = wx0 + 2; jx < wx1 - 6; jx += 8, k++) {
+const j = (k + seed) % 5, c = "#2a1a10";
+x.fillStyle = c;
+if (j === 0) { x.fillRect(jx + 2, top + 1, 1, 6); x.beginPath(); x.arc(jx + 2.5, top + 8, 2.2, 0, 7); x.fill(); } // guitar
+else if (j === 1) { x.fillRect(jx, top + 3, 6, 6); x.fillStyle = "#3a6a6a"; x.fillRect(jx + 1, top + 4, 4, 3); } // TV
+else if (j === 2) { x.fillRect(jx + 1, top + 3, 4, 3); x.fillRect(jx + 2, top + 6, 2, 2); x.fillRect(jx + 1, top + 8, 4, 1); } // trophy
+else if (j === 3) { x.fillRect(jx, top + 12, 6, 3); x.fillStyle = "#4a3a30"; x.fillRect(jx + 1, top + 13, 1, 1); x.fillRect(jx + 4, top + 13, 1, 1); } // GPU
+else { x.beginPath(); x.arc(jx + 3, top + 13, 2, 0, 7); x.fill(); x.fillRect(jx + 2, top + 10, 2, 2); } // a lamp
+if (k % 2 === 0) { x.fillStyle = "#e8e0d0"; x.fillRect(jx + 5, top + 9, 2, 1); x.fillStyle = "#c8202a"; x.fillRect(jx + 6, top + 9, 1, 1); } // price tags
+}
+for (let bx = wx0 + 1; bx < wx1; bx += 3) { x.fillStyle = "#16120e"; x.fillRect(bx, top - 1, 1, wh + 2); q.fillStyle = "#000"; q.fillRect(bx, top - 1, 1, wh + 2); }
+x.fillStyle = "#16120e"; x.fillRect(wx0, top + 5, wx1 - wx0, 1); x.fillRect(wx0, top + 12, wx1 - wx0, 1);
+}
+x.fillStyle = "#3a3640"; x.fillRect(dx - 6, Hp - 22, 12, 18);
+for (let yy = Hp - 21; yy < Hp - 5; yy += 3) { x.fillStyle = "#2a262e"; x.fillRect(dx - 5, yy, 10, 1); }
+both(x, q, (ctx) => { ctx.fillStyle = ctx === q ? "#40281a" : "#ff9a40"; ctx.fillRect(dx - 3, Hp - 19, 6, 2); });
+x.save(); x.font = "bold 5px monospace"; x.fillStyle = "#ffd23f"; x.fillText("OPEN", dx - 5, Hp - 13); x.restore();
+x.fillStyle = "#1a1620"; x.fillRect(dx - 6, Hp - 4, 12, 4);
+} else if (front && st.casino) {
+// lobby: tall gold-framed glass doors, lit from inside, under a row of chasing bulbs
+const dx = X0 + (doorU + F.w / 2) * S, dw = Math.min(40, fw - 16);
+x.fillStyle = "#6a4a10"; x.fillRect(dx - dw / 2 - 2, Hp - gf + 1, dw + 4, gf - 1);
+both(x, q, (ctx) => { ctx.fillStyle = ctx === q ? "#7a3a5a" : "#ffb8e8"; ctx.fillRect(dx - dw / 2, Hp - gf + 3, dw, gf - 5); });
+for (let k = 1; k < 4; k++) { x.fillStyle = "#8a6a10"; x.fillRect(dx - dw / 2 + (dw * k) / 4, Hp - gf + 3, 1, gf - 5); }
+x.fillStyle = "rgba(60,10,40,.55)"; for (let k = 0; k < 6; k++) x.fillRect(dx - dw / 2 + 3 + k * 6, Hp - 15, 3, 9); // gamblers inside
+for (let xx = X0 + 2; xx < X0 + fw - 1; xx += 4) both(x, q, (ctx) => { ctx.fillStyle = ctx === q ? "#ffe8a0" : "#fff4c0"; ctx.fillRect(xx, Hp - gf + 1, 2, 1); });
+for (const side of [-1, 1]) { const px = side < 0 ? X0 + 4 : X0 + fw - 22; if ((side < 0 && px + 18 < dx - dw / 2) || (side > 0 && px > dx + dw / 2)) { x.fillStyle = "#14081c"; x.fillRect(px, Hp - gf + 4, 18, 18); x.save(); x.font = "900 9px Impact, sans-serif"; x.fillStyle = side < 0 ? "#ff2ec4" : "#22e8ff"; x.fillText(side < 0 ? "777" : "21", px + 2, Hp - gf + 17); x.restore(); q.fillStyle = side < 0 ? "#801860" : "#106878"; q.fillRect(px + 1, Hp - gf + 8, 16, 10); } }
+} else if (front) {
 const dx = X0 + (doorU + F.w / 2) * S;
 both(x, q, (ctx) => {
 for (let xx = X0 + 3; xx < X0 + fw - 8; xx += 14) {
@@ -1399,6 +1454,29 @@ B.iron.add(G.box, faceM(front, doorU, base + 1.7, 0.6, 0, 0, 2.4, 0.12, 1.2), "#
 B.glow.add(G.box, faceM(front, doorU, base + 1.63, 0.6, 0, 0, 2.3, 0.03, 1.1), "#e0d0ff");
 POOLS.push([front.cx + front.tx * doorU + front.nx * 1.4, base, front.cz + front.tz * doorU + front.nz * 1.4, 2.4, "#c8b0ff"]);
 continue;
+}
+if (st.casino) { // casino: marquee canopy with bulbs, gold columns, a red carpet and rooftop spotlights
+const cw = Math.min(5.4, front.w - 0.8);
+B.iron.add(G.box, faceM(front, doorU, base + 2.3, 0.9, 0, 0, cw, 0.32, 1.8), "#1a0a24");
+gm.add(G.box, faceM(front, doorU, base + 2.16, 0.9, 0, 0, cw - 0.1, 0.04, 1.7), "#ffd23f");
+gm.add(G.box, faceM(front, doorU, base + 2.46, 1.79, 0, 0, cw, 0.08, 0.04), "#ff2ec4");
+for (let k = 0; k < 18; k++) B.blink.add(G.sph, faceM(front, doorU - cw / 2 + 0.15 + (k * (cw - 0.3)) / 17, base + 2.3, 1.82, 0, 0, 0, 0.07), k % 2 ? "#fff4c0" : "#ffd23f");
+for (let k = 0; k < 6; k++) for (const e of [-1, 1]) B.glow.add(G.sph, faceM(front, doorU + e * (cw / 2 - 0.02), base + 2.3, 0.9 - 0.75 + k * 0.3, 0, 0, 0, 0.07), "#fff4c0");
+for (const e of [-1, 1]) { B.iron.add(GEO.cyl8, faceM(front, doorU + e * (cw / 2 - 0.25), base + 1.07, 1.65, 0, 0, 0.22, 2.15, 0.22), "#b08820"); gm.add(G.box, faceM(front, doorU + e * (cw / 2 - 0.25), base + 1.07, 1.78, 0, 0, 0.05, 2.0, 0.03), "#fff4c0"); }
+B.iron.add(G.box, faceM(front, doorU, base + 0.03, 1.4, 0, 0, 1.6, 0.04, 2.6), "#a01030");
+gm.add(G.box, faceM(front, doorU, base + 0.06, 1.4, 0, 0, 1.7, 0.02, 0.04), "#ffd23f");
+for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) gm.add(G.box, M4(b.x + b.w / 2 + sx * (b.w / 2 - 0.05), base + H / 2, b.y + b.h / 2 + sz * (b.h / 2 - 0.05), 0, 0.1, H, 0.1), sx * sz > 0 ? "#ff2ec4" : "#22e8ff");
+for (const e of [-1, 1]) { B.iron.add(G.box, MX(b.x + b.w / 2 + e * (b.w / 2 - 0.6), top + 0.25, b.y + b.h / 2, 0, 0, 0, 0.4, 0.5, 0.4), "#2a2a36"); B.glow.add(G.sph, MX(b.x + b.w / 2 + e * (b.w / 2 - 0.6), top + 0.6, b.y + b.h / 2, 0, 0, 0, 0.2), "#fff8e0"); }
+POOLS.push([front.cx + front.tx * doorU + front.nx * 2.2, base, front.cz + front.tz * doorU + front.nz * 2.2, 3.6, "#ff8ad8"]);
+POOLS.push([front.cx + front.tx * doorU + front.nx * 1.2, base, front.cz + front.tz * doorU + front.nz * 1.2, 2.6, "#ffd23f"]);
+continue;
+}
+if (st.pawn) { // the pawnbroker's three golden balls on a bracket, and bars across the display windows
+const u = (front.w / 2 - 0.35) * (doorU > 0 ? -1 : 1);
+B.iron.add(G.box, faceM(front, u, base + 2.55, 0.45, 0, 0, 0.06, 0.06, 0.9), "#2a2a36");
+for (const [du, dy] of [[-0.2, 0], [0.2, 0], [0, -0.32]]) B.glow.add(G.sph, faceM(front, u + du, base + 2.25 + dy, 0.85, 0, 0, 0, 0.17), "#ffcc33");
+for (let k = 0; k < Math.floor(front.w / 0.28); k++) { const uu = -front.w / 2 + 0.2 + k * 0.28; if (Math.abs(uu - doorU) < 0.55) continue; B.iron.add(G.box, faceM(front, uu, base + 0.95, 0.07, 0, 0, 0.03, 1.15, 0.03), "#1a1620"); }
+POOLS.push([front.cx + front.tx * doorU + front.nx * 1.6, base, front.cz + front.tz * doorU + front.nz * 1.6, 2.4, "#ffb060"]);
 }
 // awning over the storefront, striped in the building's colours
 const aw = front.w - 0.5, n = Math.max(3, Math.round(aw / 0.36)), sw = aw / n;
@@ -3275,6 +3353,12 @@ courier: { o: { coat: "#e8651e", pants: "#1e1a2a", trim: "#ffd23f", visor: "#22e
 doc: { o: { coat: "#d8dce8", pants: "#3a3f58", trim: "#3dffb4", visor: "#3dffb4", hair: "#e8e0d0", tie: "#3dffb4", bulk: 0.95 } },
 sparky: { scale: 0.9, h: 0.92, skin: "#8fc46a", o: { coat: "#8a5a20", pants: "#2a2218", trim: "#ffb020", visor: "#ffb020", hair: null, hat: "cone", hatCol: "#ffb020", ears: true, glove: "#ffb020", bulk: 1.15 } },
 intern: { o: { coat: "#e8ecf4", pants: "#2a2e44", trim: "#22e8ff", visor: "#22e8ff", hair: "#15121e", tie: "#22e8ff", laptop: true, bulk: 0.9 } },
+// Lefty Grubbins: a hunched goblin pawnbroker, purple velvet, a gold chain and a jeweler's loupe
+lefty: { scale: 0.92, h: 0.9, skin: "#7fae5a", o: { coat: "#5a2a6a", pants: "#24182a", trim: "#ffcc33", visor: "#ffcc33", hair: null, ears: true, tie: "#ffcc33", glove: "#ffcc33", bulk: 1.3, tall: 0.86 } },
+// Jackpot Jolene: tall, sequined hot pink, big blonde hair, a gold top hat
+jolene: { h: 1.1, skin: "#f0c8a0", o: { coat: "#ff2ec4", pants: "#3a0a2a", trim: "#ffd23f", visor: "#ff8ad8", hair: "#ffe080", hat: "top", hatCol: "#ffd23f", tie: "#ffd23f", tall: 1.1, bulk: 0.85 } },
+// Dealer Unit 7: a chrome robot croupier with a welded-on bow tie
+dealer7: { skin: "#c8d0e0", o: { coat: "#16161e", pants: "#101018", trim: "#22e8ff", visor: "#22e8ff", hair: null, tie: "#ff2ec4", glove: "#e8ecf4", headScale: 1.1, bulk: 1.05 } },
 };
 function makeNpc(n) {
 let g, pickH = 1.6, pickW = 0.8;
@@ -3298,8 +3382,8 @@ pickH = 2.2; pickW = 1.6;
 g = charGroup(sheetFor("npc:lich", drawHuman, { coat: "#1a1428", trim: col, skull: true, visor: col, robe: true, tie: col, hat: "top", weapon: col, weaponLen: 1.2, slash: "#e0b0ff" }, 1.3), 2.7, 0.5);
 dyn.floaters.push(g);
 pickH = 2.6;
-} else if (n.look === "citizen" || NPC_LOOK[n.buyer] || NPC_LOOK[n.supplier]) {
-const L = NPC_LOOK[n.supplier] || NPC_LOOK[n.buyer] || {};
+} else if (n.look === "citizen" || NPC_LOOK[n.id] || NPC_LOOK[n.buyer] || NPC_LOOK[n.supplier]) {
+const L = NPC_LOOK[n.id] || NPC_LOOK[n.supplier] || NPC_LOOK[n.buyer] || {};
 const skin = L.skin || ["#e8b48a", "#c68a5e", "#8a5a3a", "#f0c8a0"][n.id.length % 4];
 const o = Object.assign({ coat: shade(col, 0.5), pants: "#221e30", trim: col, visor: col, skin, hair: ["#e8e0d0", "#ff2ec4", "#15121e"][n.id.length % 3], run: true }, L.o);
 g = charGroup(sheetFor("npc:" + n.id, drawHuman, o, L.scale || 1), 2.0 * (L.h || 1));
@@ -4093,6 +4177,7 @@ if (o.type === "site") icon("🏭", (o.x + 0.5) * S, (o.y + 0.5) * S, 15);
 else if (o.type === "scav") icon("⚙️", (o.x + 0.5) * S, (o.y + 0.8) * S, 11);
 else if (o.type === "drop") icon("📦", (o.x + 0.5) * S, (o.y + 0.8) * S, 10);
 }
+for (const n of MAP.npcs || []) { if (n.pawn) icon("💰", (n.x + 0.5) * S, (n.y + 0.8) * S, 14); else if (n.casino === "host") icon("🎰", (n.x + 0.5) * S, (n.y + 0.8) * S, 15); }
 for (const e of npcs.values()) if (WANTS[e.n.id] || e.n.supplier) { x.fillStyle = e.n.supplier ? "#ff2ec4" : "#3dff8a"; x.strokeStyle = "#000"; x.lineWidth = 1.5 * dpr; x.beginPath(); x.arc(e.obj.position.x * S, e.obj.position.z * S, 4 * dpr, 0, 7); x.fill(); x.stroke(); }
 x.font = `600 ${Math.round(10 * dpr)}px Inter, sans-serif`;
 for (const e of players.values()) if (e.info.id !== myId) { x.fillStyle = "#fff"; x.beginPath(); x.arc(e.pos.x * S, e.pos.z * S, 3 * dpr, 0, 7); x.fill(); }
@@ -4625,7 +4710,7 @@ if (ROAST_SEV[kind]) roastSfx(ROAST_SEV[kind]);
 if (kind === "firstDeal" || kind === "firstRack" || kind === "firstOnline" || kind === "firstScav") snd.fx("milestone");
 }
 // how hard each kind of roast lands: 1 a jab, 2 a burn, 3 a total wipeout
-const ROAST_SEV = { idle: 1, wall: 1, walk: 1, carrying: 1, noPower: 1, heatUp: 1, miss: 1, burn: 1, haggleFail: 2, badDeal: 2, broke: 2, overheat: 2, heatHigh: 2, crewSloppy: 2, patrol: 2, look: 1, lookDone: 2, contractFail: 3, busted: 3 };
+const ROAST_SEV = { casLose: 1, casBroke: 2, pawnJunk: 1, pawnHaggleFail: 2, idle: 1, wall: 1, walk: 1, carrying: 1, noPower: 1, heatUp: 1, miss: 1, burn: 1, haggleFail: 2, badDeal: 2, broke: 2, overheat: 2, heatHigh: 2, crewSloppy: 2, patrol: 2, look: 1, lookDone: 2, contractFail: 3, busted: 3 };
 const SFX_WORD = { rimshot: "ba-dum-tss", trombone: "wah wah waaah", airhorn: "HOOONK", scratch: "wikka-wikka", ooh: "ooooooh", micdrop: "*mic drop*", laugh: "HAHAHA" };
 let lastRoastSfx = 0, lastRoastKind = "";
 function roastSfx(sev) {
@@ -4800,6 +4885,9 @@ if (m.p) WANTS[m.id] = [m.p, m.n]; else delete WANTS[m.id];
 wantTag(m.id);
 return;
 case "supply": openSupply(m); chatter("shop", 0.4); return;
+case "pawn": openPawn(m); return;
+case "pawnres": pawnRes(m); return;
+case "cas": casMsg(m); return;
 case "bought": snd.fx("buy"); chatter("buy", 0.35); return;
 case "deal": snd.fx("cash"); if (m.bad && !m.first) chatter("badDeal", 1, true); else chatter(m.first ? "firstDeal" : "deal", m.first ? 1 : 0.6, !!m.first); { const me = players.get(myId); if (me) floaty(me, "+" + money(m.cash), "ok"); } return;
 case "heat": { const me = players.get(myId); if (me && m.n >= 1) floaty(me, `+${m.n} Heat (${m.why})`, "no"); if (m.crew && /sloppy/.test(m.why)) chatter("crewSloppy", 0.7, true); else if (m.n >= 3) chatter("heatUp", 0.3); return; }
@@ -5594,12 +5682,252 @@ box.appendChild(row);
 openWin(m.name, "supply", box);
 }
 
+// ---------- Grubbins' No-Questions Pawn (Lefty): sell for quick cash, haggle once, buy back ----------
+let lastPawn = null, pawnTick = null;
+const RAR_TAG = { common: "", uncommon: "unc", rare: "RARE", mythic: "MYTHIC", product: "stolen" };
+function pawnClock() {
+if (!lastPawn) return;
+const left = Math.max(0, lastPawn.until - (Date.now() + (lastPawn.skew || 0)));
+const s = $("#w-pawn-rot");
+if (s) s.textContent = `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
+if (left <= 0 && winMode === "pawn" && !lastPawn.asked) { lastPawn.asked = true; send({ t: "pawn", op: "open" }); }
+}
+function openPawn(m) {
+m.skew = (m.now || Date.now()) - Date.now();
+lastPawn = m;
+if (winMode !== "pawn") closeDlg();
+const box = el("div", "w-pawn");
+box.appendChild(el("p", "w-note", `Lefty pays quick cash, always under what it's worth to you. 🔥 Hot goods (drone-wreck salvage, stolen tech) sell lower and add Heat. One haggle per item. You have ${money(hero.gold)}.${m.cool ? ` Lefty is sulking for ${m.cool}s.` : ""}`));
+box.appendChild(el("div", "w-q-head", "Sell to Lefty"));
+if (!m.rows.length) box.appendChild(el("p", "w-note", "Nothing he wants. Scavenge, strip a drone wreck, or bring him something weird from your bag."));
+const rows = m.rows.slice().sort((a, b) => b.hot - a.hot || b.price * b.n - a.price * a.n);
+for (const r of rows) {
+const row = el("div", "w-shop-row w-pawn-row" + (r.hot ? " hot" : ""));
+row.appendChild(el("span", "w-slot" + (r.rarity && RAR_TAG[r.rarity] != null ? " r-" + r.rarity : ""), r.icon));
+const info = el("div");
+const tags = [`<i class="w-pc c${r.cond[0]}">${esc(r.cond)}</i>`];
+if (r.hot) tags.push(`<i class="w-pc hot">🔥 HOT +${r.heat} Heat</i>`);
+if (RAR_TAG[r.rarity]) tags.push(`<i class="w-pc">${RAR_TAG[r.rarity]}</i>`);
+if (r.hag) tags.push(`<i class="w-pc ${r.hag > 0 ? "up" : "dn"}">${r.hag > 0 ? "haggled ▲" : "haggled ▼"}</i>`);
+info.innerHTML = `<b>${esc(r.name)}${r.n > 1 ? ` ×${r.n}` : ""}</b> <span class="w-price">${r.price ? money(r.price) : "free"}</span> <s class="w-worth">${r.worth ? "worth " + money(r.worth) : ""}</s><small>${tags.join(" ")}</small><small class="w-lefty">${esc(r.line)}</small>`;
+row.appendChild(info);
+const btns = el("div", "w-pawn-btns");
+const b1 = el("button", "w-btn sm", r.price ? "Sell" : "Dump");
+b1.type = "button"; b1.disabled = !!m.cool;
+b1.onclick = () => send({ t: "pawn", op: "sell", k: r.k, n: 1 });
+btns.appendChild(b1);
+if (r.n > 1 && r.price) { const ba = el("button", "w-btn sm ghost", `×${Math.min(10, r.n)}`); ba.type = "button"; ba.disabled = !!m.cool; ba.title = `Sell ${Math.min(10, r.n)} for ${money(r.price * Math.min(10, r.n))}`; ba.onclick = () => send({ t: "pawn", op: "sell", k: r.k, n: 10 }); btns.appendChild(ba); }
+if (r.price) { const bh = el("button", "w-btn sm ghost", "Haggle"); bh.type = "button"; bh.disabled = !!r.hag || !!m.cool; bh.title = "One Hustle roll: win and he pays more, lose and he pays less. A natural 1 offends him."; bh.onclick = () => send({ t: "pawn", op: "haggle", k: r.k }); btns.appendChild(bh); }
+row.appendChild(btns);
+box.appendChild(row);
+}
+const head = el("div", "w-q-head");
+head.innerHTML = `Buy-back case <small class="w-rot">new stock in <b id="w-pawn-rot">--:--</b></small>`;
+box.appendChild(head);
+box.appendChild(el("p", "w-note", "Other players' pawned stuff and whatever fell off a truck this hour. Sometimes a rare part nobody else sells."));
+for (const r of m.stock) {
+const row = el("div", "w-shop-row");
+row.appendChild(el("span", "w-slot" + (r.rarity ? " r-" + r.rarity : ""), r.icon));
+const info = el("div");
+info.innerHTML = `<b>${esc(r.name)}</b> <span class="w-price">${money(r.price)}</span>${r.rarity === "rare" ? ' <i class="w-pc">RARE</i>' : ""}<small>${esc(r.desc || "")}</small>${r.from ? `<small class="w-lefty">Pawned by ${esc(r.from)}.</small>` : ""}`;
+row.appendChild(info);
+const bt = el("button", "w-btn sm", "Buy");
+bt.type = "button"; bt.disabled = hero.gold < r.price;
+bt.onclick = () => send({ t: "pawn", op: "buy", sid: r.sid });
+row.appendChild(bt);
+box.appendChild(row);
+}
+openWin("Grubbins' No-Questions Pawn", "pawn", box);
+clearInterval(pawnTick);
+pawnTick = setInterval(() => { if (winMode !== "pawn") return clearInterval(pawnTick); pawnClock(); }, 1000);
+pawnClock();
+}
+function pawnRes(m) {
+addLog("npc", `<b>Lefty:</b> ${esc(m.text)}`);
+const e = npcs.get("lefty");
+if (m.ev === "sold") {
+snd.fx("cash");
+showToast(m.text);
+if (m.hot) chatter("pawnHot", 0.9, true); else if (m.junk) chatter("pawnJunk", 0.7, true); else chatter("pawnSell", 0.35);
+if (e && Math.random() < 0.5) bubble(e, m.text.replace(/^Sold [^.]*\. /, "").slice(0, 90), true);
+} else if (m.ev === "bought") { snd.fx("buy"); showToast(m.text); }
+else if (m.ev === "haggle") { snd.fx(m.ok ? "win" : "lose"); if (e) bubble(e, m.text.replace(/^Hustle roll[^.]*\. /, "").slice(0, 100), true); }
+else { snd.fx("error"); showToast(m.text); }
+}
+
+// ---------- The Overfit Casino: slots, blackjack, roulette, Benchmark Betting ----------
+// Every outcome comes from the server; this only animates it. In-game cash only.
+let CAS = { tab: "slots", bet: 5, busy: false, st: null, race: null, bj: null, rl: "red", num: "17", last: null, next: null };
+const CAS_TABS = [["slots", "🎰 Slots"], ["bj", "🃏 Blackjack"], ["rl", "🎡 Roulette"], ["race", "🏁 Benchmark"]];
+const RL_BETS = [["red", "Red"], ["black", "Black"], ["odd", "Odd"], ["even", "Even"], ["low", "1–18"], ["high", "19–36"], ["d1", "1st 12"], ["d2", "2nd 12"], ["d3", "3rd 12"]];
+const RL_REDS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+function casBetOk() { const st = CAS.st; return st ? Math.max(st.min, Math.min(st.max, Math.floor(CAS.bet) || st.min)) : CAS.bet; }
+function casSend(m) {
+const st = CAS.st;
+if (st && m.bet >= Math.max(20, st.max * 0.5)) m.big = 1; // "Hold my beer." before a big bet
+send(m);
+}
+function renderCasino() {
+const st = (CAS.busy && CAS.prevSt) || CAS.st;
+if (!st) return;
+const box = el("div", "w-cas");
+const top = el("div", "w-cas-top");
+top.innerHTML = `<span>Cash <b>${money(st.cash)}</b></span><span>Limit <b>${money(st.max)}</b>${st.vip ? ' <i class="w-pc up">HIGH-ROLLER</i>' : ""}</span><span>Today <b class="${st.net >= 0 ? "up" : "dn"}">${st.net >= 0 ? "+" : "−"}${money(Math.abs(st.net))}</b> / cap ${money(st.cap)}</span>`;
+box.appendChild(top);
+const tabs = el("div", "w-cas-tabs");
+for (const [k, label] of CAS_TABS) { const b = el("button", "w-btn sm" + (CAS.tab === k ? "" : " ghost"), label); b.type = "button"; b.disabled = CAS.busy; b.onclick = () => { CAS.tab = k; renderCasino(); }; tabs.appendChild(b); }
+box.appendChild(tabs);
+const bets = el("div", "w-cas-bet");
+bets.appendChild(el("span", "", "Bet"));
+const inp = el("input", "w-cas-in");
+inp.type = "number"; inp.min = st.min; inp.max = st.max; inp.value = casBetOk(); inp.inputMode = "numeric";
+inp.onchange = () => { CAS.bet = +inp.value || st.min; inp.value = casBetOk(); };
+bets.appendChild(inp);
+for (const v of [1, 5, 25, 100]) if (v <= st.max) { const b = el("button", "w-btn sm ghost w-chip", "$" + v); b.type = "button"; b.onclick = () => { CAS.bet = v; inp.value = casBetOk(); }; bets.appendChild(b); }
+{ const b = el("button", "w-btn sm ghost w-chip max", "MAX"); b.type = "button"; b.onclick = () => { CAS.bet = Math.min(st.max, hero.gold); inp.value = casBetOk(); }; bets.appendChild(b); }
+box.appendChild(bets);
+const pane = el("div", "w-cas-pane");
+box.appendChild(pane);
+const res = el("div", "w-cas-res");
+res.id = "w-cas-res";
+if (CAS.last) { res.innerHTML = CAS.last.html; res.className = "w-cas-res " + CAS.last.cls; }
+box.appendChild(res);
+const busy = CAS.busy;
+const bet = () => { CAS.bet = +inp.value || CAS.bet; return casBetOk(); };
+if (CAS.tab === "slots") {
+const reels = el("div", "w-reels");
+const ic = (CAS.slots && CAS.slots.icons) || ["🧙", "🎞️", "🧠"];
+for (let i = 0; i < 3; i++) reels.appendChild(el("div", "w-reel", ic[i]));
+pane.appendChild(reels);
+const b = el("button", "w-btn w-cas-go", busy ? "Spinning…" : "SPIN");
+b.type = "button"; b.disabled = busy;
+b.onclick = () => casSend({ t: "cas", op: "slots", bet: bet() });
+pane.appendChild(b);
+const S = ECON.casino.slots, pt = el("details", "w-paytable");
+pt.innerHTML = `<summary>Paytable (× your bet)</summary>` + Object.keys(S.three).map((k) => `<span>${S.syms[k].icon}${S.syms[k].icon}${S.syms[k].icon} ×${S.three[k]}</span>`).join("") + Object.keys(S.two).filter((k) => S.two[k]).map((k) => `<span>any two ${S.syms[k].icon} ×${S.two[k]}</span>`).join("") + `<span>one ${S.syms.herald.icon} ×${S.anyHerald} (money back)</span>`;
+pane.appendChild(pt);
+} else if (CAS.tab === "bj") {
+const B = CAS.bj;
+const hand = (label, cards, tot) => { const r = el("div", "w-bj-row"); r.appendChild(el("span", "w-bj-lab", `${label}${tot != null ? " · " + tot : ""}`)); const cs = el("div", "w-cards"); for (const c of cards || []) { const red = /[♥♦]/.test(c); cs.appendChild(el("span", "w-card" + (c === "??" ? " back" : red ? " red" : ""), c === "??" ? "" : c)); } r.appendChild(cs); return r; };
+pane.appendChild(hand("Dealer Unit 7", B ? B.d : [], B ? B.dt : null));
+pane.appendChild(hand("You", B ? B.p : [], B ? B.pt : null));
+const row = el("div", "w-bj-btns");
+const add = (label, act, dis) => { const b = el("button", "w-btn sm" + (act === "deal" ? "" : " ghost"), label); b.type = "button"; b.disabled = busy || dis; b.onclick = () => casSend(act === "deal" ? { t: "cas", op: "bj", act, bet: bet() } : { t: "cas", op: "bj", act }); row.appendChild(b); };
+if (!B || B.done) add("Deal", "deal");
+else { add("Hit", "hit"); add("Stand", "stand"); add("Double", "double", B.p.length !== 2 || hero.gold < B.bet); }
+pane.appendChild(row);
+pane.appendChild(el("p", "w-note", "Blackjack pays 6:5. Dealer hits soft 17. Double on any two cards. No splits (the dealer's union forbids it)."));
+} else if (CAS.tab === "rl") {
+const wheel = el("div", "w-wheel", (CAS.rlShow && CAS.rlShow.n) || "00");
+if (CAS.rlShow) wheel.classList.add(CAS.rlShow.c);
+pane.appendChild(wheel);
+const grid = el("div", "w-rl-grid");
+for (const [k, label] of RL_BETS) { const b = el("button", "w-btn sm" + (CAS.rl === k ? "" : " ghost") + (k === "red" ? " rl-red" : k === "black" ? " rl-blk" : ""), label); b.type = "button"; b.onclick = () => { CAS.rl = k; renderCasino(); }; grid.appendChild(b); }
+const nb = el("button", "w-btn sm" + (CAS.rl === "n" ? "" : " ghost"), "Number:"); nb.type = "button"; nb.onclick = () => { CAS.rl = "n"; renderCasino(); }; grid.appendChild(nb);
+const ni = el("input", "w-cas-in"); ni.value = CAS.num; ni.maxLength = 2; ni.onchange = () => { CAS.num = /^(00|[0-9]|[12][0-9]|3[0-6])$/.test(ni.value.trim()) ? ni.value.trim() : "17"; ni.value = CAS.num; CAS.rl = "n"; }; grid.appendChild(ni);
+pane.appendChild(grid);
+const b = el("button", "w-btn w-cas-go", busy ? "Spinning…" : "SPIN THE WHEEL");
+b.type = "button"; b.disabled = busy;
+b.onclick = () => casSend({ t: "cas", op: "rl", bet: bet(), on: CAS.rl, num: CAS.rl === "n" ? CAS.num : "" });
+pane.appendChild(b);
+pane.appendChild(el("p", "w-note", "Double-zero wheel: 0 and 00 lose every outside bet. Even money 1:1, dozens 2:1, a single number 35:1."));
+} else if (CAS.tab === "race") {
+const R = CAS.raceShow || CAS.race;
+if (R) {
+pane.appendChild(el("p", "w-note", `Today's benchmark: “${R.bench}”. Four bootleg AIs, one leaderboard. Bet on the winner.`));
+R.racers.forEach((name, i) => {
+const r = el("div", "w-race-row");
+r.innerHTML = `<span class="w-race-name">${esc(name)}</span><span class="w-race-bar"><i id="w-race-${i}" style="width:${CAS.raceShow && CAS.raceShow.pos ? CAS.raceShow.pos[i] : 0}%"></i></span><span class="w-race-odds">×${R.odds[i]}</span>`;
+const b = el("button", "w-btn sm ghost", "Bet"); b.type = "button"; b.disabled = busy || !!CAS.raceShow;
+b.onclick = () => casSend({ t: "cas", op: "race", bet: bet(), pick: i });
+r.appendChild(b);
+pane.appendChild(r);
+});
+if (CAS.raceShow && !busy) { const b = el("button", "w-btn sm", "Next race"); b.type = "button"; b.onclick = () => { CAS.raceShow = null; renderCasino(); }; pane.appendChild(b); }
+}
+pane.appendChild(el("p", "w-note", "Odds are paid as shown (stake included) and carry a 10% house margin."));
+}
+const E2 = st.edges;
+box.appendChild(el("p", "w-note w-cas-edge", `House edge, posted: slots ${E2.slots}% · blackjack ≈${E2.bj}% · roulette ${E2.roulette}% · Benchmark ${E2.race}%+. The house wins on average. Wins are dirty money (+Heat). Daily cap on net winnings: ${money(st.cap)}.${st.nextLim ? ` Train your next model to raise the limit to ${money(st.nextLim)}.` : ""} In-game cash only.`));
+openWin("The Overfit Casino", "casino", box);
+}
+function casResult(html, cls) { CAS.last = { html, cls }; const r = $("#w-cas-res"); if (r) { r.innerHTML = html; r.className = "w-cas-res " + cls; } }
+function casOutcome(m) {
+const won = m.ret > m.bet, push = m.ret === m.bet;
+const trim = m.trim ? ` <small>(pit boss trimmed ${money(m.trim)}: daily cap)</small>` : "";
+const heat = m.heat ? ` <small>+${m.heat} Heat (dirty money)</small>` : "";
+casResult(won ? `WIN ${money(m.ret - m.bet)}${trim}${heat}` : push ? "Push: money back." : `Lost ${money(m.bet)}.`, won ? "win" : push ? "push" : "lose");
+if (m.jackpot) { snd.fx("jackpot"); burst2("JACKPOT!"); chatter("casBig", 1, true); }
+else if (m.big) { snd.fx("jackpot"); burst2("BIG WIN!"); chatter("casBig", 1, true); }
+else if (won) { snd.fx("win"); chatter("casWin", 0.4); }
+else if (!push) { snd.fx("lose"); if (hero.gold < ((CAS.st && CAS.st.min) || 1)) chatter("casBroke", 0.9, true); else chatter("casLose", 0.35); }
+if (won) { const w = $("#w-win"); w.classList.remove("cas-flash"); void w.offsetWidth; w.classList.add("cas-flash"); }
+if (m.trim) setTimeout(() => chatter("casCap", 1, true), 1800);
+}
+function casMsg(m) {
+if (m.st) { CAS.prevSt = CAS.st; CAS.st = m.st; }
+if (m.game === "open") { CAS.race = m.race; CAS.bj = m.bj; CAS.npc = m.npc; CAS.last = null; CAS.raceShow = null; CAS.busy = false; renderCasino(); return; }
+if (m.game === "dbg") { addLog("game", "casino dbg: " + esc(JSON.stringify(m.rig || ""))); if (winMode === "casino") renderCasino(); return; }
+if (m.game === "card") { CAS.next = m.race; if (!CAS.busy && !CAS.raceShow) { CAS.race = m.race; if (winMode === "casino") renderCasino(); } return; }
+if (m.game === "err") { snd.fx("error"); casResult(esc(m.text), "lose"); if (/pit boss/i.test(m.text)) chatter("casCap", 1, true); return; }
+if (m.game === "bj") { CAS.bj = m.bj; snd.fx("card", { gap: 30 }); CAS.last = null; renderCasino(); return; }
+if (winMode !== "casino") return;
+if (m.game === "slots") {
+CAS.busy = true; CAS.last = null; renderCasino();
+const reels = [...document.querySelectorAll(".w-reel")], icons = Object.values(ECON.casino.slots.syms).map((s) => s.icon);
+const stops = [520, 860, m.near ? 1700 : 1180];
+if (m.near) setTimeout(() => { if (reels[2]) reels[2].classList.add("tense"); }, 860);
+const t0 = performance.now();
+const iv = setInterval(() => {
+const t = performance.now() - t0;
+reels.forEach((r, i) => { if (t < stops[i]) r.textContent = icons[Math.floor(Math.random() * icons.length)]; else if (!r.dataset.done) { r.dataset.done = "1"; r.textContent = m.icons[i]; r.classList.add("stop"); snd.fx("reel", { gap: 20 }); } });
+if (t > stops[2] + 60) { clearInterval(iv); CAS.busy = false; CAS.slots = m; renderCasino(); casOutcome(m); if (m.near && !m.ret) casResult(`So close. ${m.icons.join(" ")} Lost ${money(m.bet)}.`, "lose"); }
+}, 70);
+snd.fx("chip");
+return;
+}
+if (m.game === "blackjack") { CAS.bj = m.bj; CAS.busy = false; renderCasino(); snd.fx("card", { gap: 30 }); const label = { bust: "Bust.", push: "Push.", blackjack: "BLACKJACK! 6:5.", "dealer blackjack": "Dealer blackjack.", "dealer bust": "Dealer busts!", win: "You win.", lose: "Dealer wins." }[m.res] || m.res; casOutcome(m); casResult(`${label} ${CAS.last ? CAS.last.html : ""}`, CAS.last ? CAS.last.cls : ""); return; }
+if (m.game === "roulette") {
+CAS.busy = true; CAS.last = null; CAS.rlShow = null; renderCasino();
+const w = $(".w-wheel"), t0 = performance.now();
+snd.fx("chip");
+const iv = setInterval(() => {
+const t = performance.now() - t0, n = Math.floor(Math.random() * 38), lab = n === 37 ? "00" : String(n);
+if (t < 1500) { if (w) { w.textContent = lab; w.className = "w-wheel spin " + (n === 0 || n === 37 ? "green" : RL_REDS.includes(n) ? "red" : "black"); } if (Math.random() < 0.5) snd.fx("reel", { gap: 60 }); return; }
+clearInterval(iv); CAS.busy = false; CAS.rlShow = { n: m.pocket, c: m.color }; renderCasino(); casOutcome(m);
+}, 80);
+return;
+}
+if (m.game === "Benchmark Betting") {
+CAS.busy = true; CAS.last = null;
+CAS.raceShow = { racers: m.racers, odds: m.odds, bench: m.bench, pos: [0, 0, 0, 0] };
+renderCasino();
+// the winner crosses first; the rest finish in the order the server rolled
+const fin = {}; m.order.forEach((i, k) => { fin[i] = 2600 + k * 380 + Math.random() * 120; });
+const wob = m.racers.map(() => Math.random() * 6.28), t0 = performance.now();
+snd.fx("chip");
+const iv = setInterval(() => {
+const t = performance.now() - t0;
+m.racers.forEach((_, i) => { const f = Math.min(1, t / fin[i]); const p = Math.min(100, 100 * (f + Math.sin(f * 9 + wob[i]) * 0.05 * (1 - f))); CAS.raceShow.pos[i] = p; const b = $("#w-race-" + i); if (b) { b.style.width = p + "%"; b.classList.toggle("won", t >= fin[i] && i === m.order[0]); } });
+if (t > fin[m.order[0]] + 60 && !CAS.raceShow.won) { CAS.raceShow.won = 1; casOutcome(m); casResult(`${esc(m.racers[m.order[0]])} wins “${esc(m.bench)}”. ${CAS.last.html}`, CAS.last.cls); }
+if (t > Math.max(...Object.values(fin)) + 100) { clearInterval(iv); CAS.busy = false; if (CAS.next) CAS.race = CAS.next; renderCasino(); }
+}, 50);
+return;
+}
+}
+
+function nearCasino() {
+const b = MAP && (MAP.buildings || []).find((q) => q.style === "casino"), me = players.get(myId);
+return !!(b && me && Math.hypot(me.pos.x - (b.x + b.w / 2), me.pos.z - (b.y + b.h / 2)) < Math.max(b.w, b.h) / 2 + 5);
+}
 // ---------- buyers: $ tags over customers ----------
 function wantTag(id) {
 const e = npcs.get(id);
 if (!e || !ECON) return;
 const w = WANTS[id];
 const n = e.n;
+if (n.pawn) { e.tag.innerHTML = `${esc(n.name)} <span class="sup pawn">PAWN</span>`; return; }
+if (n.casino) { e.tag.innerHTML = `${esc(n.name)} <span class="sup cas">CASINO</span>`; return; }
 if (!n.buyer && !n.supplier) return;
 if (n.supplier) { e.tag.innerHTML = `${esc(n.name)} <span class="sup">SUPPLIER</span>`; return; }
 const b = bizOf();
@@ -6494,6 +6822,8 @@ if (!me) return;
 const far = (id) => { const e = id && npcs.get(id); return e && Math.hypot(e.obj.position.x - me.pos.x, e.obj.position.z - me.pos.z) > 7; };
 if (dlgNpc && far(dlgNpc)) closeDlg();
 if (winMode === "supply" && lastSupply && far(lastSupply.npc)) closeWin();
+if (winMode === "pawn" && lastPawn && far(lastPawn.npc)) closeWin();
+if (winMode === "casino" && CAS.npc && far(CAS.npc) && far(CAS.npc === "jolene" ? "dealer7" : "jolene") && !CAS.busy) closeWin();
 }
 function stepTracker() {
 closeFarDialogs();
@@ -6698,7 +7028,7 @@ if (!OA || !OA.G) return;
 sceneT -= dt;
 if (sceneT <= 0) {
 sceneT = 0.5;
-OA.scene({ district, garage: garageOpen, driving, finale: !$("#w-fin").hidden, chase: chaseOn(), casino: false });
+OA.scene({ district, garage: garageOpen, driving, finale: !$("#w-fin").hidden, chase: chaseOn(), casino: winMode === "casino" || nearCasino() });
 $("#w-radio").hidden = !driving || !ok();
 }
 // who's around: crowd murmur, passerby footsteps, neon buzz (refreshed 4x a second)
@@ -6786,7 +7116,7 @@ else if (e.key === "[" || (e.key === "R" && e.shiftKey)) tuneBy(-1);
 function voiceFor(npcId, buyer) {
 if (buyer && ECON && ECON.archetypes) for (const [k, a] of Object.entries(ECON.archetypes)) if (a.name === buyer) return k;
 const id = String(npcId || "");
-const map = { grubbins: "grubbins", mags: "mags", sparky: "sparky", intern: "intern", moxie: "moxie", doc: "doc", pete: "pete", rivet: "rivet", deb: "deb", vex: "vex", glo: "glo", brad: "brad", rusty: "rusty", lilbyte: "lilbyte", nana: "nana", clippy: "clippy", kai: "kai", herald: "herald" };
+const map = { grubbins: "grubbins", mags: "mags", sparky: "sparky", intern: "intern", moxie: "moxie", doc: "doc", pete: "pete", rivet: "rivet", deb: "deb", vex: "vex", glo: "glo", brad: "brad", rusty: "rusty", lilbyte: "lilbyte", nana: "nana", clippy: "clippy", kai: "kai", herald: "herald", lefty: "lefty", jolene: "jolene", dealer7: "dealer7" };
 if (map[id]) return map[id];
 if (/^ghost/.test(id)) return "ghost";
 if (/drone/.test(id)) return "drone";
@@ -6812,7 +7142,7 @@ if (text) OA.speak(who, text, opt);
 }
 function npcName(id) { const e = npcs.get(String(id)); return e && e.n && e.n.name; }
 // The Herald speaks key lines (roasts and big moments) or every line, per Settings
-const KEY_KINDS = new Set(["firstDeal", "firstScav", "firstRack", "firstOnline", "rackOnline", "busted", "patrol", "contractFail", "badDeal", "overheat", "heatHigh", "broke", "crewSloppy", "lookDone", "haggleFail", "wall", "idle", "scavRare", "orderDone"]);
+const KEY_KINDS = new Set(["casBig", "casCap", "casWin", "pawnHot", "pawnSell", "firstDeal", "firstScav", "firstRack", "firstOnline", "rackOnline", "busted", "patrol", "contractFail", "badDeal", "overheat", "heatHigh", "broke", "crewSloppy", "lookDone", "haggleFail", "wall", "idle", "scavRare", "orderDone"]);
 function heraldVoice(text, kind, ai) {
 if (!OA || !OA.G || OA.voiceMode === "off") return;
 if (OA.voiceMode === "all" || (kind && (KEY_KINDS.has(kind) || ROAST_SEV[kind])) || (ai && Math.random() < 0.35)) OA.speak("herald", text);
@@ -6939,9 +7269,10 @@ OA.sirens(list);
 }
 $("#w-ch-jam").addEventListener("click", () => { snd.click(); send({ t: "chase", op: "jam" }); });
 $("#w-ch-hide").addEventListener("click", () => { const o = chaseHideSpot; if (!o) return; snd.click(); send({ t: "act", k: "obj", id: o.id }); showMarker(o.x, o.y, true); });
+if (params.has("dbg")) window.__w.cas = { rig: (r) => send({ t: "cas", op: "dbg", rig: r || "" }), reset: () => send({ t: "cas", op: "dbg", reset: 1 }), get state() { return CAS; }, open: () => send({ t: "cas", op: "open" }), pawn: () => send({ t: "pawn", op: "open" }), get pawnLast() { return lastPawn; } };
 if (params.has("dbg")) window.__w.chase = { heat: (v, cool) => send({ t: "chase", op: "dbgheat", v, cool: cool ? 1 : 0 }), tier: () => send({ t: "chase", op: "dbgtier" }), get state() { return chase; }, get mons() { return [...mons.values()].filter((e) => /^chase-/.test(e.type)).map((e) => [e.type, e.tx, e.ty]); }, sirens: () => (OA ? OA._sirens() : []), get lights() { return chaseLights ? chaseLights.map((l) => [l.intensity, l.position.x.toFixed(1), l.position.z.toFixed(1)]) : null; } };
 // reckless choices go through send(): catch them on the way out
-const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush"))) || (m.t === "crew" && m.cut === "stingy");
+const RECKLESS = (m) => (m.t === "ai" && ((m.op === "lr" && m.lr === "hot") || (m.op === "prec" && /int4/i.test(m.prec || "")) || (m.op === "take" && m.mode === "rush"))) || (m.t === "crew" && m.cut === "stingy") || (m.t === "cas" && m.big);
 // small talk: gibberish blips pitched per speaker; named NPCs shout their catchphrase now and then
 let shoutT = performance.now() + 60000;
 setInterval(() => {

@@ -149,13 +149,13 @@
   "TT...............................R................~~~~~.TT....T..........,,....,,,,,,,,,,,,...TT",
   ".T............................R........R.R.......~~~~~~..TT..............,,........,,,,,,,,,,,.T",
   "T...................................RR.R...R.....~~~~~...T.,,,.T..........,,,,........,,,,,,,,TT",
-  "TT......T........................R.......R...R...~~~~~.T.T.,,,.T...........,,,....T.T..,,,,,,,TT",
-  ".T.........................................R.....~~~~~TTT..,,,.............,,,.......T.,,,,,,,TT",
-  "..T............................######..RR..R.....~~~~......,,,.........TTT....TT...TTT.,,,,,,,,T",
-  "TT..............########.......######............~~~~,,..................T..TT.T.TT.T..,,,,,,,TT",
-  "TT..............########.......######............~~~~~,...................T..T.T.TT.T...,,,,,,TT",
-  "TT.............R########.......######...#####....~~~~~,.........................T.TTT......,,,TT",
-  "TT..............########................#####....~~~~~.,,,.......................T......T...,..T",
+  "TT......T........................R.......R...R...~~~~~.....,,,.............,,,....T.T..,,,,,,,TT",
+  ".T.........................................R.....~~~~~.########............,,,.......T.,,,,,,,TT",
+  "..T............................######..RR..R.....~~~~..########........TTT....TT...TTT.,,,,,,,,T",
+  "TT..............########.......######............~~~~,,########..........T..TT.T.TT.T..,,,,,,,TT",
+  "TT..............########.......######............~~~~~,########...........T..T.T.TT.T...,,,,,,TT",
+  "TT.............R########.......######...#####....~~~~~,########.................T.TTT......,,,TT",
+  "TT..............########................#####....~~~~~.########..................T......T...,..T",
   "T......######...########................#####....~~~~~.,,,,,,.......................,,....T....T",
   "TT.....######.R.########................#####.....~~~~~.............T...................T......T",
   ".T.....######.....................................bbbbb.......................................TT",
@@ -171,12 +171,12 @@
   "T................................................~~~~~T...T..........#########................T,",
   "TT..#####........R..................######.......~~~~~....T..........#########................TT",
   "TT..#####............R..............######......~~~~~..TTT.TT..........,,,..T.................TT",
-  "TT..#####...........................######..R...~~~~~..TTT.T...T.......,,,...T.,,,...T........TT",
-  "T...#####...........................######.....~~~~~~..T.TT.............,,.T...,,,..T......,,,TT",
-  ".T..#####......................................~~~~~,,...T......T........,..TT.,,,.........,,R.T",
-  "TT..#####..,...................................~~~~~,R.T.......TT...........TT.,,,........,,,,TT",
-  ".TR........,,.................................~~~~~.TT...T..................T..,,,........,...TT",
-  ".T...R......,.................................~~~~~...T.,.......,..........TTT.,R,.......,,RT..T",
+  "TT..#####...........................######..R...~~~~~..TTT.T...T.......,,,...T.,,,............TT",
+  "T...#####...........................######.....~~~~~~..T.TT.............,,.T...######......,,,TT",
+  ".T..#####......................................~~~~~,,...T......T........,..TT.######......,,R.T",
+  "TT..#####..,...................................~~~~~,R.T.......TT...........TT.######.....,,,,TT",
+  ".TR........,,.................................~~~~~.TT...T..................T..######.....,...TT",
+  ".T...R......,.................................~~~~~...T.,.......,..........TTT.,.,.......,,RT..T",
   "TT...........................................~~~~~~.T.T.,,.T....,..T........T..,,,.......,,....T",
   "TT..........,................................~~~~~T.TT..,.......,............T.,,.......,,..T.T.",
   "TT.........,,,...###........................~~~~~~.TT.............T............,..............TT",
@@ -1308,6 +1308,51 @@
     "Three-phase power, a loading dock and pigeons. Best deal in the Flats.",
     "I don't care what you run in there as long as the rent clears."
    ]
+  },
+  {
+   "id": "lefty",
+   "name": "Lefty Grubbins",
+   "x": 85,
+   "y": 60,
+   "look": "merchant",
+   "color": "#ffb020",
+   "pawn": true,
+   "persona": "You are Lefty Grubbins, Grubbins' older cousin, a hunched goblin pawnbroker with a jeweler's loupe screwed into one eye and a gold chain heavier than his morals. You run the counter at Grubbins' No-Questions Pawn in the Scrapyard. You lowball everything, you never ask where anything came from, you roast people's junk, and you're secretly sentimental about old tech. Catchphrase: 'If it's warm, it's worth less.' All money is in-game cash.",
+   "lines": [
+    "Step up. Whatever it is, I've seen worse. Probably.",
+    "Selling? Buying? Crying? I do all three. Crying's extra.",
+    "If it's got a serial number, I don't want to know it."
+   ]
+  },
+  {
+   "id": "jolene",
+   "name": "Jackpot Jolene",
+   "x": 57,
+   "y": 43,
+   "look": "citizen",
+   "color": "#ff2ec4",
+   "casino": "host",
+   "persona": "You are Jackpot Jolene, the glamorous, sequined host of the Overfit Casino in the Rust Flats. Big hair, bigger rings, a voice like a lounge singer who has seen everything twice. You flirt with nobody, you hype everybody, and you always remind people the house wins. In-game cash only; nothing here is real money. Catchphrase: 'The house always wins, sugar. The house is also lonely.'",
+   "lines": [
+    "Welcome to the Overfit, sugar. Leave your dignity with the coat check.",
+    "Slots, cards, the wheel, or bet on a robot race. All of it's rigged. Fairly.",
+    "The house edge is posted on every table. We're honest about robbing you."
+   ]
+  },
+  {
+   "id": "dealer7",
+   "name": "Dealer Unit 7",
+   "x": 61,
+   "y": 43,
+   "look": "citizen",
+   "color": "#22e8ff",
+   "casino": "dealer",
+   "persona": "You are Dealer Unit 7, a chrome robot croupier at the Overfit Casino with a bow tie welded on. Perfectly polite, faintly menacing, statistically literate. You deal blackjack, spin the wheel and run Benchmark Betting on AI races. In-game cash only. Catchphrase: 'Place your bets. Regret is complimentary.'",
+   "lines": [
+    "Good evening. Your expected value is negative. Shall we begin?",
+    "I shuffle with a cryptographically secure random number generator. I also shuffle emotionally.",
+    "Blackjack pays six to five. I did not make the rules. I merely enforce them, joyfully."
+   ]
   }
  ],
  "missions": {
@@ -1475,6 +1520,24 @@
    "color": "#b44dff",
    "h": 7,
    "w": 5
+  },
+  {
+   "text": "NO-QUESTIONS PAWN",
+   "x": 85.1,
+   "y": 61.0,
+   "face": "e",
+   "color": "#ffb020",
+   "h": 2.45,
+   "w": 3.2
+  },
+  {
+   "text": "OVERFIT CASINO",
+   "x": 59.0,
+   "y": 43.1,
+   "face": "s",
+   "color": "#ff2ec4",
+   "h": 4.3,
+   "w": 6.4
   }
  ],
  "version": 3,
@@ -2028,6 +2091,26 @@
    "height": 4.2,
    "style": "warehouse",
    "front": "W"
+  },
+  {
+   "id": "pawn",
+   "x": 79,
+   "y": 59,
+   "w": 6,
+   "h": 4,
+   "height": 3.0,
+   "style": "pawn",
+   "front": "E"
+  },
+  {
+   "id": "casino",
+   "x": 55,
+   "y": 37,
+   "w": 8,
+   "h": 6,
+   "height": 5.2,
+   "style": "casino",
+   "front": "S"
   }
  ],
  "landmarks": [

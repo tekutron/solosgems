@@ -595,6 +595,77 @@
     "pitch": 0.5,
     "rate": 0.75
    }
+  },
+  "lefty": {
+   "sp": "angus",
+   "rate": 0.88,
+   "fx": {
+    "band": [
+     160,
+     4200
+    ],
+    "drive": 1.6,
+    "peak": [
+     900,
+     5
+    ],
+    "verb": 0.12
+   },
+   "fb": {
+    "pitch": 0.7,
+    "rate": 0.85,
+    "pick": 5
+   }
+  },
+  "jolene": {
+   "sp": "luna",
+   "rate": 1.04,
+   "fx": {
+    "peak": [
+     2600,
+     4
+    ],
+    "delay": [
+     0.11,
+     0.22,
+     0.2
+    ],
+    "verb": 0.3,
+    "trem": [
+     5,
+     0.1
+    ]
+   },
+   "fb": {
+    "pitch": 1.25,
+    "rate": 1.05,
+    "pick": 6
+   }
+  },
+  "dealer7": {
+   "sp": "orpheus",
+   "rate": 0.97,
+   "fx": {
+    "ring": [
+     90,
+     0.35
+    ],
+    "crush": 0.22,
+    "band": [
+     250,
+     5200
+    ],
+    "delay": [
+     0.06,
+     0.1,
+     0.15
+    ]
+   },
+   "fb": {
+    "pitch": 0.9,
+    "rate": 0.95,
+    "pick": 7
+   }
   }
  },
  "catch": {
@@ -758,6 +829,27 @@
    "riffs": [
     "I don't ask what's in the box. The box asks me."
    ]
+  },
+  "lefty": {
+   "main": "If it's warm, it's worth less.",
+   "riffs": [
+    "I don't ask where it came from. I ask how fast you need the money.",
+    "Grubbins owns it. I own the counter. The counter owns me."
+   ]
+  },
+  "jolene": {
+   "main": "The house always wins, sugar. The house is also lonely.",
+   "riffs": [
+    "Welcome to the Overfit. Your luck is our training data.",
+    "Big bets, bright lights, bad decisions. Step right in."
+   ]
+  },
+  "dealer7": {
+   "main": "Place your bets. Regret is complimentary.",
+   "riffs": [
+    "I am a fair dealer. I was trained on fairness. And on cheating, for contrast.",
+    "Hit, stand or cry. All three are valid moves."
+   ]
   }
  },
  "npc": {
@@ -781,7 +873,10 @@
   "ghost-pin": "ghost",
   "ghost-tay": "ghost",
   "ghost-neeva": "ghost",
-  "herald": "herald"
+  "herald": "herald",
+  "lefty": "lefty",
+  "jolene": "jolene",
+  "dealer7": "dealer7"
  },
  "ads": [
   {
