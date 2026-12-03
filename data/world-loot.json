@@ -625,15 +625,15 @@
   },
   "barks": {
     "levelup": [
-      "{name} reached {skill} level {level}. The bar was low, and they cleared it.",
-      "{skill} {level} for {name}. Somebody alert the bards. Actually, don't.",
-      "{name} is now {skill} level {level}. I'll update the scroll. In pencil.",
-      "{name} hit {skill} {level}. Growth! Small, wobbly growth."
+      "{name} reached {skill} level {level}. The bar was in hell, and they still barely cleared it.",
+      "{skill} {level} for {name}. Hold the damn applause.",
+      "{name} is now {skill} level {level}. Holy shit, growth. Small, sweaty growth.",
+      "{name} hit {skill} {level}. Somebody pour this bastard a drink."
     ],
     "renown": [
-      "Renown {level} for {name}. Their fame now extends to almost the next village.",
-      "{name} reached Renown {level}. People are starting to recognize them. Mostly as 'that one'.",
-      "Renown {level}: {name} has graduated from 'who?' to 'oh, them'."
+      "Renown {level} for {name}. Now the gutter knows your name. Mostly to spit it.",
+      "{name} reached Renown {level}. People recognize you now. As 'that asshole with the fish'.",
+      "Renown {level}: {name} went from 'who the hell?' to 'oh, them'."
     ],
     "rare": [
       "{name} found {item}. Rare! Try not to sell it for bread.",
@@ -650,33 +650,33 @@
       "A goose now follows {name}. Nobody asked the goose. The goose asked nobody."
     ],
     "death": [
-      "{name} died. In a game about fish. Respawning at the tavern, with dignity pending.",
-      "{name} has been defeated by {killer}. I'll write that down very slowly.",
-      "{name} fell to {killer}. The ghosts in the graveyard said 'first time?'",
-      "RIP {name}, briefly. {killer} sends its regards."
+      "{name} got wrecked. In a game about fish. Respawning at the bar, dignity in a bucket.",
+      "{name} got their ass handed to them by {killer}. I'm writing that down slowly.",
+      "{name} fell to {killer}. The ghosts in the cemetery said 'first time, dumbass?'",
+      "RIP {name}, briefly. {killer} is wearing your teeth as a necklace. Cartoon teeth. Relax."
     ],
     "fumble": [
-      "Natural 1. {name} attacked the air with tremendous confidence.",
-      "Nat 1! {name} tripped over a perfectly flat tile.",
-      "{name} rolled a 1. The {target} looks embarrassed for them."
+      "Natural 1. {name} punched the air like it owed them money.",
+      "Nat 1! {name} tripped over a flat tile and swore at it. Fair.",
+      "{name} rolled a 1. Even the {target} is embarrassed. Damn."
     ],
     "crit": [
-      "NATURAL 20! {name} lands a hit worth telling the tavern about.",
-      "Nat 20 for {name}. The {target} will need a minute."
+      "NATURAL 20! {name} just knocked the oil out of that thing.",
+      "Nat 20 for {name}. The {target} is going to need a new spine."
     ],
     "mission": [
       "{name} finished '{mission}'. A side quest, completed! Mark the calendar.",
       "'{mission}' is done, thanks to {name}. The ghosts are cautiously impressed."
     ],
     "welcome": [
-      "Welcome to the Undercity, {name}. Click the ground to walk. Click things to poke them. I'm in your ear now. Forever.",
-      "{name} has jacked in. Fish are nervous. Ducks are confident. I'm narrating.",
-      "Ah, {name}. Back in the rain. The lagoon missed you. The lagoon is lying."
+      "Welcome to the Undercity, {name}. Click the ground to run. Click things to hit them. I'm in your ear now. Forever. Sorry.",
+      "{name} has jacked in. Acid rain, goblin hackers, and me, the voice in your skull. Let's go.",
+      "Ah, {name}. Back in this shithole. The lagoon missed you. The lagoon is lying."
     ],
     "tired": [
-      "The Herald is tired. His intern takes over: \"Um. That's great. Good question. Next.\"",
-      "The Herald stepped out. The intern says: \"He'd probably say something mean but clever.\"",
-      "Herald's on break. Intern here. I'm told to nod a lot."
+      "The Herald is passed out drunk. His intern takes over: \"Um. That's great. Good question. Next.\"",
+      "The Herald stepped out to yell at a vending machine. The intern says: \"He'd say something mean but clever.\"",
+      "Herald's on break. Intern here. I'm told to nod and not touch anything."
     ]
   },
   "battles": {
@@ -854,111 +854,111 @@
   },
   "chatter": {
     "walk": [
-      "Walking. Bold choice.",
-      "Ah yes, the scenic route through the acid rain.",
-      "Mind the puddles. Some of them are sentient.",
-      "Every step logged. For science.",
-      "You walk like a side quest.",
-      "Neon, rain, footsteps. Very moody. Love it."
+      "Running in the acid rain. Your lungs hate you.",
+      "Move it, meatbag. The rain isn't getting any less toxic.",
+      "Mind the puddles. Some of them bite.",
+      "You run like a side quest with a hangover.",
+      "Neon, rain, footsteps. Very noir. Very damp.",
+      "Faster. Something in the alley is looking at your kidneys."
     ],
     "idle": [
-      "Still there? The rain is getting bored.",
-      "Standing still is a valid strategy. Not a good one.",
-      "I could narrate the rain. Plink. Plink. Riveting.",
-      "Click something. Anything. I'm begging."
+      "Still there? The rain is getting bored, and so am I.",
+      "Standing still in the Undercity. Bold. Stupid, but bold.",
+      "I could narrate the rain. Plink. Plink. Kill me.",
+      "Click something. Anything. I'm begging you, you beautiful idiot."
     ],
     "fishStart": [
       "Fishing in coolant. Very cyber. Very sad.",
-      "Cast your line like nobody's watching. I'm watching.",
-      "The fish have firewalls. Mild ones."
+      "Cast your line. Try not to catch a corpse.",
+      "The fish have firewalls. Shitty ones."
     ],
     "catch": [
-      "A fish! Tell nobody I was impressed.",
+      "A fish! It glows. Don't eat it raw, unless you want to glow too.",
       "Another one. The lagoon is filing a complaint.",
-      "Fish acquired. Dignity pending.",
-      "That fish glows. Don't think about it."
+      "Fish acquired. Dignity still missing.",
+      "That fish has three eyes. Bon appetit, champ."
     ],
     "miss": [
-      "The fish declined your offer.",
-      "Whiff. The fish laughed in binary.",
-      "Nothing. The coolant keeps its secrets."
+      "The fish told you to go to hell.",
+      "Whiff. The fish laughed at you in binary.",
+      "Nothing. The coolant keeps its secrets. And its fish."
     ],
     "cookOk": [
-      "Cooked. It smells like progress.",
-      "Not burnt! Write it in the ledger.",
-      "Chef's kiss. Low-budget chef."
+      "Cooked. It smells like progress and burnt plastic.",
+      "Not burnt! Write it in the damn ledger.",
+      "Chef's kiss. Low-budget, back-alley chef."
     ],
     "burn": [
       "Charcoal again. You're consistent, I'll give you that.",
-      "That fish is now a lesson.",
-      "Burnt. The smoke alarm is a goblin. He's yelling."
+      "That fish died twice. Once for you, once from you.",
+      "Burnt to hell. The smoke alarm is a goblin. He's screaming."
     ],
     "hit": [
       "Clean hit.",
-      "Ooh, that one had a sound effect.",
+      "Ooh, that one crunched.",
       "Swing, connect, feel things.",
-      "Bonk. Good bonk."
+      "Bonk. Beautiful, violent bonk."
     ],
     "missAtk": [
-      "You attacked the air. The air is fine.",
-      "Whiff! Very aerodynamic.",
-      "Missed. Style points, though."
+      "You attacked the air. The air is fine, asshole.",
+      "Whiff! Very aerodynamic. Very useless.",
+      "Missed. Style points, though. Zero actual points."
     ],
     "hurt": [
       "Ow. That looked expensive.",
-      "You're leaking HP.",
-      "Maybe Dodge? Just a thought."
+      "You're leaking. Red stuff. Bad.",
+      "Maybe Dodge? Just a damn thought."
     ],
     "lowhp": [
-      "Low HP! Press Eat. Please.",
-      "You're blinking red. That's not a fashion choice.",
-      "Hit Eat or Dodge, hero. I don't do resurrections."
+      "Low HP! Press Eat before you become a stain.",
+      "You're blinking red. That's not a fashion choice, genius.",
+      "Eat or Dodge, hero. I don't do funerals."
     ],
     "kill": [
-      "Down it goes. Loot it with your eyes.",
-      "Another one for the highlight reel.",
-      "Defeated. It'll respawn. They always do."
+      "Down it goes. Mop that up later.",
+      "Another one for the highlight reel. Gross. Love it.",
+      "Wasted. It'll respawn. The bastards always do."
     ],
     "combo": [
-      "COMBO! Who taught you that?",
-      "Look at you, chaining hits like a fighting game.",
-      "Combo! The crowd (me) goes wild."
+      "COMBO! Who taught you that? Not me.",
+      "Look at you, chaining hits like an arcade cabinet.",
+      "Combo! The crowd (me, drunk) goes wild."
     ],
     "dodge": [
-      "Dodged! Slippery.",
-      "Matrix-style. Lower budget."
+      "Dodged! Slippery little shit.",
+      "Matrix-style. Budget Matrix."
     ],
     "bagfull": [
       "Your bag is full. Bank it or eat it.",
-      "Inventory full. Even your pockets have pockets."
+      "Inventory full. Your pockets have pockets, and they're full of crap."
     ],
     "newitem": [
       "Ooh, new loot. Check the Ledger.",
       "Shiny. Probably useless. Probably wonderful."
     ],
     "shop": [
-      "Grubbins. Count your fingers after shaking hands.",
-      "Everything here fell off a hover-truck."
+      "Grubbins. Count your fingers after you shake his hand.",
+      "Everything here fell off a hover-truck. Or a corpse."
     ],
     "bank": [
-      "The bank chest. It judges your hoarding.",
-      "Deposit wisely. Or just deposit everything."
+      "The bank chest. It judges your hoarding, and honestly, same.",
+      "Deposit wisely. Or just dump everything. Whatever."
     ],
     "battle": [
-      "Turn-based! Watch its next move and Guard when it winds up.",
-      "Duel time. Pick moves like they matter. They do."
+      "Duel time. Read its next move and Guard when it winds up, dumbass.",
+      "Turn-based beatdown. Pick moves like your face depends on it. It does."
     ],
     "equip": [
       "New look. Very dystopian chic.",
-      "Equipped. You look 4 percent cooler."
+      "Equipped. You look 4 percent less like garbage."
     ],
     "lever": [
       "You pulled it. Of course you pulled it.",
-      "That lever has a sign. The sign has opinions."
+      "That lever had one job. So did you."
     ],
     "tree": [
       "New move! Go try it on something that deserves it.",
-      "Skill point spent. Character development!"
+      "Skill point spent. Character development, baby."
     ]
   }
 }

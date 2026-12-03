@@ -13,8 +13,8 @@
 <meta property="og:image" content="https://solosgems.com/images/og-default.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=0fe053c5">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="world.css?v=00a21390">
 </head>
 <body>
 <div id="w-root">
@@ -29,6 +29,7 @@
     <span id="w-zone">Gemhollow Undercity</span>
     <span id="w-online"></span>
     <button type="button" id="w-quality" title="Graphics quality">HQ</button>
+    <button type="button" id="w-crt" title="CRT scanlines on/off">CRT</button>
   </div>
   <div id="w-narr" aria-live="polite" hidden></div>
   <div id="w-hover" hidden></div>
@@ -145,7 +146,7 @@
   <section id="w-start">
     <div class="w-start-card">
       <h1>The Herald's World</h1>
-      <p class="w-start-sub">A tiny live D&amp;D-cyberpunk world, narrated by the Herald in your ear. Fish in glowing coolant, bonk goblin hackers, collect Mythically Stupid loot, help the holo-ghosts of the DeathStack server cemetery and take down the Quarterly Lich.</p>
+      <p class="w-start-sub">A grimy live D&amp;D-cyberpunk world with a foul-mouthed wizard in your ear. Fish in glowing coolant, beat the oil out of goblin hackers, loot Mythically Stupid junk, help the holo-ghosts of the DeathStack server cemetery and take down the Quarterly Lich.</p>
       <div id="w-start-who"></div>
       <label id="w-start-name-row">Hero name <input id="w-start-name" maxlength="16" autocomplete="nickname" placeholder="Wanderer"></label>
       <button type="button" id="w-enter" disabled>Loading the world...</button>
@@ -154,7 +155,8 @@
         <li><b>Fight:</b> click a monster, then hit <b>1</b> Strike and <b>2</b> Dodge. Boss fights are turn-based.</li>
         <li><b>Camera:</b> drag or arrow keys to rotate; wheel or pinch to zoom.</li>
       </ul>
-      <p class="w-start-note">No real money, nothing to buy. Be nice in chat; the ghosts are watching.</p>
+      <p class="w-start-rated"><b>18+</b> Rated R for mature humor: swearing, crude jokes and cartoon violence (sparks, oil and ketchup-red splats).</p>
+      <p class="w-start-note">No real money, nothing to buy. Be decent in chat; the ghosts are watching.</p>
     </div>
   </section>
 </div>
@@ -165,6 +167,6 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=ed8e79ea" defer></script>
+<script src="world.js?v=e5561f0c" defer></script>
 </body>
 </html>

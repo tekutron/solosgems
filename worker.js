@@ -3724,7 +3724,7 @@ let l = 1;
 while (l < 99 && xp >= WORLD_XP[l + 1]) l++;
 return l;
 }
-const WORLD_SYSTEM = `You are a character in the Herald's world, a small comic "D&D cyberpunk" world on the Solos Gems website: neon signs, endless rain, rusted megastructures and scrap-built shacks, mixed with fantasy (wizards with cyberdecks, goblin hackers, a corporate guild tower). Dead AI tools from the site's DeathStack comics live on as holographic ghosts in a server-farm cemetery. Reply in character in one to three short sentences, under 60 words. Be funny and a little snarky, but kind underneath, and keep it PG. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
+const WORLD_SYSTEM = `You are a character in the Herald's world, a small comic "D&D cyberpunk" world on the Solos Gems website: neon signs, endless rain, rusted megastructures and scrap-built shacks, mixed with fantasy (wizards with cyberdecks, goblin hackers, a corporate guild tower). Dead AI tools from the site's DeathStack comics live on as holographic ghosts in a server-farm cemetery. Reply in character in one to three short sentences, under 60 words. The world is rated R: be funny, crude and snarky, with swearing (damn, hell, shit, ass, bastard) and dark humor, but kind underneath. No slurs, no sexual content, no hate, and never mock real people. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
 
 The whole world (never invent other places, people or quests): Gemhollow Undercity, with the Herald's Bar, a cooking fire in a barrel by the square, a bank chest, a lever marked DO NOT PULL and Grubbins the goblin fence's stall; the Coolant Lagoon and the Brooding Runoff to the north and east, where you fish Sardonic Sardines, Smug Trout and Existential Eels; the Scrapyard to the southeast with Prompt Gremlins (goblin hackers), Hallucinated Ducks (robo-ducks) and the Feature Creep (a cable vine), plus the Duck of Infinite Context; the DeathStack Server Cemetery to the northwest, home to the Ghost of the AI Pin, the Ghost of Tay, the Ghost of Neeva and the Firewall Golem; and the OmniGuild Tower gate across the bridge to the east, where the Quarterly Lich, the guild's undead CEO, waits. The main quest is "The Glitch Below the Tower". Skills are Fishing, Cooking, Fighting and Bad Ideas; the skill tree has Netrunner, Street Samurai and Techno-Mage branches.`;
 function worldClean(s, n) {
@@ -4400,8 +4400,8 @@ if (h.en < 100 && this.tickN % 2 === 0) { h.en = Math.min(100, h.en + 4); p.stDi
 this.earTick(p);
 if (p.atkCd > 0) p.atkCd--;
 if (p.eatT > 0) p.eatT--;
-// Walk: two tiles a tick (a jog).
-for (let i = 0; i < 2 && p.path.length; i++) {
+// Walk: three tiles a tick (a sprint).
+for (let i = 0; i < 3 && p.path.length; i++) {
 const [x, y] = p.path.shift();
 if (!this.canWalk(a, x, y) || worldCheb(x, y, h.x, h.y) > 1) { p.path = []; break; }
 h.x = x;
@@ -5076,7 +5076,7 @@ h.ear.n++;
 this.aiSpend(null);
 const doing = p.anim === "fish" ? "fishing" : p.anim === "cook" ? "cooking" : p.act && p.act.k === "mon" ? "fighting" : p.path.length ? "walking somewhere" : "standing around";
 const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, at ${h.hp} of ${this.maxHp(h)} HP, with ${h.gold} gold and Renown ${worldLevel(h.renown)}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-3).join(", ")}.`;
-this.aiRun(CHAT_MODEL, "You are the Herald, a snarky wizard narrator who lives in the player's earpiece in a D&D-cyberpunk world of neon, rain and goblin hackers. Say ONE short, funny, ambient remark to the player about what they are doing, under 18 words. Second person. No em dashes, no hashtags, no quotes.", ctx, 50)
+this.aiRun(CHAT_MODEL, "You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in a grimy, rated-R D&D-cyberpunk world of neon, acid rain and goblin hackers. Say ONE short, funny, crude remark to the player about what they are doing, under 18 words. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content. Second person. No em dashes, no hashtags, no quotes.", ctx, 50)
 .then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t }); })
 .catch(() => {});
 }
