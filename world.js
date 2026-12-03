@@ -3593,10 +3593,10 @@ ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
 closeMenu();
 if (ptrs.size === 2) {
 const [a, b] = [...ptrs.values()];
-pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: cam.dist };
+pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: cam.dist, mx: (a.x + b.x) / 2 };
 drag = null;
 } else if (ptrs.size === 1) {
-drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, button: e.button };
+drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, button: e.button, t0: performance.now(), walk: false, last: 0, key: "" };
 }
 });
 canvas.addEventListener("pointermove", (e) => {
@@ -3609,12 +3609,16 @@ if (pinch && ptrs.size === 2) {
 const [a, b] = [...ptrs.values()];
 const d = Math.hypot(a.x - b.x, a.y - b.y);
 cam.dist = Math.max(5, Math.min(42, pinch.dist * (pinch.d / Math.max(20, d))));
+// two fingers sliding sideways turn the camera
+const mx = (a.x + b.x) / 2; cam.yaw -= (mx - pinch.mx) * 0.008; pinch.mx = mx;
 return;
 }
 if (drag) {
 const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
 if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
-if (drag.moved) {
+// left button / one finger: drag to keep running toward the pointer. Right-drag turns the camera.
+if (drag.moved && drag.button !== 2) drag.walk = true;
+else if (drag.moved) {
 cam.yaw -= dx * 0.008;
 cam.pitch = Math.max(0.35, Math.min(1.35, cam.pitch + dy * 0.005));
 }
@@ -3628,7 +3632,8 @@ const had = ptrs.has(e.pointerId);
 ptrs.delete(e.pointerId);
 if (!had) return;
 if (pinch) { if (ptrs.size < 2) pinch = null; drag = null; return; }
-if (drag && !drag.moved && e.type === "pointerup") clickAt(e.clientX, e.clientY, drag.button === 2);
+if (drag && drag.walk) { const me = players.get(myId); if (me && connected) send({ t: "move", x: me.tx, y: me.ty }); }
+else if (drag && !drag.moved && e.type === "pointerup") clickAt(e.clientX, e.clientY, drag.button === 2);
 drag = null;
 }
 canvas.addEventListener("pointerup", endPtr);
@@ -7064,7 +7069,7 @@ const TIPS = [
 ["Hustle", "Buy product from suppliers (pink on the minimap). Sell to anyone with a green $ tag. Push for more if you feel lucky (Hustle helps)."],
 ["Heat", "Deals and a noisy garage raise your Heat (top-left meter). Too hot and OmniGuild Compliance drones hunt you. Hide in your garage to cool off."],
 ["Build", "Scavenge parts from junk piles, graves and crashed drones. In your Garage, a rack only runs with power, cooling and network."],
-["Move", "Click or tap the ground to run. WASD works too, Q/E turn, M opens the map. Ask the Herald at his bar for anything. He grants wishes, with a twist."],
+["Move", "Click or tap the ground to run, or hold and drag to keep running. WASD works too, Q/E or right-drag turn, M opens the map. Ask the Herald at his bar for anything. He grants wishes, with a twist."],
 ];
 function showTips(force) {
 if (!force && store.get("herald-world-tips") === "done") return;
@@ -7092,7 +7097,25 @@ if ("wasdqe".includes(k) && k.length === 1 && !e.metaKey && !e.ctrlKey) { held.a
 });
 window.addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
 window.addEventListener("blur", () => held.clear());
+// Press and hold (or drag) the ground: keep running toward the pointer. The camera
+// follows you, so re-aiming every few frames keeps you moving in a steady line.
+function holdWalk() {
+if (!drag || pinch || drag.button === 2 || !connected || encOn()) return;
+const now = performance.now();
+if (!drag.walk) { if (now - drag.t0 < 280) return; drag.walk = true; }
+if (now - drag.last < 180) return;
+drag.last = now;
+const hit = pickAt(drag.x, drag.y);
+if (!hit || !hit.tile) return;
+const [x, y] = hit.tile, key = x + "," + y;
+if (key === drag.key) return;
+drag.key = key;
+chaseAuto = false;
+send({ t: "move", x, y });
+activity();
+}
 function stepWalk(dt, real) {
+holdWalk();
 if (held.has("q")) cam.yaw += 2.2 * dt;
 if (held.has("e")) cam.yaw -= 2.2 * dt;
 if (!connected || encOn()) return;

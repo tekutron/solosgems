@@ -2330,7 +2330,7 @@
     "speed": 4,
     "sight": 9,
     "box": 1,
-    "footSpeed": 3
+    "footSpeed": 4
    },
    "chase-van": {
     "speed": 3,

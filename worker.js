@@ -4690,7 +4690,7 @@ const a = this.areas.get(h.area);
 this.earTick(p);
 if (p.eatT > 0) p.eatT--;
 if (p.enc) this.encTick(p);
-// Walk: three tiles a tick (a sprint); more in a car, fewer when cursed.
+// Walk: four tiles a tick (a sprint); more in a car, fewer when cursed.
 const steps = this.moveSteps(p);
 let moved = false;
 for (let i = 0; i < steps && p.path.length; i++) {
@@ -5412,7 +5412,7 @@ if (p.veh.left <= 0) this.dismount(p, true);
 moveSteps(p) {
 if (p.veh) return WORLD_THINGS[p.veh.kind].speed;
 const b = this.buff(p);
-return b === "speed" ? 5 : b === "slow" ? 1 : 3;
+return b === "speed" ? 6 : b === "slow" ? 2 : 4;
 }
 buff(p) {
 const b = p.hero.buff;
