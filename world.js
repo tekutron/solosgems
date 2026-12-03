@@ -2998,7 +2998,8 @@ inkPoly(ctx, [[9, 66], [24, 66], [22, 71], [11, 71]], "#2a2a34", 2);
 inkPoly(ctx, [[56, 66], [71, 66], [69, 71], [58, 71]], "#2a2a34", 2);
 ctx.fillStyle = "#ffd23f"; ctx.fillRect(73, 57, 4, 3);
 ctx.fillStyle = "#ff3b3b"; ctx.fillRect(4, 57, 3, 3);
-ctx.fillStyle = "#1a1e2e"; ctx.font = "bold 5px monospace"; ctx.fillText("COMPLIANCE", 26, 65);
+// a shield badge on the door (no lettering: the sprite mirrors when it turns)
+inkPoly(ctx, [[36, 60], [44, 60], [44, 64], [40, 67], [36, 64]], "#ffd23f", 1); ctx.fillStyle = "#1a1e2e"; ctx.fillRect(39, 61, 2, 4);
 lightBar(ctx, 33, 41, 16, fi);
 ctx.restore();
 }
@@ -3012,8 +3013,9 @@ inkPoly(ctx, [[54, 46], [59, 38], [64, 46]], "#0a1a2a", 2);
 inkPoly(ctx, [[57, 47], [74, 51], [74, 56], [57, 56]], "#0a1a2a", 2);
 inkPoly(ctx, [[74, 58], [79, 58], [79, 68], [74, 68]], "#3a3a44", 2);
 ctx.fillStyle = o.trim; ctx.fillRect(12, 52, 44, 3);
-ctx.fillStyle = o.trim; ctx.font = "900 11px Impact, sans-serif"; ctx.fillText("SWAT", 18, 49);
-ctx.fillStyle = "#c8c8d0"; ctx.font = "bold 4px monospace"; ctx.fillText("OMNIGUILD COMPLIANCE", 12, 61);
+// hazard chevrons and a big shield (no lettering: the sprite mirrors when it turns)
+for (let i = 0; i < 4; i++) inkPoly(ctx, [[12 + i * 9, 58], [16 + i * 9, 58], [20 + i * 9, 63], [16 + i * 9, 63]], o.trim, 0);
+inkPoly(ctx, [[28, 38], [44, 38], [44, 45], [36, 50], [28, 45]], o.trim, 1.5); ctx.fillStyle = "#1c2030"; ctx.fillRect(34, 40, 4, 7); ctx.fillRect(31, 42, 10, 2);
 for (const wx of [17, 62]) { ctx.fillStyle = "#0a0a10"; ctx.beginPath(); ctx.arc(wx, 69, 7, 0, 7); ctx.fill(); ctx.fillStyle = "#6a6a76"; ctx.beginPath(); ctx.arc(wx, 69, 2.5, 0, 7); ctx.fill(); }
 inkLine(ctx, [[22, 36], [22, 66]], 1.5, shade(o.coat, 0.5));
 ctx.fillStyle = "#ffd23f"; ctx.fillRect(74, 52, 3, 3);
