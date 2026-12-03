@@ -542,3 +542,5 @@ button, input { font: inherit; }
 .w-lab-how { margin: 8px 0; font-size: 12px; color: #d6cff0; }
 .w-lab-how summary { cursor: pointer; font-weight: 800; color: #22e8ff; }
 .w-lab-how ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
+.w-ph-aihead small b { font: 800 11px/1.35 Inter, sans-serif; letter-spacing: 0; text-shadow: none; -webkit-text-stroke: 0; }
+@media (min-width: 761px) { #w-bar .w-tabs:not(.w-more-pop) { margin-left: auto; } }

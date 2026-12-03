@@ -4042,6 +4042,8 @@ if (!L || !bar) return;
 const pc = Math.round((L.frac || 0) * 100);
 bar.querySelector("i").style.width = pc + "%";
 bar.querySelector("span").textContent = pc + "%";
+const m = ECON.lab.models.find((x) => x.id === L.cur), eta = document.querySelector(".w-lab-run .w-lab-eta");
+if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (1 - (L.frac || 0)))} left at ${L.eflops} useful TF.`;
 }
 function renderLab(box, b) {
 const L = Object.assign({ got: [], cur: "", frac: 0, eflops: 0, peak: 0, vram: 0, serve: 1 }, b.lab || {});
@@ -4062,7 +4064,7 @@ const m = M.find((x) => x.id === L.cur);
 if (m) {
 const secs = labSecs(m, L), left = secs * (1 - (L.frac || 0));
 const run = el("div", "w-lab-run");
-run.innerHTML = `<b>Training ${esc(m.name)} (${m.year})</b><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">Paused: ${esc(L.why)}</span>` : `About ${fmtDur(left)} left at ${L.eflops} useful TF.`} ${esc(m.data)}.</small>`;
+run.innerHTML = `<b>Training ${esc(m.name)} (${m.year})</b><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">Paused: ${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} left at ${L.eflops} useful TF.</span>`} Data: ${esc(m.data)}.</small>`;
 const st = el("button", "w-btn sm warn", "Stop");
 st.type = "button";
 st.title = "Stop training (progress is lost) and go back to renting";
@@ -4446,7 +4448,16 @@ X.shadowColor = "#ff2ec4";
 X.shadowBlur = flick ? 6 : 0;
 X.fillText(GRID.loc === "garage" ? "MOM'S GARAGE" : GRID.name.toUpperCase(), PADX + 4, 6);
 X.shadowBlur = 0;
-gRect(d.cw - PADX - 26, 6, 18, 24, "#ffd23f"); gRect(d.cw - PADX - 24, 8, 14, 12, "#ff3b3b"); X.fillStyle = "#07050c"; X.fillText("AI", d.cw - PADX - 22, 21);
+// the AI poster: one lit "neuron" per model you've trained, so the wall grows with your AI
+const gb = bizOf(), gl = gb && gb.lab, nGot = gl && gl.got ? gl.got.length : 0;
+gRect(d.cw - PADX - 26, 6, 18, 24, "#ffd23f"); gRect(d.cw - PADX - 24, 8, 14, 12, nGot ? "#140a24" : "#ff3b3b");
+for (let i = 0; i < nGot && i < 9; i++) gRect(d.cw - PADX - 23 + (i % 3) * 4, 9 + Math.floor(i / 3) * 4, 3, 3, (Math.sin(t * 6 + i) > -0.6) ? "#22e8ff" : "#0e6a7a");
+X.fillStyle = "#07050c"; X.fillText("AI", d.cw - PADX - 22, 21);
+if (gb && gb.ai) {
+const bm = gl && gl.best && ECON.lab ? ECON.lab.models.find((m) => m.id === gl.best) : null;
+X.fillStyle = gl && gl.cur ? "#ffd23f" : "#22e8ff";
+X.fillText(`${gb.ai}: ${gl && gl.cur ? "training " + Math.round((gl.frac || 0) * 100) + "%" : bm ? bm.name : "untrained"}`.slice(0, 30), PADX + 4, 18);
+}
 // roll-up door outline on the right, a lone hanging bulb
 gRect(d.cw / 2 + 10, 4, 1, 14, "#555");
 gRect(d.cw / 2 + 8, 18, 5, 4, c.flops > 0 ? "#fff6c9" : "#ffe36e");
@@ -4896,6 +4907,12 @@ for (const [id, w] of Object.entries(WANTS)) { const e = npcs.get(id); if (!e) c
 return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false };
 }
 if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
+const lab = b && b.lab, LM = ECON && ECON.lab && ECON.lab.models;
+if (lab && LM) {
+if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `Training ${m.name} (${m.year}): ${Math.round((lab.frac || 0) * 100)}%`, side: false }; }
+const nx = LM.find((m) => !(lab.got || []).includes(m.id));
+if (nx) { const need = labNeedGb(nx); return { x: null, text: lab.vram < need ? `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}). Get bigger GPUs.` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false }; }
+}
 const kill = (hero.side || [])[0];
 if (kill) return { x: null, text: `${kill.title} (${kill.have || 0}/${kill.n})`, side: true };
 return { x: null, text: "Hustle, fill phone orders, grow your rig. Or ask the Herald for something stupid.", side: false };
