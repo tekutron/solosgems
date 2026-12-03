@@ -515,6 +515,158 @@
    "name": "Grubbins' Liberation Stall",
    "minStep": 4,
    "examine": "Grubbins moved in the second the Lich fell. Same junk, better view."
+  },
+  {
+   "id": "shrine",
+   "type": "poi",
+   "x": 24,
+   "y": 13,
+   "name": "Shrine of the Deprecated API",
+   "poi": true,
+   "art": "shrine",
+   "examine": "A shrine to an API that was deprecated with six days' notice. People leave offerings: floppy disks, tears, angry tweets.",
+   "text": "You light a candle for the Deprecated API. A server somewhere wheezes in gratitude. Discovery!"
+  },
+  {
+   "id": "oracle",
+   "type": "oracle",
+   "x": 37,
+   "y": 46,
+   "name": "Vending Machine Oracle",
+   "poi": true,
+   "art": "vending",
+   "examine": "A vending machine that sells fortunes. 1 gold. No refunds. No hope.",
+   "fortunes": [
+    "You will meet a tall, dark stranger. It's a dumpster.",
+    "Your lucky number is 404.",
+    "Beware the duck. Always beware the duck.",
+    "Today you will make a bad decision. Tomorrow you will make it again, but faster.",
+    "The Lich fears one thing: paperwork filed correctly.",
+    "A goose is watching you right now. It is not impressed.",
+    "Your next fish will hate you. Personally.",
+    "Invest in bread. Bread never betrayed anyone."
+   ]
+  },
+  {
+   "id": "graffiti-0",
+   "type": "graffiti",
+   "x": 14,
+   "y": 49,
+   "name": "Graffiti",
+   "face": "s",
+   "poi": true,
+   "joke": "I asked the AI for a girlfriend. It gave me a 12-step onboarding flow.",
+   "examine": "GRAFFITI: 'I asked the AI for a girlfriend. It gave me a 12-step onboarding flow.'",
+   "text": "GRAFFITI: 'I asked the AI for a girlfriend. It gave me a 12-step onboarding flow.'"
+  },
+  {
+   "id": "graffiti-1",
+   "type": "graffiti",
+   "x": 41,
+   "y": 54,
+   "name": "Graffiti",
+   "face": "n",
+   "poi": true,
+   "joke": "OMNIGUILD: Synergy is just two people being sad in one meeting.",
+   "examine": "GRAFFITI: 'OMNIGUILD: Synergy is just two people being sad in one meeting.'",
+   "text": "GRAFFITI: 'OMNIGUILD: Synergy is just two people being sad in one meeting.'"
+  },
+  {
+   "id": "graffiti-2",
+   "type": "graffiti",
+   "x": 20,
+   "y": 70,
+   "name": "Graffiti",
+   "face": "e",
+   "poi": true,
+   "joke": "Free fish! (The fish are not free. The fish are angry.)",
+   "examine": "GRAFFITI: 'Free fish! (The fish are not free. The fish are angry.)'",
+   "text": "GRAFFITI: 'Free fish! (The fish are not free. The fish are angry.)'"
+  },
+  {
+   "id": "graffiti-3",
+   "type": "graffiti",
+   "x": 66,
+   "y": 50,
+   "name": "Graffiti",
+   "face": "s",
+   "poi": true,
+   "joke": "The Duck of Infinite Context read this wall. All of it. It still didn't understand.",
+   "examine": "GRAFFITI: 'The Duck of Infinite Context read this wall. All of it. It still didn't understand.'",
+   "text": "GRAFFITI: 'The Duck of Infinite Context read this wall. All of it. It still didn't understand.'"
+  },
+  {
+   "id": "graffiti-4",
+   "type": "graffiti",
+   "x": 27,
+   "y": 33,
+   "name": "Graffiti",
+   "face": "s",
+   "poi": true,
+   "joke": "Here lies my startup. It pivoted into the ground.",
+   "examine": "GRAFFITI: 'Here lies my startup. It pivoted into the ground.'",
+   "text": "GRAFFITI: 'Here lies my startup. It pivoted into the ground.'"
+  },
+  {
+   "id": "lookout-a",
+   "type": "lookout",
+   "x": 30,
+   "y": 43,
+   "name": "Fire Escape",
+   "poi": true,
+   "art": "ladder",
+   "examine": "A rickety fire escape up to a rooftop.",
+   "text": "You climb the fire escape. From up here the whole Undercity glows like a bad decision. You can see the Tower, the Spire and that stupid airship."
+  },
+  {
+   "id": "lookout-b",
+   "type": "lookout",
+   "x": 72,
+   "y": 70,
+   "name": "Junk Tower",
+   "poi": true,
+   "art": "ladder",
+   "examine": "A tower of stacked car hoods. Climbable, technically.",
+   "text": "You scramble up the junk tower. The airship smokes below you. Somewhere a goose honks at your achievement."
+  },
+  {
+   "id": "stash-a",
+   "type": "stash",
+   "x": 4,
+   "y": 63,
+   "name": "Loose Brick",
+   "poi": true,
+   "art": "stash",
+   "examine": "A loose brick in a dead-end alley. Somebody hides gold here. Somebody is about to have a bad day."
+  },
+  {
+   "id": "stash-b",
+   "type": "stash",
+   "x": 46,
+   "y": 59,
+   "name": "Drainpipe Stash",
+   "poi": true,
+   "art": "stash",
+   "examine": "Something rattles in the drainpipe."
+  },
+  {
+   "id": "board",
+   "type": "board",
+   "x": 27,
+   "y": 48,
+   "name": "Job Board",
+   "art": "board",
+   "examine": "Odd jobs, posted by people with odd problems. Click for a side quest."
+  },
+  {
+   "id": "vent-a",
+   "type": "poi",
+   "x": 33,
+   "y": 58,
+   "name": "Steam Vent",
+   "art": "vent",
+   "examine": "Warm steam that smells like noodles and despair.",
+   "text": "You stand in the steam vent. Your pores open. Your soul does not."
   }
  ],
  "npcs": [
@@ -689,6 +841,66 @@
    "lines": [
     "No more standups. NO MORE STANDUPS!",
     "The tower lights are out. Best day of my damn life."
+   ]
+  },
+  {
+   "id": "moxie",
+   "x": 33,
+   "y": 49,
+   "name": "Moxie the Courier",
+   "look": "citizen",
+   "color": "#22e8ff",
+   "wander": 9,
+   "img": "images/game/game-market.svg",
+   "persona": "You are Moxie, a fast-talking cyberpunk bike courier who always has a sketchy delivery job and swears constantly but cheerfully.",
+   "lines": [
+    "Got work if you've got legs.",
+    "Deliveries, pickups, crimes. I mean chores."
+   ]
+  },
+  {
+   "id": "pete",
+   "x": 24,
+   "y": 76,
+   "name": "Old Wet Pete",
+   "look": "citizen",
+   "color": "#3dffb4",
+   "wander": 7,
+   "img": "images/game/game-swamp.svg",
+   "persona": "You are Old Wet Pete, a soggy old fisherman in the Flooded Slums who has opinions about every fish and a job for anyone who'll listen.",
+   "lines": [
+    "The canal talks to me. Mostly insults.",
+    "Need a hand? I need a hand. I lost one to an eel."
+   ]
+  },
+  {
+   "id": "rivet",
+   "x": 70,
+   "y": 60,
+   "name": "Rivet",
+   "look": "citizen",
+   "color": "#ffb020",
+   "wander": 8,
+   "img": "images/game/game-forest.svg",
+   "persona": "You are Rivet, a scrapyard mechanic goblin with grease on everything, who hands out jobs and insults in equal measure.",
+   "lines": [
+    "Wanna make some scrap? Or become scrap?",
+    "I fix cars. I don't fix people. Bring me parts."
+   ]
+  },
+  {
+   "id": "deb",
+   "x": 78,
+   "y": 44,
+   "name": "Deb from Accounting",
+   "look": "citizen",
+   "color": "#b44dff",
+   "wander": 7,
+   "img": "images/game/game-gate.svg",
+   "persona": "You are Deb, an escaped OmniGuild accountant wandering the Rust Flats, bitter, hilarious and always outsourcing errands.",
+   "lines": [
+    "I quit OmniGuild. Well, I ran away screaming. Same thing.",
+    "Do this for me and I won't audit you."
    ]
   }
  ],
@@ -1612,6 +1824,26 @@
     ]
    ],
    "closed": "A laser gate hums across the road: OMNIGUILD STAFF ONLY. Something big in the Scrapyard holds the key."
+  }
+ ],
+ "vehicles": [
+  {
+   "id": "car-market",
+   "kind": "car",
+   "x": 34,
+   "y": 51
+  },
+  {
+   "id": "bike-yard",
+   "kind": "hoverbike",
+   "x": 63,
+   "y": 56
+  },
+  {
+   "id": "car-flats",
+   "kind": "car",
+   "x": 74,
+   "y": 39
   }
  ]
 }

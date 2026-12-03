@@ -1132,6 +1132,10 @@ g.add(beam);
 const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), glowMat("#ffd23f", 1, 0.4));
 gem.position.y = 3.4;
 g.add(gem);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.08;
+g.add(ring);
 g.visible = false;
 scene.add(g);
 world.beam = { g, gem };
@@ -1482,6 +1486,16 @@ g.position.set(cx, WATER_Y + 0.03, cz);
 scene.add(g);
 dyn.ripples.push(g);
 pickBox(o, 1, 0.5, 1).position.y = WATER_Y;
+} else if (o.art) {
+const H = THING_H[o.art] || 1.6;
+const sp = artSprite(o.art, H);
+sp.position.set(cx, oy, cz);
+scene.add(sp);
+if (o.art === "vending" || o.art === "shrine") { const l = new THREE.PointLight(o.art === "vending" ? 0xb44dff : 0xa6ff2e, 1.3, 6); l.position.set(cx, oy + 1.6, cz + 0.7); scene.add(l); }
+pickBox(o, 1, H * 0.8, 1);
+} else if (o.type === "graffiti") {
+graffitiWall(o, cx, oy, cz);
+pickBox(o, 1.6, 1.8, 0.8).rotation.y = FACE[o.face || "s"] || 0;
 } else if (o.type === "billboard") {
 // a holo billboard: thin posts, a glowing frame, the comic panel
 const ry = FACE[o.face || "s"] || 0;
@@ -1515,6 +1529,34 @@ scene.add(g);
 const pb = pickBox(o, 1.3, 2.3, 0.6);
 pb.rotation.y = ry;
 }
+}
+// Graffiti: a chunk of wall with a spray-painted joke on it.
+function graffitiWall(o, cx, oy, cz) {
+const c = newCanvas(256, 128);
+const x = c.getContext("2d");
+const words = String(o.joke || "").split(" ");
+const lines = [];
+let cur = "";
+x.font = "900 19px Impact, 'Arial Black', sans-serif";
+for (const w of words) { const tst = cur ? cur + " " + w : w; if (x.measureText(tst).width > 236) { lines.push(cur); cur = w; } else cur = tst; }
+if (cur) lines.push(cur);
+const col = NEON[Math.floor(hash2(o.x, o.y) * 4)];
+x.textAlign = "center";
+lines.slice(0, 5).forEach((l, i) => {
+const y = 64 - (Math.min(5, lines.length) - 1) * 11 + i * 22;
+x.lineWidth = 5; x.strokeStyle = "#000"; x.strokeText(l, 128 + (i % 2 ? 4 : -4), y);
+x.fillStyle = i ? "#fff" : col; x.fillText(l, 128 + (i % 2 ? 4 : -4), y);
+});
+const g = new THREE.Group();
+const wall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 0.25), new THREE.MeshLambertMaterial({ map: wallTexture(), emissive: 0x111111 }));
+wall.position.y = 0.95;
+g.add(wall);
+const pic = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.25), new THREE.MeshBasicMaterial({ map: nearestTex(c), transparent: true, alphaTest: 0.3 }));
+pic.position.set(0, 1.0, 0.14);
+g.add(pic);
+g.position.set(cx, oy, cz);
+g.rotation.y = FACE[o.face || "s"] || 0;
+scene.add(g);
 }
 const texCache = new Map();
 function loadSvgTexture(src, cb) {
@@ -1912,6 +1954,7 @@ const key = "hero:" + JSON.stringify(o);
 return charGroup(sheetFor(key, drawHuman, o), 2.0);
 }
 function dressPlayer(e) {
+if (typeof dressVehicle === "function") setTimeout(() => dressVehicle(e), 0);
 const o = heroOpts(e.info.name || "?", e.info.eq);
 const key = "hero:" + JSON.stringify(o);
 const u = e.obj.userData;
@@ -1966,6 +2009,8 @@ pickH = 2.2; pickW = 1.6;
 g = charGroup(sheetFor("npc:lich", drawHuman, { coat: "#1a1428", trim: col, skull: true, visor: col, robe: true, tie: col, hat: "top", weapon: col, weaponLen: 1.2, slash: "#e0b0ff" }, 1.3), 2.7, 0.5);
 dyn.floaters.push(g);
 pickH = 2.6;
+} else if (n.look === "citizen") {
+g = charGroup(sheetFor("npc:" + n.id, drawHuman, { coat: shade(col, 0.5), pants: "#221e30", trim: col, visor: col, skin: ["#e8b48a", "#c68a5e", "#8a5a3a"][n.id.length % 3], hair: ["#e8e0d0", "#ff2ec4", "#15121e"][n.id.length % 3], laptop: n.id === "deb", run: true }), 2.0);
 } else {
 g = charGroup(sheetFor("npc:" + n.id, drawHuman, { coat: "#4a3a2a", pants: "#2a2218", trim: "#3dffb4", skin: "#8fc46a", ears: true, visor: "#3dffb4", hood: null, hat: null }, 0.9), 1.85);
 }
@@ -2212,7 +2257,7 @@ drag = null;
 }
 canvas.addEventListener("pointerup", endPtr);
 canvas.addEventListener("pointercancel", endPtr);
-canvas.addEventListener("pointerleave", () => { hoverPt = null; $("#w-hover").hidden = true; });
+canvas.addEventListener("pointerleave", () => { hoverPt = null; $("#w-hover").hidden = true; hoverRing(null); });
 canvas.addEventListener("wheel", (e) => {
 e.preventDefault();
 cam.dist = Math.max(5, Math.min(42, cam.dist * (1 + Math.sign(e.deltaY) * 0.1)));
@@ -2251,19 +2296,19 @@ if (g) return { tile: [Math.floor(g.point.x), Math.floor(g.point.z)], point: g.p
 return null;
 }
 function describe(u) {
-if (u.kind === "mon") { const m = mons.get(u.id); return m ? `Attack <em>${esc(m.def.name)}</em> (level ${m.def.level})` : ""; }
-if (u.kind === "npc") return u.o.battle ? `Challenge <em>${esc(u.o.name)}</em>` : `Talk-to <em>${esc(u.o.name)}</em>`;
-if (u.kind === "player") { const p = players.get(u.id); return p ? `<em>${esc(p.info.name)}</em> (Renown ${p.info.lvl || 1})` : ""; }
+if (u.kind === "mon") { const m = mons.get(u.id); return m ? `<b>Attack:</b> ${esc(m.def.name)} <small>(lvl ${m.def.level})</small>` : ""; }
+if (u.kind === "npc") return u.o.battle ? `<b>Fight:</b> ${esc(u.o.name)} <small>(boss)</small>` : `<b>Talk:</b> ${esc(u.o.name)}`;
+if (u.kind === "player") { const p = players.get(u.id); return p ? `<b>${esc(p.info.name)}</b> <small>(Renown ${p.info.lvl || 1})</small>` : ""; }
+if (u.kind === "thing") {
+const t = u.o;
+const verb = t.kind === "car" || t.kind === "hoverbike" ? "Drive" : t.kind === "pile" ? "Loot" : t.kind === "chest" ? "Open" : t.kind === "stranger" ? "Talk" : t.kind === "cake" ? "Eat" : "Look";
+return `<b>${verb}:</b> ${esc(t.name)}${t.kind === "pile" && t.n ? ` <small>(${t.n} items)</small>` : ""}`;
+}
 const o = u.o;
 if (!o) return "";
-if (o.type === "fish") return `Fish <em>${esc(o.name)}</em>`;
-if (o.type === "fire") return `Cook-at <em>${esc(o.name)}</em>`;
-if (o.type === "bank") return `Open <em>${esc(o.name)}</em>`;
-if (o.type === "stall") return `Trade <em>${esc(o.name)}</em>`;
-if (o.type === "lever") return `Pull <em>${esc(o.name)}</em>`;
-if (o.type === "billboard") return `Look-at <em>${esc(o.title)}</em>`;
-if (o.type === "sign") return `Read <em>Signpost</em>`;
-return esc(o.name || "");
+const V = { fish: "Fish", fire: "Cook", bank: "Bank", stall: "Trade", lever: "Pull", billboard: "Look", sign: "Read", oracle: "Ask (1 gold)", lookout: "Climb", stash: "Search", board: "Get a job", graffiti: "Read", poi: "Look" };
+const name = o.type === "billboard" ? o.title : o.name;
+return `<b>${V[o.type] || "Look"}:</b> ${esc(name || "")}`;
 }
 let marker = null;
 function showMarker(x, y, red) {
@@ -2293,6 +2338,7 @@ const u = hit.thing;
 if (u.kind === "mon") { const m = mons.get(u.id); lastTarget = u.id; send({ t: "act", k: "mon", id: u.id }); if (m) showMarker(m.tx, m.ty, true); if (alt && m) game(m.def.examine || m.def.name); return; }
 if (u.kind === "npc") { send({ t: "act", k: "npc", id: u.id }); showMarker(u.o.x, u.o.y, true); return; }
 if (u.kind === "player") { const p = players.get(u.id); if (p) { send({ t: "move", x: p.tx, y: p.ty }); showMarker(p.tx, p.ty); } return; }
+if (u.kind === "thing") { send({ t: "act", k: "thing", id: u.id }); showMarker(u.o.x, u.o.y, true); return; }
 const o = u.o;
 if (o.type === "billboard") return openBillboard(o);
 if (o.type === "sign") return game(o.text || o.examine);
@@ -2407,7 +2453,14 @@ continue;
 }
 stepEnt(e, now, t, real);
 }
-for (const e of npcs.values()) animEnt(e, t, real, false);
+for (const e of npcs.values()) {
+let walking = false;
+if (e.goal) {
+const p = e.obj.position, dx = e.goal.x - p.x, dz = e.goal.z - p.z, d = Math.hypot(dx, dz);
+if (d > 0.05) { const st = Math.min(d, dt * 3.4); p.x += (dx / d) * st; p.z += (dz / d) * st; p.y = terrainY(p.x, p.z); e.obj.rotation.y = Math.atan2(dx, dz); walking = true; } else e.goal = null;
+}
+animEnt(e, t, real, walking);
+}
 for (const g of dyn.ghosts) {
 const sp = g.userData.spr;
 sp.position.y = Math.sin(t * 2 + g.position.x) * 0.12 + 0.12;
@@ -2438,7 +2491,7 @@ if (marker && marker.visible && real - marker.userData.t > 900) marker.visible =
 stepAtmo(dt);
 stepRain(dt);
 stepSparks(dt);
-if (world.beam && world.beam.g.visible) { world.beam.gem.position.y = 3.4 + Math.sin(t * 3) * 0.3; world.beam.gem.rotation.y = t * 2; }
+if (world.beam && world.beam.g.visible) { world.beam.gem.position.y = 3.4 + Math.sin(t * 3) * 0.3; world.beam.gem.rotation.y = t * 2; world.beam.g.children[2].scale.setScalar(1 + (t % 1) * 0.4); world.beam.g.children[2].material.opacity = 0.85 * (1 - (t % 1) * 0.7); const sc = world.beam.g.userData.side ? 0x22e8ff : 0xffd23f; world.beam.g.children.forEach((c) => c.material.color.set(sc)); }
 if (world.tower) world.tower.blink.visible = world.step < 4 && Math.sin(t * 4) > 0;
 if (world.airship) {
 const A = world.airship;
@@ -2449,6 +2502,13 @@ A.skin.opacity += ((near ? 0.28 : 1) - A.skin.opacity) * Math.min(1, dt * 6);
 A.skin.depthWrite = A.skin.opacity > 0.9;
 }
 stepFx(real);
+stepThings(t);
+stepTracker();
+stepWalk(dt, real);
+stepPeds(dt, t);
+stepVents(dt);
+stepGag(real, t);
+{ const meS = players.get(myId); snd.step(dt, distAt(cam.x, cam.z), !!(meS && meS.moving), !!(meS && meS.info.veh)); }
 // camera: follow me, or frame the duel
 const me = players.get(myId);
 let tx = me ? me.pos.x : cam.x, tz = me ? me.pos.z : cam.z;
@@ -2490,7 +2550,10 @@ if (hoverPt && real - lastHover > 80 && !battle) {
 lastHover = real;
 const hit = pickAt(hoverPt.x, hoverPt.y);
 const h = $("#w-hover");
-const text = hit && hit.thing ? describe(hit.thing) : hit && hit.tile ? "Walk here" : "";
+const text = hit && hit.thing ? describe(hit.thing) : "";
+const hp = hit && hit.thing ? thingPos(hit.thing) : null;
+hoverRing(hp, hit && hit.thing ? hoverColor(hit.thing) : 0);
+canvas.style.cursor = hit && hit.thing ? "pointer" : "default";
 h.hidden = !text;
 if (text) { h.innerHTML = text; h.style.left = hoverPt.x + 16 + "px"; h.style.top = hoverPt.y + 14 + "px"; }
 }
@@ -2646,6 +2709,7 @@ for (const e of npcs.values()) if (!e.hidden) dot(e.obj.position.x, e.obj.positi
 for (const e of mons.values()) if (!e.dead) dot(e.pos.x, e.pos.z, "#ff3030", 1.8);
 for (const e of players.values()) if (e.info.id !== myId) dot(e.pos.x, e.pos.z, "#ffffff", 2.2);
 mctx.restore();
+for (const q of (hero && hero.side) || []) if (q.mark) { const dx = (q.mark[0] + 0.5 - cam.x) * MS * scale, dz = (q.mark[1] + 0.5 - cam.z) * MS * scale; const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); let sx = dx * c - dz * s, sy = dx * s + dz * c; const R = W / 2 - 9, d = Math.hypot(sx, sy); if (d > R) { sx *= R / d; sy *= R / d; } star(mctx, W / 2 + sx, H / 2 + sy, 5 * (W / 160), "#22e8ff"); }
 // quest star: on the map, or pinned to the rim pointing at it
 const mk = questMarker(world.step);
 if (mk) {
@@ -2708,6 +2772,8 @@ for (const e of npcs.values()) if (!e.hidden && e.n.battle) { x.fillStyle = "#ff
 for (const e of players.values()) if (e.info.id !== myId) { x.fillStyle = "#fff"; x.beginPath(); x.arc(e.pos.x * S, e.pos.z * S, 3 * dpr, 0, 7); x.fill(); }
 const mk = questMarker(step);
 if (mk) star(x, (mk[0] + 0.5) * S, (mk[1] + 0.5) * S, 11 * dpr, "#ffd23f");
+for (const q of (hero && hero.side) || []) if (q.mark) star(x, (q.mark[0] + 0.5) * S, (q.mark[1] + 0.5) * S, 8 * dpr, "#22e8ff");
+for (const e of things.values()) if (e.t.kind === "car" || e.t.kind === "hoverbike") { x.fillStyle = "#ffd23f"; x.fillRect(e.t.x * S - 3 * dpr, e.t.y * S - 3 * dpr, 6 * dpr, 6 * dpr); }
 const me = players.get(myId);
 if (me) { x.fillStyle = "#22e8ff"; x.strokeStyle = "#000"; x.lineWidth = 2 * dpr; x.beginPath(); x.arc(me.pos.x * S, me.pos.z * S, 6 * dpr, 0, 7); x.fill(); x.stroke(); }
 const s = MAP.main && MAP.main.steps[step];
@@ -2742,7 +2808,7 @@ bannerT = setTimeout(() => b.classList.remove("go"), 2800);
 }
 // Rain toggle (rain only falls in wet districts anyway).
 const RAINKEY = "herald-world-rain";
-let rainOn = store.get(RAINKEY) !== "0";
+let rainOn = store.get(RAINKEY) === "1";
 function paintRainBtn() { const b = $("#w-rain"); b.classList.toggle("on", rainOn); b.title = rainOn ? "Rain on (only in wet districts). Tap to turn off." : "Rain off. Tap to turn on."; }
 $("#w-rain").addEventListener("click", () => { rainOn = !rainOn; store.set(RAINKEY, rainOn ? "1" : "0"); paintRainBtn(); });
 paintRainBtn();
@@ -2965,6 +3031,19 @@ $("#w-ledger-count").textContent = `${found} / ${ids.length} found`;
 function renderQuests() {
 const box = $("#w-quests");
 box.textContent = "";
+const side = hero.side || [];
+const sh = el("div", "w-q-head", side.length ? "Side quests (tap one to track it)" : "No side quests. Click wanderers, the Job Board, or ask the Herald for a job.");
+box.appendChild(sh);
+for (const q of side) {
+const d = el("div", "w-q side" + (q.id === trackId ? " tracked" : ""));
+d.innerHTML = `<b>${q.id === trackId ? "◎ " : ""}${esc(q.title)}</b>${esc(q.text)}${q.kind === "kill" ? ` <em>(${q.have || 0}/${q.n})</em>` : ""}<small>From ${esc(q.giver || "the Herald")} · reward ${q.reward ? q.reward.gold || 0 : 0} gold</small>`;
+const drop = el("button", "w-q-drop", "Drop");
+drop.type = "button";
+drop.onclick = (ev) => { ev.stopPropagation(); send({ t: "side", op: "drop", id: q.id }); };
+d.appendChild(drop);
+d.onclick = () => { trackId = trackId === q.id ? "" : q.id; store.set("herald-world-track", trackId); renderQuests(); };
+box.appendChild(d);
+}
 const mq = MAP.main;
 if (mq) {
 const step = (hero.main && hero.main.step) || 0;
@@ -2995,7 +3074,7 @@ $("#w-pop").hidden = !activeTab;
 if (activeTab === "tree") renderTree();
 }
 document.querySelectorAll(".w-tabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
-function pingTab(name) { if (activeTab !== name) { const b = document.querySelector(`.w-tabs button[data-tab="${name}"]`); if (b) b.classList.add("ping"); } }
+function pingTab(name) { if (activeTab !== name) { const b = document.querySelector(`.w-tabs button[data-tab="${name}"]`); if (b) b.classList.add("ping"); if (b && b.closest("#w-more")) $("#w-more-btn").classList.add("ping"); } }
 function xpDrop(skill, n) {
 const s = SKILLS.find((x) => x[0] === skill);
 const d = el("div", "w-xp");
@@ -3151,7 +3230,9 @@ n.style.animation = "";
 clearTimeout(narrTimer);
 narrTimer = setTimeout(() => { n.hidden = true; }, Math.min(6500, 2600 + text.length * 40));
 }
+const CHATTER_SND = { fishStart: "splash", catch: "chime", cookOk: "sizzle", burn: "sizzle", kill: "chime", newitem: "chime", hit: "hit", missAtk: "swing", lever: "bonk" };
 function chatter(kind, chance, force) {
+if (CHATTER_SND[kind] && typeof snd !== "undefined") snd[CHATTER_SND[kind]]();
 if (!LOOT || !LOOT.chatter || !LOOT.chatter[kind] || !connected) return;
 const now = performance.now();
 if (!force && now - lastEar < 7000) return;
@@ -3530,6 +3611,9 @@ MOVES = m.moves || MOVES;
 BRANCHES = m.branches || BRANCHES;
 if (battle) endBattleUi();
 clearEntities();
+for (const id of [...things.keys()]) delThingC(id);
+for (const t of m.things || []) addThingC(t);
+for (const [id, x, y] of m.npcpos || []) { const e = npcs.get(id); if (e) { e.obj.position.set(x + 0.5, groundY(x, y), y + 0.5); e.goal = null; } }
 for (const p of m.players) addPlayer(p);
 for (const [id, type, x, y, hp, max, dead] of m.mons) addMon(id, type, x, y, hp, max, dead);
 hero = m.hero;
@@ -3537,6 +3621,8 @@ const me = players.get(myId);
 if (me) { cam.x = me.pos.x; cam.z = me.pos.z; }
 world.step = -1;
 applyWorldState();
+paintJoy();
+setTimeout(() => showTips(false), 1200);
 renderHud();
 $("#w-start").hidden = true;
 updateOnline();
@@ -3571,6 +3657,11 @@ updateOnline();
 return;
 }
 case "pinfo": addPlayer(m.p); updateOnline(); return;
+case "thing": if (m.op === "add") addThingC(m.thing); else delThingC(m.id); return;
+case "npcpos": { const e = npcs.get(m.id); if (e) e.goal = new THREE.Vector3(m.x + 0.5, groundY(m.x, m.y), m.y + 0.5); return; }
+case "fx": startGag(m); return;
+case "lookout": lookout(); return;
+case "nopath": noGo(); return;
 case "leave": removePlayer(m.id); updateOnline(); return;
 case "me": {
 const prev = hero;
@@ -3634,6 +3725,7 @@ if (m.miss) { if (m.dodge) { target.dodgeAt = performance.now(); floaty(target, 
 flashEnt(target, m.on === "p" ? 0xff3b5c : 0xffffff);
 knock(target, attacker ? attacker.pos : null, m.power || m.crit ? 0.55 : 0.3);
 impactStar(target.pos, 0.7, m.crit || m.power);
+snd.hit(m.crit || m.power);
 if (Math.random() < 0.6) groundSplat(target.pos, m.on === "m" && target.type !== "prompt-gremlin");
 spawnSparks(new THREE.Vector3(target.pos.x, target.pos.y + 0.7, target.pos.z), m.on === "p" ? "#ff3b5c" : m.crit || m.power ? "#ffd23f" : "#2ee6ff", m.crit || m.power ? 26 : 12, 3);
 if (mine) {
@@ -3720,6 +3812,611 @@ $("#w-online").textContent = `${online} nearby${totalOnline > online ? ` · ${to
 }
 
 // ---------- boot ----------
+// ---------- things: props, vehicles, piles, strangers (server spawned) ----------
+const ARTS = {};
+function artTex(kind) {
+if (ARTS[kind]) return ARTS[kind];
+const c = newCanvas(128, 128);
+const x = c.getContext("2d");
+const A = ART_DRAW[kind] || ART_DRAW.box;
+A(x);
+const t = nearestTex(c);
+ARTS[kind] = t;
+return t;
+}
+const ART_DRAW = {
+box: (x) => inkPoly(x, [[34, 126], [34, 70], [94, 70], [94, 126]], "#5a4a3a", 4),
+car: (x) => {
+inkPoly(x, [[4, 112], [8, 88], [28, 84], [42, 62], [92, 60], [108, 82], [124, 88], [124, 112]], "#b8542c", 4);
+inkPoly(x, [[48, 82], [52, 66], [88, 66], [98, 82]], "#22e8ff", 3);
+inkLine(x, [[70, 66], [70, 82]], 3, "#111");
+for (const wx of [30, 100]) { x.fillStyle = "#111"; x.beginPath(); x.arc(wx, 112, 13, 0, 7); x.fill(); x.fillStyle = "#8a8a96"; x.beginPath(); x.arc(wx, 112, 5, 0, 7); x.fill(); }
+x.fillStyle = "#ffd23f"; x.fillRect(116, 92, 7, 6);
+x.fillStyle = "#ff3b3b"; x.fillRect(6, 92, 5, 6);
+x.fillStyle = "#2a1a10"; x.fillRect(20, 96, 20, 3); x.fillRect(80, 100, 16, 3);
+x.fillStyle = "#ff2ec4"; x.font = "bold 10px monospace"; x.fillText("HERALD FM", 46, 96);
+},
+hoverbike: (x) => {
+inkPoly(x, [[10, 96], [30, 74], [96, 72], [120, 86], [110, 100], [20, 104]], "#3a3a5a", 4);
+inkPoly(x, [[40, 74], [52, 58], [80, 58], [86, 72]], "#ff2ec4", 3);
+inkLine(x, [[96, 72], [108, 50]], 4, "#222");
+glowLine(x, [[20, 112], [108, 112]], 5, "#22e8ff");
+x.fillStyle = "rgba(34,232,255,.35)"; x.fillRect(20, 112, 90, 12);
+},
+couch: (x) => {
+inkPoly(x, [[10, 120], [10, 70], [118, 70], [118, 120]], "#6a2a5a", 4);
+inkPoly(x, [[4, 120], [4, 86], [22, 86], [22, 120]], "#7a3a6a", 3);
+inkPoly(x, [[106, 120], [106, 86], [124, 86], [124, 120]], "#7a3a6a", 3);
+inkPoly(x, [[22, 104], [106, 104], [106, 92], [22, 92]], "#8a4a7a", 3);
+x.fillStyle = "#3a1030"; x.fillRect(40, 76, 10, 8); x.fillRect(80, 98, 14, 4);
+},
+statue: (x) => {
+inkPoly(x, [[30, 126], [30, 104], [98, 104], [98, 126]], "#8a8aa0", 4);
+inkPoly(x, [[50, 104], [46, 60], [60, 40], [72, 40], [84, 60], [78, 104]], "#b0b0c0", 4);
+x.fillStyle = "#b0b0c0"; x.beginPath(); x.arc(66, 30, 14, 0, 7); x.fill(); x.strokeStyle = "#111"; x.lineWidth = 4; x.stroke();
+inkLine(x, [[60, 32], [64, 32]], 2, "#111"); inkLine(x, [[60, 38], [74, 36]], 2, "#111");
+inkLine(x, [[84, 60], [106, 40]], 6, "#b0b0c0");
+x.fillStyle = "#111"; x.font = "bold 9px monospace"; x.fillText("YOU (BAD)", 38, 118);
+},
+piano: (x) => {
+inkPoly(x, [[10, 124], [10, 50], [118, 50], [118, 124]], "#2a1a14", 4);
+inkPoly(x, [[14, 84], [114, 84], [114, 98], [14, 98]], "#f0e8d8", 3);
+x.fillStyle = "#111"; for (let i = 20; i < 112; i += 9) x.fillRect(i, 84, 4, 8);
+glowLine(x, [[20, 60], [40, 56], [60, 62]], 2, "#ffd23f");
+},
+cake: (x) => {
+inkPoly(x, [[24, 120], [24, 70], [104, 70], [104, 120]], "#ff7ab6", 4);
+inkPoly(x, [[34, 70], [34, 46], [94, 46], [94, 70]], "#ffd0e6", 4);
+for (const cx of [48, 64, 80]) { inkLine(x, [[cx, 46], [cx, 30]], 3, "#22e8ff"); glowLine(x, [[cx, 24], [cx, 28]], 4, "#ffd23f"); }
+x.fillStyle = "#a6ff2e"; x.fillRect(30, 90, 68, 4);
+},
+rubberduck: (x) => {
+x.fillStyle = "#ffd23f"; x.strokeStyle = "#111"; x.lineWidth = 5;
+x.beginPath(); x.ellipse(60, 96, 48, 26, 0, 0, 7); x.fill(); x.stroke();
+x.beginPath(); x.arc(84, 52, 22, 0, 7); x.fill(); x.stroke();
+inkPoly(x, [[100, 54], [124, 58], [102, 64]], "#ff8a1a", 3);
+x.fillStyle = "#111"; x.beginPath(); x.arc(90, 46, 4, 0, 7); x.fill();
+},
+dumpsterfire: (x) => {
+inkPoly(x, [[10, 126], [14, 74], [114, 74], [118, 126]], "#1f4a3a", 4);
+for (let i = 0; i < 7; i++) { const fx = 22 + i * 14, fh = 30 + (i % 3) * 14; inkPoly(x, [[fx - 8, 76], [fx, 76 - fh], [fx + 8, 76]], i % 2 ? "#ff8a1a" : "#ffd23f", 2); }
+},
+neon: (x) => {
+inkLine(x, [[64, 128], [64, 70]], 5, "#2a2d3a");
+inkPoly(x, [[8, 72], [120, 72], [120, 28], [8, 28]], "#14101f", 4);
+x.shadowColor = "#ff2ec4"; x.shadowBlur = 8; x.fillStyle = "#ffb0ee"; x.font = "900 22px Impact, sans-serif"; x.textAlign = "center"; x.fillText("UR NAME", 64, 58); x.shadowBlur = 0;
+},
+vending: (x) => {
+inkPoly(x, [[28, 126], [28, 14], [100, 14], [100, 126]], "#3a1a5a", 4);
+inkPoly(x, [[36, 22], [78, 22], [78, 92], [36, 92]], "#0a0618", 3);
+for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { x.fillStyle = ["#ff2ec4", "#22e8ff", "#a6ff2e", "#ffd23f"][(r + k) % 4]; x.fillRect(40 + k * 13, 28 + r * 16, 9, 10); }
+glowLine(x, [[84, 30], [94, 30]], 3, "#22e8ff");
+x.fillStyle = "#ffd23f"; x.font = "bold 9px monospace"; x.fillText("ORACLE", 38, 108);
+},
+chest: (x) => {
+inkPoly(x, [[22, 120], [22, 72], [106, 72], [106, 120]], "#7a4a20", 4);
+inkPoly(x, [[18, 76], [22, 54], [106, 54], [110, 76]], "#9a5a28", 4);
+inkLine(x, [[22, 88], [106, 88]], 4, "#ffd23f");
+inkPoly(x, [[58, 82], [70, 82], [70, 98], [58, 98]], "#ffd23f", 3);
+glowLine(x, [[40, 48], [46, 40]], 3, "#ffd23f"); glowLine(x, [[84, 46], [90, 38]], 3, "#ffd23f");
+},
+pile: (x) => {
+const cols = ["#8a6a4a", "#4a8a6a", "#6a4a8a", "#aa8a2a", "#5a5a6a"];
+for (let i = 0; i < 14; i++) { const cx = 20 + ((i * 37) % 88), cy = 92 + ((i * 13) % 30); inkPoly(x, [[cx - 12, cy + 12], [cx - 8, cy - 8], [cx + 10, cy - 10], [cx + 12, cy + 12]], cols[i % 5], 3); }
+glowLine(x, [[60, 70], [66, 64]], 3, "#ffd23f");
+},
+wreck: (x) => {
+ART_DRAW.car(x);
+x.fillStyle = "rgba(20,10,10,.55)"; x.fillRect(0, 50, 128, 78);
+for (let i = 0; i < 4; i++) inkPoly(x, [[30 + i * 20, 70], [38 + i * 20, 36 - (i % 2) * 14], [46 + i * 20, 70]], i % 2 ? "#ff8a1a" : "#ffd23f", 2);
+},
+shrine: (x) => {
+inkPoly(x, [[20, 126], [20, 110], [108, 110], [108, 126]], "#3a3a48", 4);
+inkPoly(x, [[30, 110], [30, 40], [98, 40], [98, 110]], "#262636", 4);
+inkPoly(x, [[22, 44], [64, 10], [106, 44]], "#4a2a5a", 4);
+x.fillStyle = "#a6ff2e"; x.font = "bold 10px monospace"; x.fillText("API v1", 44, 70); x.fillText("R.I.P.", 46, 84);
+for (const cx of [38, 90]) { inkLine(x, [[cx, 110], [cx, 96]], 4, "#eee"); glowLine(x, [[cx, 90], [cx, 94]], 4, "#ffd23f"); }
+},
+ladder: (x) => {
+inkLine(x, [[40, 128], [44, 0]], 5, "#5a5a6a");
+inkLine(x, [[88, 128], [84, 0]], 5, "#5a5a6a");
+for (let y = 10; y < 128; y += 16) inkLine(x, [[42, y], [86, y]], 4, "#6a6a7a");
+glowLine(x, [[30, 8], [98, 8]], 3, "#22e8ff");
+},
+stash: (x) => {
+inkPoly(x, [[30, 126], [30, 86], [98, 86], [98, 126]], "#6a3a2a", 4);
+for (let y = 94; y < 126; y += 10) inkLine(x, [[30, y], [98, y]], 2, "#3a1a10");
+glowLine(x, [[56, 104], [72, 104]], 3, "#ffd23f");
+},
+board: (x) => {
+inkLine(x, [[30, 128], [30, 40]], 5, "#3a2a20"); inkLine(x, [[98, 128], [98, 40]], 5, "#3a2a20");
+inkPoly(x, [[16, 96], [112, 96], [112, 30], [16, 30]], "#5a4030", 4);
+const notes = [["#fff3b0", 22, 36], ["#b0f0ff", 56, 40], ["#ffc0e0", 84, 34], ["#d0ffb0", 34, 66], ["#fff3b0", 70, 64]];
+for (const [c, nx, ny] of notes) { inkPoly(x, [[nx, ny], [nx + 22, ny], [nx + 22, ny + 24], [nx, ny + 24]], c, 2); x.fillStyle = "#333"; x.fillRect(nx + 4, ny + 8, 14, 2); x.fillRect(nx + 4, ny + 14, 10, 2); }
+x.fillStyle = "#ffd23f"; x.font = "bold 11px monospace"; x.fillText("JOBS", 48, 26);
+},
+vent: (x) => {
+inkPoly(x, [[30, 126], [34, 106], [94, 106], [98, 126]], "#4a4a58", 4);
+for (let i = 40; i < 92; i += 10) inkLine(x, [[i, 108], [i, 124]], 2, "#222");
+},
+};
+const THING_H = { car: 2.6, hoverbike: 2.2, couch: 1.6, statue: 2.4, piano: 1.8, cake: 1.2, rubberduck: 3.2, dumpsterfire: 1.8, neon: 2.4, vending: 2.2, chest: 1.1, pile: 1.2, wreck: 2.6, shrine: 2.4, ladder: 3.4, stash: 1.0, board: 2.0, vent: 1.0 };
+function artSprite(kind, h) {
+const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: artTex(kind), alphaTest: 0.5 }));
+s.center.set(0.5, 0.03);
+s.scale.set(h, h, 1);
+return s;
+}
+const things = new Map();
+function addThingC(t) {
+let e = things.get(t.id);
+if (e) { scene.remove(e.obj); e.tag.remove(); const i = pickables.indexOf(e.pick); if (i >= 0) pickables.splice(i, 1); }
+const g = new THREE.Group();
+if (t.kind === "stranger") {
+const sh = sheetFor("stranger", drawHuman, { coat: "#2a2a34", pants: "#16161e", trim: "#ffd23f", visor: "#ffd23f", hood: "#2a2a34", skin: "#c68a5e", run: true });
+g.add(charGroup(sh, 2.0, 0.3));
+} else g.add(artSprite(t.kind, THING_H[t.kind] || 1.6));
+blobShadow(g, t.kind === "car" || t.kind === "wreck" ? 0.9 : 0.4);
+const H = THING_H[t.kind] || 1.8;
+const pb = new THREE.Mesh(new THREE.BoxGeometry(t.kind === "car" ? 1.8 : 1, H * 0.7, 1), new THREE.MeshBasicMaterial({ visible: false }));
+pb.position.y = H * 0.35;
+pb.userData = { kind: "thing", id: t.id, o: t };
+g.add(pb);
+pickables.push(pb);
+g.position.set(t.x + 0.5, groundY(t.x, t.y), t.y + 0.5);
+scene.add(g);
+const tag = el("div", "w-tag thing", t.name + (t.kind === "pile" && t.n ? ` (${t.n})` : ""));
+labels.appendChild(tag);
+e = { t, obj: g, pick: pb, tag, born: performance.now() };
+things.set(t.id, e);
+if (performance.now() - bootT > 3000 && Math.hypot(t.x - cam.x, t.y - cam.z) < 25) { spawnSparks(new THREE.Vector3(t.x + 0.5, g.position.y + 0.8, t.y + 0.5), "#ffd23f", 18, 2); ringFx(g.position, "#ffd23f", 1.4, 400); snd.poof(); }
+}
+function delThingC(id) {
+const e = things.get(id);
+if (!e) return;
+scene.remove(e.obj);
+e.tag.remove();
+const i = pickables.indexOf(e.pick);
+if (i >= 0) pickables.splice(i, 1);
+things.delete(id);
+}
+function stepThings(t) {
+for (const e of things.values()) {
+const age = (performance.now() - e.born) / 1000;
+e.obj.scale.setScalar(age < 0.25 ? 0.3 + age * 2.8 : 1);
+if (e.t.kind === "chest" || e.t.kind === "stranger") e.obj.children[0].position.y = Math.abs(Math.sin(t * 3)) * 0.08;
+const far = Math.hypot(e.obj.position.x - cam.x, e.obj.position.z - cam.z) > 26;
+if (far || battle) e.tag.style.display = "none"; else place(e.tag, e.obj.position, (THING_H[e.t.kind] || 1.6) + 0.1);
+}
+}
+// The car (or bike) under a driving player, and Herald buffs that change size.
+function dressVehicle(e) {
+const v = e.info.veh || "";
+if (e.vehKind !== v) {
+if (e.vehSpr) { e.obj.remove(e.vehSpr); e.vehSpr = null; }
+e.vehKind = v;
+if (v) {
+e.vehSpr = artSprite(v, THING_H[v] || 2.4);
+e.vehSpr.position.y = 0;
+e.obj.add(e.vehSpr);
+e.obj.userData.spr.position.z = 0.05;
+}
+e.obj.userData.spr.scale.setScalar(v ? 1.5 : e.obj.userData.h || 2);
+e.obj.userData.spr.center.set(0.5, v ? -0.25 : 0.04);
+}
+const k = e.info.fx === "giant" ? 1.8 : e.info.fx === "tiny" ? 0.5 : 1;
+e.obj.scale.setScalar(k);
+}
+
+// ---------- the objective: tracker, edge arrow, world beam and ring ----------
+let trackId = store.get("herald-world-track") || "";
+function objective() {
+if (!hero) return null;
+const side = (hero.side || []).filter((q) => q.mark);
+const pick = side.find((q) => q.id === trackId);
+if (pick) return { x: pick.mark[0], y: pick.mark[1], text: pick.title, side: true };
+const step = (hero.main && hero.main.step) || 0;
+const mk = questMarker(step);
+const s = MAP.main && MAP.main.steps[step];
+if (mk) return { x: mk[0], y: mk[1], text: step ? s.goal : "Talk to the Herald at his bar", side: false };
+if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
+const kill = (hero.side || [])[0];
+if (kill) return { x: null, text: `${kill.title} (${kill.have || 0}/${kill.n})`, side: true };
+return { x: null, text: "Explore. Ask the Herald for something stupid.", side: false };
+}
+const vt2 = new THREE.Vector3();
+function stepTracker() {
+const ob = objective();
+const box = $("#w-track");
+if (!ob || battle || !connected) { box.hidden = true; $("#w-edge").hidden = true; if (world.beam) world.beam.g.visible = false; return; }
+box.hidden = false;
+box.classList.toggle("side", !!ob.side);
+$("#w-track-text").textContent = ob.text;
+const me = players.get(myId);
+if (ob.x == null || !me) {
+$("#w-track-dist").textContent = "";
+$("#w-track-arrow").style.visibility = "hidden";
+$("#w-edge").hidden = true;
+if (world.beam) world.beam.g.visible = false;
+return;
+}
+const tx = ob.x + 0.5, tz = ob.y + 0.5, ty = terrainY(tx, tz);
+const d = Math.hypot(tx - me.pos.x, tz - me.pos.z);
+$("#w-track-dist").textContent = d < 2 ? "here!" : Math.round(d) + "m";
+if (world.beam) { world.beam.g.visible = true; world.beam.g.position.set(tx, ty, tz); world.beam.g.userData.side = ob.side; }
+vt2.set(tx, ty + 1, tz).project(camera);
+const W = window.innerWidth, H = window.innerHeight;
+let sx = (vt2.x + 1) / 2 * W, sy = (1 - vt2.y) / 2 * H;
+const behind = vt2.z > 1;
+if (behind) { sx = W - sx; sy = H - sy; }
+const ang = Math.atan2(sy - H / 2, sx - W / 2);
+$("#w-track-arrow").style.visibility = "visible";
+$("#w-track-arrow").style.transform = `rotate(${ang}rad)`;
+const on = !behind && sx > 30 && sx < W - 30 && sy > 70 && sy < H - 120;
+const edge = $("#w-edge");
+edge.hidden = on;
+if (!on) {
+const m = 34, cx = W / 2, cy = H / 2;
+const kx = (W / 2 - m) / Math.max(0.001, Math.abs(Math.cos(ang))), ky = (H / 2 - m - 50) / Math.max(0.001, Math.abs(Math.sin(ang)));
+const r = Math.min(kx, ky);
+edge.style.transform = `translate(${cx + Math.cos(ang) * r}px, ${cy + Math.sin(ang) * r}px) translate(-50%, -50%) rotate(${ang}rad)`;
+}
+}
+
+// ---------- hover highlight ----------
+let hlRing = null;
+function hoverRing(pos, color) {
+if (!hlRing) {
+hlRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 28), new THREE.MeshBasicMaterial({ color: 0x22e8ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+hlRing.rotation.x = -Math.PI / 2;
+scene.add(hlRing);
+}
+if (!pos) { hlRing.visible = false; return; }
+hlRing.visible = true;
+hlRing.material.color.set(color || 0x22e8ff);
+hlRing.position.set(pos.x, pos.y + 0.07, pos.z);
+hlRing.scale.setScalar(1 + Math.sin(performance.now() / 120) * 0.08);
+}
+function thingPos(u) {
+if (u.kind === "mon") { const m = mons.get(u.id); return m && m.pos; }
+if (u.kind === "npc") { const n = npcs.get(u.id); return n && n.obj.position; }
+if (u.kind === "player") { const p = players.get(u.id); return p && p.pos; }
+if (u.kind === "thing") { const t = things.get(u.id); return t && t.obj.position; }
+if (u.o) return new THREE.Vector3(u.o.x + 0.5, terrainY(u.o.x + 0.5, u.o.y + 0.5), u.o.y + 0.5);
+return null;
+}
+function hoverColor(u) { return u.kind === "mon" ? 0xff3b3b : u.kind === "npc" || u.kind === "thing" ? 0xffd23f : 0x22e8ff; }
+let noGoAt = 0;
+function noGo() {
+const now = performance.now();
+if (now - noGoAt < 400) return;
+noGoAt = now;
+if (marker) { marker.children.forEach((c) => c.material.color.set(0xff3030)); marker.userData.t = now; marker.visible = true; }
+const f = $("#w-nogo");
+f.classList.remove("go");
+void f.offsetWidth;
+f.classList.add("go");
+snd.bonk();
+}
+
+// ---------- first-time tips ----------
+const TIPS = [
+["Move", "Click or tap the ground to run there. On a keyboard, WASD works too, and Q/E turn the camera."],
+["Your objective", "The bar at the top says what to do next. The arrow and the gold beam point the way. Press M for the full map."],
+["Do stuff", "Hover or tap things. Gold ring: talk or use. Red ring: fight. Ripples in the water: fish."],
+["The Herald hears you", "Talk to the Herald at his bar and ask for anything. A car. A cake. Chaos. He grants wishes, with a twist."],
+];
+function showTips(force) {
+if (!force && store.get("herald-world-tips") === "done") return;
+let i = 0;
+const box = $("#w-tips");
+const draw = () => {
+const [h, b] = TIPS[i];
+box.innerHTML = `<small>Tip ${i + 1} of ${TIPS.length}</small><b>${esc(h)}</b><p>${esc(b)}</p><div><button type="button" class="skip">Skip tips</button><button type="button" class="next">${i < TIPS.length - 1 ? "Next" : "Got it"}</button></div>`;
+box.querySelector(".skip").onclick = done;
+box.querySelector(".next").onclick = () => { i++; if (i >= TIPS.length) done(); else draw(); };
+};
+const done = () => { box.hidden = true; store.set("herald-world-tips", "done"); };
+box.hidden = false;
+draw();
+}
+
+// ---------- WASD, Q/E and the touch joystick ----------
+const held = new Set();
+const joy = { x: 0, y: 0, on: false };
+let lastWalk = 0, lastWalkKey = "", walkHeld = false;
+window.addEventListener("keydown", (e) => {
+if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+const k = e.key.toLowerCase();
+if ("wasdqe".includes(k) && k.length === 1 && !e.metaKey && !e.ctrlKey) { held.add(k); snd.wake(); }
+});
+window.addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+window.addEventListener("blur", () => held.clear());
+function stepWalk(dt, real) {
+if (held.has("q")) cam.yaw += 2.2 * dt;
+if (held.has("e")) cam.yaw -= 2.2 * dt;
+if (!connected || battle) return;
+let f = 0, s = 0;
+if (held.has("w")) f += 1;
+if (held.has("s")) f -= 1;
+if (held.has("d")) s += 1;
+if (held.has("a")) s -= 1;
+if (joy.on) { f += -joy.y; s += joy.x; }
+const me = players.get(myId);
+if (!me) return;
+if (Math.hypot(f, s) < 0.25) {
+if (walkHeld) { walkHeld = false; send({ t: "move", x: me.tx, y: me.ty }); }
+return;
+}
+walkHeld = true;
+const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+let dx = fx * f + rx * s, dz = fz * f + rz * s;
+const L = Math.hypot(dx, dz);
+dx /= L; dz /= L;
+const ahead = me.info.veh ? 7 : 3;
+let tx = me.tx, ty = me.ty;
+for (let r = ahead; r >= 1; r--) {
+const x = Math.round(me.tx + 0.5 + dx * r - 0.5), y = Math.round(me.ty + 0.5 + dz * r - 0.5);
+if (legend(x, y).walk) { tx = x; ty = y; break; }
+}
+const key = tx + "," + ty;
+if (key !== lastWalkKey || real - lastWalk > 400) {
+if (key === me.tx + "," + me.ty) return;
+lastWalk = real;
+lastWalkKey = key;
+send({ t: "move", x: tx, y: ty });
+activity();
+}
+}
+const JOYKEY = "herald-world-joy";
+const touchy = window.matchMedia("(pointer: coarse)").matches;
+let joyOn = store.get(JOYKEY) ? store.get(JOYKEY) === "1" : touchy;
+function paintJoy() { $("#w-joy").hidden = !joyOn || !connected; $("#w-joybtn").classList.toggle("on", joyOn); }
+$("#w-joybtn").addEventListener("click", () => { joyOn = !joyOn; store.set(JOYKEY, joyOn ? "1" : "0"); paintJoy(); });
+(() => {
+const pad = $("#w-joy"), knob = $("#w-joy-knob");
+let id = null;
+const upd = (e) => {
+const r = pad.getBoundingClientRect();
+let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+const L = Math.hypot(x, y);
+if (L > 1) { x /= L; y /= L; }
+joy.x = x; joy.y = y; joy.on = true;
+knob.style.transform = `translate(${x * 30}px, ${y * 30}px)`;
+};
+pad.addEventListener("pointerdown", (e) => { id = e.pointerId; pad.setPointerCapture(id); upd(e); snd.wake(); e.preventDefault(); });
+pad.addEventListener("pointermove", (e) => { if (e.pointerId === id) upd(e); });
+const end = (e) => { if (e.pointerId !== id) return; id = null; joy.on = false; joy.x = joy.y = 0; knob.style.transform = ""; };
+pad.addEventListener("pointerup", end);
+pad.addEventListener("pointercancel", end);
+})();
+
+// ---------- settings and the More menu ----------
+$("#w-gearbtn").addEventListener("click", (e) => { e.stopPropagation(); $("#w-settings").hidden = !$("#w-settings").hidden; });
+$("#w-tips-again").addEventListener("click", () => { $("#w-settings").hidden = true; showTips(true); });
+$("#w-more-btn").addEventListener("click", (e) => { e.stopPropagation(); $("#w-more").hidden = !$("#w-more").hidden; $("#w-more-btn").classList.remove("ping"); });
+document.addEventListener("click", (e) => {
+if (!e.target.closest("#w-settings, #w-gearbtn")) $("#w-settings").hidden = true;
+if (!e.target.closest("#w-more-btn")) $("#w-more").hidden = true;
+if (e.target.closest("button")) snd.click();
+});
+
+// ---------- sound: everything synthesized with WebAudio ----------
+const snd = (() => {
+const VKEY = "herald-world-vol";
+let ac = null, master = null, noise = null, amb = {}, vol = store.get(VKEY) != null ? +store.get(VKEY) : 0.35, lastEvt = 0, stepT = 0, eng = null;
+const ok = () => ac && vol > 0;
+function wake() {
+if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+const AC = window.AudioContext || window.webkitAudioContext;
+if (!AC) return;
+ac = new AC();
+master = ac.createGain();
+master.gain.value = vol;
+master.connect(ac.destination);
+noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+const d = noise.getChannelData(0);
+for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function src() { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; return s; }
+function env(node, a, peak, dec, at) {
+const g = ac.createGain();
+const t = at || ac.currentTime;
+g.gain.setValueAtTime(0.0001, t);
+g.gain.exponentialRampToValueAtTime(peak, t + a);
+g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
+node.connect(g);
+g.connect(master);
+return g;
+}
+function tone(type, f, peak, dec, f2) {
+if (!ok()) return;
+const o = ac.createOscillator();
+o.type = type;
+o.frequency.value = f;
+if (f2) o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dec);
+env(o, 0.005, peak, dec);
+o.start();
+o.stop(ac.currentTime + dec + 0.05);
+}
+function burst(fType, f, q, peak, dec) {
+if (!ok()) return;
+const s = src(), b = ac.createBiquadFilter();
+b.type = fType; b.frequency.value = f; b.Q.value = q || 1;
+s.connect(b);
+env(b, 0.003, peak, dec);
+s.start(ac.currentTime, Math.random());
+s.stop(ac.currentTime + dec + 0.05);
+}
+// one looping bed per district, crossfaded by gain
+function bed(c) {
+if (amb[c]) return amb[c];
+const g = ac.createGain();
+g.gain.value = 0;
+g.connect(master);
+const add = (n) => { n.connect(g); if (n.start) n.start(); return n; };
+const nf = (type, f, q, gain) => { const s = src(), b = ac.createBiquadFilter(), k = ac.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q || 0.7; k.gain.value = gain; s.connect(b); b.connect(k); k.connect(g); s.start(0, Math.random()); return b; };
+const osc = (type, f, gain) => { const o = ac.createOscillator(), k = ac.createGain(); o.type = type; o.frequency.value = f; k.gain.value = gain; o.connect(k); k.connect(g); o.start(); return o; };
+if (c === "m") { osc("sawtooth", 55, 0.02); osc("sawtooth", 55.6, 0.02); nf("bandpass", 700, 0.6, 0.05); nf("lowpass", 200, 0.7, 0.12); }
+else if (c === "s") { nf("lowpass", 500, 0.7, 0.16); nf("bandpass", 2500, 2, 0.02); }
+else if (c === "y") { nf("lowpass", 350, 0.7, 0.18); osc("triangle", 41, 0.03); }
+else if (c === "c") { osc("sine", 7800, 0.006); osc("sine", 120, 0.04); nf("bandpass", 1800, 1.2, 0.05); }
+else if (c === "w") { nf("lowpass", 260, 0.7, 0.22); }
+else { osc("triangle", 220, 0.012); osc("triangle", 277, 0.01); osc("triangle", 330, 0.008); nf("lowpass", 300, 0.7, 0.05); }
+amb[c] = g;
+return g;
+}
+function step(dt, district, moving, driving) {
+if (!ok()) return;
+for (const c of "mcsywp") {
+const want = c === district ? 1 : 0;
+if (!amb[c] && !want) continue;
+const g = bed(c);
+g.gain.value += (want - g.gain.value) * Math.min(1, dt * 1.2);
+}
+// little events on top of the bed
+const now = ac.currentTime;
+if (now - lastEvt > 0.35 && Math.random() < 0.25) {
+lastEvt = now;
+if (district === "s" && Math.random() < 0.6) tone("sine", 1200 + Math.random() * 900, 0.05, 0.12, 700);
+else if (district === "y" && Math.random() < 0.4) { burst("bandpass", 1800 + Math.random() * 2500, 14, 0.08, 0.35); tone("square", 180 + Math.random() * 300, 0.012, 0.2); }
+else if (district === "m" && Math.random() < 0.2) tone("square", [523, 659, 784, 880][Math.floor(Math.random() * 4)], 0.01, 0.08);
+else if (district === "c" && Math.random() < 0.15) tone("sine", 3000 + Math.random() * 2000, 0.008, 0.25);
+else if (district === "w" && Math.random() < 0.05) burst("lowpass", 120, 0.7, 0.12, 1.4);
+}
+// footsteps, or an engine when driving
+stepT -= dt;
+if (moving && !driving && stepT <= 0) { stepT = 0.26; burst("lowpass", 700 + Math.random() * 300, 1, 0.07, 0.06); }
+if (driving && !eng) {
+eng = ac.createOscillator(); eng.type = "sawtooth"; eng.frequency.value = 52;
+const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 380;
+const g = ac.createGain(); g.gain.value = 0.06;
+const lfo = ac.createOscillator(); lfo.frequency.value = 9; const lg = ac.createGain(); lg.gain.value = 8; lfo.connect(lg); lg.connect(eng.frequency); lfo.start();
+eng.connect(f); f.connect(g); g.connect(master); eng.start();
+eng.userData = { g, lfo };
+} else if (!driving && eng) { eng.stop(); eng.userData.lfo.stop(); eng = null; }
+if (eng) eng.frequency.value = moving ? 78 : 50;
+}
+function setVol(v) {
+vol = Math.max(0, Math.min(1, v));
+store.set(VKEY, String(vol));
+if (master) master.gain.value = vol;
+const b = $("#w-snd");
+b.textContent = vol > 0 ? "🔊" : "🔇";
+b.title = vol > 0 ? "Sound on. Tap to mute." : "Muted. Tap for sound.";
+$("#w-vol").value = Math.round(vol * 100);
+}
+return {
+wake, step, setVol, get vol() { return vol; },
+click: () => tone("square", 880, 0.03, 0.05),
+hit: (big) => { burst("lowpass", big ? 900 : 1600, 1, big ? 0.5 : 0.3, big ? 0.25 : 0.12); tone("sine", big ? 140 : 220, 0.25, 0.18, 50); },
+swing: () => burst("highpass", 3000, 0.7, 0.06, 0.1),
+splash: () => { burst("bandpass", 900, 1.5, 0.22, 0.35); tone("sine", 600, 0.04, 0.2, 200); },
+chime: () => { tone("triangle", 880, 0.08, 0.25); setTimeout(() => tone("triangle", 1320, 0.08, 0.35), 90); },
+poof: () => { burst("bandpass", 1200, 0.8, 0.2, 0.3); tone("sine", 400, 0.08, 0.3, 1600); },
+bonk: () => tone("square", 160, 0.06, 0.12, 90),
+sizzle: () => burst("highpass", 5000, 0.7, 0.08, 0.6),
+horn: () => { tone("square", 330, 0.08, 0.3); tone("square", 415, 0.06, 0.3); },
+};
+})();
+$("#w-snd").addEventListener("click", () => { snd.wake(); snd.setVol(snd.vol > 0 ? 0 : 0.35); });
+$("#w-vol").addEventListener("input", (e) => { snd.wake(); snd.setVol(+e.target.value / 100); });
+snd.setVol(snd.vol);
+window.addEventListener("pointerdown", () => snd.wake(), { once: false, passive: true });
+
+// ---------- ambient life: pedestrians and steam ----------
+const peds = [];
+function buildPeds() {
+const roads = (MAP.roads || []).filter((r) => r.kind !== "bridge");
+const cols = ["#22e8ff", "#ff2ec4", "#a6ff2e", "#ffd23f", "#b44dff", "#ff8a3c"];
+for (let i = 0; i < 16; i++) {
+const r = roads[i % roads.length];
+const pts = catmull(r.pts, 10);
+const o = { coat: shade(cols[i % cols.length], 0.45), pants: "#1e1a2a", trim: cols[(i + 2) % cols.length], visor: cols[(i + 3) % cols.length], skin: ["#e8b48a", "#c68a5e", "#8a5a3a", "#f0c8a0"][i % 4], hair: ["#15121e", "#e8e0d0", "#ff2ec4", null][i % 4], hood: i % 3 === 0 ? shade(cols[i % cols.length], 0.4) : null, run: true };
+const g = charGroup(sheetFor("ped:" + i, drawHuman, o, 0.9), 1.8, 0.28);
+scene.add(g);
+peds.push({ g, pts, u: Math.random() * (pts.length - 1), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.8, side: (Math.random() - 0.5) * r.w * 0.6, seed: Math.random() * 9 });
+}
+}
+const pv = new THREE.Vector3(), pv2 = new THREE.Vector3();
+function stepPeds(dt, t) {
+for (const p of peds) {
+const i = Math.floor(p.u), k = p.u - i;
+const a = p.pts[i], b = p.pts[Math.min(p.pts.length - 1, i + 1)];
+const seg = Math.max(0.01, Math.hypot(b[0] - a[0], b[1] - a[1]));
+p.u += (p.dir * p.sp * dt) / seg;
+if (p.u >= p.pts.length - 1.001) { p.u = p.pts.length - 1.001; p.dir = -1; }
+if (p.u <= 0) { p.u = 0; p.dir = 1; }
+const nx = -(b[1] - a[1]) / seg, nz = (b[0] - a[0]) / seg;
+const x = a[0] + (b[0] - a[0]) * k + nx * p.side, z = a[1] + (b[1] - a[1]) * k + nz * p.side;
+const far = Math.hypot(x - cam.x, z - cam.z) > 40;
+p.g.visible = !far;
+if (far) continue;
+const ch = tileAt(Math.floor(x), Math.floor(z));
+const y = ch === "~" ? DECK_Y : terrainY(x, z);
+p.g.position.set(x, y, z);
+pv.set(x, y, z).project(camera);
+pv2.set(x + (b[0] - a[0]) * p.dir, y, z + (b[1] - a[1]) * p.dir).project(camera);
+setFrame(p.g.userData.spr, "run" + (Math.floor(t * 11 + p.seed) % 4), pv2.x < pv.x);
+}
+}
+const vents = [];
+let puffTex = null;
+function buildVents() {
+const c = newCanvas(16, 16), x = c.getContext("2d");
+const gr = x.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+x.fillStyle = gr; x.fillRect(0, 0, 16, 16);
+puffTex = new THREE.CanvasTexture(c);
+const spots = MAP.objects.filter((o) => o.art === "vent").map((o) => [o.x, o.y]);
+for (let y = 3; y < MAP.h - 3; y += 2) for (let xx = 3; xx < MAP.w - 3; xx += 2) {
+const d = distAt(xx, y);
+if ("msy".includes(d) && legend(xx, y).walk && tileAt(xx, y) !== "b" && hash2(xx * 7, y * 3) < 0.012) spots.push([xx, y]);
+}
+for (const [vx, vy] of spots) vents.push({ x: vx + 0.5, z: vy + 0.5, y: terrainY(vx + 0.5, vy + 0.5), next: Math.random() * 2, puffs: [] });
+}
+function stepVents(dt) {
+for (const v of vents) {
+const near = Math.hypot(v.x - cam.x, v.z - cam.z) < 30;
+v.next -= dt;
+if (near && v.next <= 0) {
+v.next = 0.25 + Math.random() * 0.35;
+const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0.5, color: 0xd8d0ff }));
+s.position.set(v.x + (Math.random() - 0.5) * 0.3, v.y + 0.2, v.z + (Math.random() - 0.5) * 0.3);
+scene.add(s);
+v.puffs.push({ s, life: 0 });
+}
+for (const p of v.puffs) {
+p.life += dt;
+p.s.position.y += dt * 0.9;
+p.s.position.x += dt * 0.15;
+p.s.scale.setScalar(0.4 + p.life * 0.9);
+p.s.material.opacity = Math.max(0, 0.45 * (1 - p.life / 1.8));
+}
+while (v.puffs.length && v.puffs[0].life > 1.8) { scene.remove(v.puffs[0].s); v.puffs[0].s.material.dispose(); v.puffs.shift(); }
+}
+}
+
+// ---------- Herald weather gags and rooftop views ----------
+let gag = null, lookoutUntil = 0, lookPrev = null;
+function startGag(m) { gag = { kind: m.kind, x: m.x + 0.5, z: m.y + 0.5, until: performance.now() + (m.dur || 30) * 1000 }; if (m.kind === "lightning") snd.hit(true); }
+function stepGag(real, t) {
+if (lookoutUntil && real > lookoutUntil && lookPrev) { cam.dist = lookPrev.dist; cam.pitch = lookPrev.pitch; lookoutUntil = 0; lookPrev = null; }
+if (!gag) return;
+if (real > gag.until) { gag = null; scene.fog.density = 0.0105; if (hemi) hemi.intensity = 1.1; return; }
+const near = Math.hypot(gag.x - cam.x, gag.z - cam.z) < 30;
+if (!near) return;
+if (gag.kind === "rain") atmo.rain = 1;
+if (gag.kind === "fog") scene.fog.density = 0.06;
+if (gag.kind === "lightning" && Math.random() < 0.012) { const f = $("#w-flash"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on"); snd.hit(true); hemi.intensity = 3; setTimeout(() => { hemi.intensity = 1.1; }, 120); atmo.rain = 1; }
+if (gag.kind === "disco" && hemi) { hemi.color.setHSL((t * 0.8) % 1, 1, 0.6); hemi.intensity = 1.5; }
+}
+function lookout() {
+if (!lookPrev) lookPrev = { dist: cam.dist, pitch: cam.pitch };
+cam.dist = 40;
+cam.pitch = 0.95;
+lookoutUntil = performance.now() + 6000;
+}
+
 async function boot() {
 const nameIn = $("#w-start-name");
 nameIn.value = store.get(NAME_KEY) || "";
@@ -3752,6 +4449,8 @@ $("#w-enter").textContent = "Your browser can't draw 3D (WebGL). Sorry!";
 return;
 }
 buildNpcs();
+buildPeds();
+buildVents();
 buildMiniBase();
 requestAnimationFrame(frame);
 const btn = $("#w-enter");

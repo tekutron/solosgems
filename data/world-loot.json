@@ -440,6 +440,14 @@
         "luck": 2
       },
       "quirk": "Opens every door in the Undercity. Also the fridge."
+    },
+    "sus-package": {
+      "name": "Suspicious Package",
+      "icon": "📦",
+      "slot": "none",
+      "rarity": "common",
+      "value": 0,
+      "quirk": "It ticks. Don't shake it. Definitely don't lick it."
     }
   },
   "tables": {

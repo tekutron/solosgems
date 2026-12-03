@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v4)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v5)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -3726,7 +3726,7 @@ return l;
 }
 const WORLD_SYSTEM = `You are a character in the Herald's world, a small comic "D&D cyberpunk" world on the Solos Gems website: neon signs, endless rain, rusted megastructures and scrap-built shacks, mixed with fantasy (wizards with cyberdecks, goblin hackers, a corporate guild tower). Dead AI tools from the site's DeathStack comics live on as holographic ghosts in a server-farm cemetery. Reply in character in one to three short sentences, under 60 words. The world is rated R: be funny, crude and snarky, with swearing (damn, hell, shit, ass, bastard) and dark humor, but kind underneath. No slurs, no sexual content, no hate, and never mock real people. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
 
-The whole world (never invent other places, people or quests): Gemhollow Undercity, with the Herald's Bar, a cooking fire in a barrel by the square, a bank chest, a lever marked DO NOT PULL and Grubbins the goblin fence's stall; the Coolant Lagoon and the Brooding Runoff to the north and east, where you fish Sardonic Sardines, Smug Trout and Existential Eels; the Scrapyard to the southeast with Prompt Gremlins (goblin hackers), Hallucinated Ducks (robo-ducks) and the Feature Creep (a cable vine), plus the Duck of Infinite Context; the DeathStack Server Cemetery to the northwest, home to the Ghost of the AI Pin, the Ghost of Tay, the Ghost of Neeva and the Firewall Golem; and the OmniGuild Tower gate across the bridge to the east, where the Quarterly Lich, the guild's undead CEO, waits. The main quest is "The Glitch Below the Tower". Skills are Fishing, Cooking, Fighting and Bad Ideas; the skill tree has Netrunner, Street Samurai and Techno-Mage branches.`;
+The whole world (never invent other places, people or quests): the Gemhollow Undercity, six districts linked by roads and a canal. The Neon Market in the middle (the Herald's Bar, Grubbins the goblin fence's stall, a barrel fire, a bank chest, a vending-machine oracle, a lever marked DO NOT PULL); the DeathStack Server Cemetery to the north around a glowing Spire, where the Ghosts of the AI Pin, Tay and Neeva haunt and the Firewall Golem guards; the Flooded Slums to the southwest, shacks on stilts over a canal full of Sardonic Sardines, Smug Trout and Existential Eels; across the canal bridge, the Scrapyard to the southeast around a crashed airship, home to Feature Creeps, Prompt Gremlins and the Duck of Infinite Context; the Rust Flats in the east; and OmniGuild Plaza in the northeast under the OmniGuild Tower, where the Quarterly Lich, the guild's undead CEO, waits behind a laser gate. The main quest is "The Glitch Below the Tower". Skills are Fishing, Cooking, Fighting and Bad Ideas; the skill tree has Netrunner, Street Samurai and Techno-Mage branches.`;
 function worldClean(s, n) {
 return String(s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 }
@@ -3756,6 +3756,71 @@ s = end > 80 ? s.slice(0, end + 1) : s.replace(/\s+\S*$/, "") + "...";
 }
 return s;
 }
+
+// ---- Things: props, vehicles, loot piles and strangers the Herald (or the
+// map) puts into the world. Everyone nearby sees them; most despawn.
+const WORLD_THINGS = {
+car: { name: "Junk Car", drive: true, speed: 6, life: [70, 150], ttl: 600, text: "A rusted hatchback held together by stickers and spite. The radio is stuck on the Herald." },
+hoverbike: { name: "Wobbly Hoverbike", drive: true, speed: 7, life: [50, 110], ttl: 600, text: "It hovers. Mostly. The seat is warm for reasons nobody will explain." },
+couch: { name: "Wet Couch", ttl: 300, text: "Somebody's whole personality, abandoned in the rain." },
+statue: { name: "Unflattering Statue", ttl: 300, text: "A statue of you. The sculptor clearly hated you." },
+piano: { name: "Out-of-Tune Piano", ttl: 300, text: "Every key plays the same sad note." },
+cake: { name: "Suspicious Cake", ttl: 240, text: "It's frosted. It's glowing. You eat a slice anyway. +2 HP.", heal: 2 },
+rubberduck: { name: "Giant Rubber Duck", ttl: 300, text: "Twelve feet of squeaky judgment." },
+dumpsterfire: { name: "Dumpster Fire", ttl: 240, text: "A literal dumpster fire. It feels like home." },
+neon: { name: "Neon Sign", ttl: 300, text: "A neon sign with your name on it, spelled wrong." },
+vending: { name: "Pop-Up Vending Machine", ttl: 300, text: "It sells one thing: regret, in three flavors." },
+chest: { name: "Treasure Chest", ttl: 900, text: "A chest with your name scratched on it." },
+pile: { name: "Loot Pile", ttl: 900, text: "A heap of somebody's worldly goods." },
+stranger: { name: "Shady Stranger", ttl: 600, text: "They've got a job for you. They always have a job for you." },
+wreck: { name: "Smoking Wreck", ttl: 90, text: "It was a good car. It was a bad car. It's a fire now." },
+};
+const WORLD_SPAWNABLE = ["car", "hoverbike", "couch", "statue", "piano", "cake", "rubberduck", "dumpsterfire", "neon", "vending"];
+// Junk the Herald may hand out. Never rare loot.
+const WORLD_GIFTS = ["bread", "soggy-boot", "wet-floppy", "rubber-duck", "pocket-fluff", "rusty-spork", "fake-citation", "wrong-map", "seaweed-wig", "pointy-stick", "charcoal-regret", "bottle-note"];
+const WORLD_WISH_PER_DAY = 8;
+const WORLD_BUFFS = {
+speed: { name: "Zoomies", secs: 90 },
+slow: { name: "Molasses Legs", secs: 45 },
+lucky: { name: "Suspicious Luck", secs: 120 },
+clumsy: { name: "Butterfingers", secs: 60 },
+giant: { name: "Big Energy", secs: 60 },
+tiny: { name: "Pocket Size", secs: 60 },
+};
+const WORLD_WEATHER = ["rain", "fog", "lightning", "disco"];
+const WORLD_RADIO = [
+"Radio OmniGuild, all Herald, all the time. Your engine sounds like a goose with asthma.",
+"This is the Herald on every station. Yes, every station. Check your mirrors, dumbass.",
+"Traffic update: you. You're the traffic. Turn left at the burning thing.",
+"Now playing: the sound of your muffler falling off. A classic.",
+"Weather: wet. Mood: wetter. Car: held together by prayer and duct tape.",
+"Reminder that this car has no brakes, only opinions.",
+];
+// Side quests: templates plus Herald flavor. {n}, {what}, {where}, {name}.
+const WORLD_SIDE = {
+kill: { title: "Pest Control: {n} {what}", text: ["Clear out {n} {what}. They've been unionizing.", "Kill {n} {what}. Don't ask why. Okay, ask. It's spite.", "{n} {what} owe somebody money. Collect in pain."] },
+fetch: { title: "Bring {n} {what} to the drop", text: ["A guy needs {n} {what} at the drop point. No questions. Mostly no questions.", "Drop {n} {what} at the marked spot. A drone picks it up. The drone is nosy."] },
+deliver: { title: "Deliver a Suspicious Package", text: ["Carry this package to the marker. Don't shake it. Don't sniff it. Definitely don't lick it.", "Deliver the package. It's ticking. That's normal. Probably."] },
+find: { title: "Find the {what}", text: ["Somebody lost a {what} near the marker. Go poke around.", "Rumor says there's a {what} out there. Go look before a goblin sells it."] },
+};
+const WORLD_FIND_WHAT = ["glowing sock", "haunted USB stick", "jar of pickled RAM", "cursed parking ticket", "golden spork", "box of expired NFTs"];
+const WORLD_FETCH = [["raw-sardine", 2], ["gremlin-static", 2], ["bread", 1], ["creep-sap", 1], ["soggy-boot", 1]];
+const WORLD_WISH_SYSTEM = `You are the Herald, the foul-mouthed, sarcastic, kind-underneath narrator of a comic rated-R cyberpunk fantasy world. The player is talking to you and may ask you to change the world. You grant wishes WITH A TWIST: small fun asks happen, big greedy asks come with a cost or a joke, and you never give piles of gold, rare loot, levels or quest skips.
+
+Reply with ONLY a JSON object, no other text:
+{"say": "1-3 short in-character sentences, under 60 words, swearing allowed, no slurs, no sexual content, no hate, never mock real people", "actions": [ ... at most 3 actions ... ]}
+
+Allowed actions (anything else is ignored):
+{"do":"spawn","what":"car|hoverbike|couch|statue|piano|cake|rubberduck|dumpsterfire|neon|vending"}  puts it next to the player. car and hoverbike can be driven (they break down).
+{"do":"drop_all"}  the player drops everything in their bag on the ground in a loot pile (only if they ask)
+{"do":"give","item":"bread|soggy-boot|wet-floppy|rubber-duck|pocket-fluff|rusty-spork|fake-citation|wrong-map|seaweed-wig|pointy-stick|charcoal-regret|bottle-note"}  junk only
+{"do":"take","item":"<an item id from the player's bag>"}  the price of a wish
+{"do":"gold","n":<-20 to 10>}  tiny amounts only; negative is a fee
+{"do":"stranger"}  a shady stranger appears with a side job
+{"do":"treasure"}  a treasure chest appears somewhere nearby with a marker
+{"do":"weather","kind":"rain|fog|lightning|disco"}  a short gag around the player
+{"do":"buff","kind":"speed|slow|lucky|clumsy|giant|tiny"}  a short buff or curse
+Use "actions": [] if they are just chatting. If they ask for something impossible, do something funny and smaller instead and say so.`;
 
 export class WorldRoom {
 constructor(ctx, env) {
@@ -3822,8 +3887,10 @@ if (o.minStep == null && o.maxStep == null) a.walk[o.y * map.w + o.x] = 0;
 }
 for (const n of map.npcs || []) {
 a.npcs.set(n.id, n);
+if (n.wander) { n.hx = n.x; n.hy = n.y; continue; }
 if (n.minStep == null && n.maxStep == null) a.walk[n.y * map.w + n.x] = 0;
 }
+a.things = new Map();
 // Gates: tiles that open per player at a main-quest step.
 a.gate = new Uint8Array(map.w * map.h);
 for (const g of map.gates || []) for (const [x, y] of g.tiles || []) a.gate[y * map.w + x] = g.step;
@@ -3979,17 +4046,18 @@ const t = h.tree || {};
 m.atk += t.samurai || 0;
 m.luck += t.netrunner || 0;
 m.def += t.mage || 0;
+if (h.buff && Date.now() < h.buff.until) { if (h.buff.kind === "lucky") m.luck += 4; if (h.buff.kind === "clumsy") m.atk -= 3; }
 return m;
 }
 priv(p) {
 const h = p.hero;
 const skills = {};
 for (const s of WORLD_SKILLS) skills[s] = { xp: h.skills[s] || 0, lvl: this.lvl(h, s) };
-return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, en: Math.round(h.en), tree: h.tree, tp: h.tp, main: h.main };
+return { name: h.name, guest: h.guest, hp: h.hp, max: this.maxHp(h), gold: h.gold, inv: h.inv, equip: h.equip, skills, renown: { xp: h.renown, lvl: worldLevel(h.renown) }, ledger: h.ledger, missions: h.missions, pet: h.pet, deaths: h.deaths, mods: this.mods(h), area: h.area, en: Math.round(h.en), tree: h.tree, tp: h.tp, main: h.main, side: h.side || [], found: Object.keys(h.found || {}).length, buff: h.buff && Date.now() < h.buff.until ? h.buff : null, wishes: WORLD_WISH_PER_DAY - (h.wish && h.wish.d === worldToday() ? h.wish.n : 0) };
 }
 pub(p) {
 const h = p.hero;
-return { id: p.id, name: h.name, guest: !!h.guest, x: h.x, y: h.y, hp: h.hp, max: this.maxHp(h), eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "" };
+return { id: p.id, name: h.name, guest: !!h.guest, x: h.x, y: h.y, hp: h.hp, max: this.maxHp(h), eq: { head: h.equip.head, hand: h.equip.hand, trinket: h.equip.trinket }, pet: h.pet, lvl: worldLevel(h.renown), anim: p.anim || "", veh: p.veh ? p.veh.kind : "", fx: h.buff && Date.now() < h.buff.until ? h.buff.kind : "" };
 }
 touch(p) {
 p.privDirty = true;
@@ -4239,7 +4307,7 @@ this.players.set(key, p);
 a.keys.add(key);
 const players = [];
 for (const k of a.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: a.id, hero: this.priv(p), players, things: this.thingList(a), npcpos: this.npcPos(a), mons: a.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
 this.toArea(a.id, { t: "pinfo", p: this.pub(p) }, p);
 this.game(p, this.bark("welcome", { name: hero.name }), "herald");
 this.startTick();
@@ -4249,6 +4317,7 @@ return new Response(null, { status: 101, webSocket: pair[0] });
 dropPlayer(p) {
 if (this.players.get(p.key) !== p) return;
 if (p.battle) { p.battle = null; if (p.hero.hp <= 0) p.hero.hp = 1; }
+if (p.veh) this.dismount(p, false);
 this.players.delete(p.key);
 const a = this.areas.get(p.hero.area);
 if (a) {
@@ -4327,13 +4396,19 @@ p.path = path || [];
 if (!path) {
 const gate = this.shutGate(a, p, x, y);
 this.game(p, gate ? gate.closed : "You can't get there from here.");
+this.send(p, { t: "nopath" });
 }
 return;
 }
 case "stop":
 this.stopAct(p);
 p.path = [];
+if (p.veh) this.dismount(p, false);
 return;
+case "side": {
+if (m.op === "drop" && h.side) { h.side = h.side.filter((q) => q.id !== m.id); this.touch(p); }
+return;
+}
 case "who": {
 // The page saw someone walk into view it has no name card for.
 for (const k of a.keys) {
@@ -4350,12 +4425,18 @@ if (!mon || mon.dead) return;
 this.stopAct(p);
 p.act = { k, id: mon.id };
 this.pathNextTo(p, mon.x, mon.y);
+} else if (k === "thing") {
+const t = a.things.get(String(id));
+if (!t) return;
+this.stopAct(p);
+p.act = { k, id: t.id };
+if (!this.pathNextTo(p, t.x, t.y)) { this.game(p, "You can't reach that."); this.send(p, { t: "nopath" }); p.act = null; }
 } else if (k === "npc" || k === "obj") {
 const t = k === "npc" ? a.npcs.get(String(id)) : a.objs.get(String(id));
 if (!t) return;
 this.stopAct(p);
 p.act = { k, id: t.id };
-if (!this.pathNextTo(p, t.x, t.y)) { this.game(p, "You can't reach that."); p.act = null; }
+if (!this.pathNextTo(p, t.x, t.y)) { this.game(p, "You can't reach that."); this.send(p, { t: "nopath" }); p.act = null; }
 }
 return;
 }
@@ -4419,6 +4500,8 @@ this.tickN++;
 for (const a of this.areas.values()) {
 if (!a.keys.size && this.tickN % 5) continue;
 for (const m of a.mons) this.monTick(a, m);
+if (a.things && this.tickN % 5 === 0) this.thingTick(a);
+if (a.keys.size) this.wanderTick(a);
 }
 for (const p of this.players.values()) this.playerTick(p);
 const full = this.tickN % 8 === 0;
@@ -4454,15 +4537,20 @@ if (h.en < 100 && this.tickN % 2 === 0) { h.en = Math.min(100, h.en + 4); p.stDi
 this.earTick(p);
 if (p.atkCd > 0) p.atkCd--;
 if (p.eatT > 0) p.eatT--;
-// Walk: three tiles a tick (a sprint).
-for (let i = 0; i < 3 && p.path.length; i++) {
+// Walk: three tiles a tick (a sprint); more in a car, fewer when cursed.
+const steps = this.moveSteps(p);
+let moved = false;
+for (let i = 0; i < steps && p.path.length; i++) {
 const [x, y] = p.path.shift();
 if (!this.canWalk(a, x, y, p) || worldCheb(x, y, h.x, h.y) > 1) { p.path = []; break; }
 h.x = x;
 h.y = y;
+moved = true;
 this.dirty(p);
 p.saveDirty = true;
+if (p.veh) this.driveStep(p);
 }
+if (moved) this.sideHit(p, "reach");
 if (p.shopOpen || p.bankOpen) {
 const npc = a.npcs.get("grubbins"), bank = a.objs.get("bank");
 if (p.shopOpen && (!npc || worldCheb(h.x, h.y, npc.x, npc.y) > 2)) { p.shopOpen = false; this.send(p, { t: "closewin" }); }
@@ -4474,6 +4562,13 @@ if (this.tickN % 10 === 0 && h.hp < this.maxHp(h) && h.hp > 0) { h.hp++; this.di
 const act = p.act;
 if (!act) return;
 if (act.k === "mon") return this.fightTick(p, a, act);
+if (act.k === "thing") {
+const t = a.things.get(act.id);
+if (!t || t.rider) { p.act = null; return; }
+if (worldCheb(h.x, h.y, t.x, t.y) > 1) { if (!p.path.length && !this.pathNextTo(p, t.x, t.y)) p.act = null; return; }
+if (p.path.length) return;
+return this.useThing(p, t);
+}
 const t = act.k === "npc" ? a.npcs.get(act.id) : a.objs.get(act.id);
 if (!t || !this.seesThing(h, t)) { p.act = null; return; }
 if (worldCheb(h.x, h.y, t.x, t.y) > 1) {
@@ -4498,6 +4593,9 @@ return this.openShop(p);
 case "lever":
 p.act = null;
 return this.pullLever(p);
+case "poi": case "graffiti": case "lookout": case "oracle": case "stash": case "board":
+p.act = null;
+return this.usePoi(p, t);
 default:
 p.act = null;
 if (t.examine || t.text) this.game(p, t.text || t.examine);
@@ -4535,7 +4633,7 @@ p.act = null;
 to.keys.add(p.key);
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
 this.toArea(to.id, { t: "pinfo", p: this.pub(p) }, p);
 this.touch(p);
 }
@@ -4603,6 +4701,7 @@ this.stopAct(p);
 this.toArea(h.area, { t: "die", id: mon.id });
 this.xp(p, "fighting", def.xp || 10);
 h.kills[mon.type] = (h.kills[mon.type] || 0) + 1;
+this.sideHit(p, "kill", mon.type);
 this.recent(p, `beat a ${def.name}`);
 const gold = def.gold ? def.gold[0] + Math.floor(Math.random() * (def.gold[1] - def.gold[0] + 1)) : 0;
 if (gold) { h.gold += gold; this.game(p, `The ${def.name} drops ${gold} gold.`); }
@@ -4717,6 +4816,7 @@ const a = this.areas.get(h.area);
 const lost = Math.floor(h.gold * 0.1);
 h.gold -= lost;
 h.deaths = (h.deaths || 0) + 1;
+if (p.veh) this.dismount(p, true);
 this.recent(p, `got knocked out by a ${m.def.name}`);
 this.sfx(p, "K.O.!", "death");
 this.herald(this.bark("death", { name: h.name, killer: "a " + m.def.name }), p, "area");
@@ -4743,7 +4843,7 @@ this.touch(p);
 exitInit(p, to) {
 const players = [];
 for (const k of to.keys) { const q = this.players.get(k); if (q) players.push(this.pub(q)); }
-this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
+this.send(p, { t: "init", me: p.id, tick: WORLD_TICK, area: to.id, hero: this.priv(p), players, things: this.thingList(to), npcpos: this.npcPos(to), mons: to.mons.map((m) => [m.id, m.type, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]), xpTable: WORLD_XP, moves: WORLD_MOVES, branches: WORLD_BRANCHES });
 }
 
 // ---- skilling ----
@@ -5003,7 +5103,8 @@ text = ms.progress + (ms.goal.type === "kill" ? ` (${st.n || 0} of ${ms.goal.n})
 }
 const main = this.mainLine(h, npc);
 if (main) { text = main.text; if (main.opt) opts.unshift(main.opt); }
-opts.push({ id: "ask", label: "Say something..." });
+if (npc.wander) { npc.talkUntil = Date.now() + 15000; opts.push({ id: "job", label: "Got any work?" }); }
+opts.push({ id: "ask", label: npc.id === "herald" ? "Ask the Herald for anything..." : "Say something..." });
 opts.push({ id: "bye", label: "Bye" });
 p.talking = npc.id;
 this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text, opts });
@@ -5025,6 +5126,7 @@ const mq = this.mainQuest();
 return this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: npc.img || "", text: (mq && mq.start) || "Go.", opts: [{ id: "ask", label: "Say something..." }, { id: "bye", label: "Bye" }] });
 }
 if (opt === "fight" && npc.battle) return this.startBattle(p, npc);
+if (opt === "job" && npc.wander) { p.talking = null; this.sideNew(p, npc.name); return; }
 const ms = npc.mission && this.missions[npc.mission];
 if (!ms) return;
 const st = h.missions[npc.mission];
@@ -5066,6 +5168,7 @@ if (!npc || !text || worldCheb(h.x, h.y, npc.x, npc.y) > 2) return;
 const now = Date.now();
 if (now - p.lastAi < 4000) return this.send(p, { t: "npcsay", npc: npc.id, name: npc.name, text: "(One thing at a time. Even ghosts need a breath.)" });
 p.lastAi = now;
+if (npc.id === "herald") return this.wish(p, npc, text);
 let ok = this.aiBudget(p);
 if (ok && this.env.ASK_LIMITER) {
 try { ok = (await this.env.ASK_LIMITER.limit({ key: "world:" + p.key })).success; } catch (err) {}
@@ -5314,6 +5417,419 @@ this.touch(p);
 this.dirty(p);
 this.send(p, out);
 }
+// ---- things ----
+pubThing(t) {
+return { id: t.id, kind: t.kind, x: t.x, y: t.y, name: t.name, by: t.byName || "", n: t.items ? t.items.length : 0 };
+}
+thingList(a) {
+return [...(a.things || new Map()).values()].filter((t) => !t.rider).map((t) => this.pubThing(t));
+}
+npcPos(a) {
+return [...a.npcs.values()].filter((n) => n.wander).map((n) => [n.id, n.x, n.y]);
+}
+// A free walkable tile near (x, y) that this player can stand on.
+freeNear(a, x, y, p, rMin, rMax) {
+const taken = new Set([...a.things.values()].map((t) => t.x + "," + t.y));
+for (let tries = 0; tries < 80; tries++) {
+const r = (rMin || 1) + Math.floor(Math.random() * ((rMax || 2) - (rMin || 1) + 1));
+const ang = Math.random() * Math.PI * 2;
+const tx = Math.round(x + Math.cos(ang) * r), ty = Math.round(y + Math.sin(ang) * r);
+if (!this.canWalk(a, tx, ty, p) || taken.has(tx + "," + ty)) continue;
+if (a.npcs && [...a.npcs.values()].some((n) => n.x === tx && n.y === ty)) continue;
+return [tx, ty];
+}
+return null;
+}
+addThing(a, kind, x, y, extra) {
+const def = WORLD_THINGS[kind];
+if (!def) return null;
+a.thingN = (a.thingN || 0) + 1;
+const t = Object.assign({ id: "t" + a.thingN, kind, x, y, name: def.name, until: Date.now() + (def.ttl || 300) * 1000 }, extra || {});
+a.things.set(t.id, t);
+// keep the world tidy: at most 40 things, oldest temporary ones go first
+if (a.things.size > 40) for (const o of a.things.values()) { if (!o.perm && !o.rider) { this.delThing(a, o.id); break; } }
+this.toArea(a.id, { t: "thing", op: "add", thing: this.pubThing(t) });
+return t;
+}
+delThing(a, id) {
+if (!a.things.delete(id)) return;
+this.toArea(a.id, { t: "thing", op: "del", id });
+}
+thingTick(a) {
+const now = Date.now();
+for (const t of [...a.things.values()]) {
+if (t.rider) continue;
+if (t.until && now > t.until && !t.perm) this.delThing(a, t.id);
+}
+for (const v of a.map.vehicles || []) {
+const has = [...a.things.values()].some((t) => t.home === v.id);
+if (!has && (!v.backAt || now > v.backAt)) { v.backAt = 0; this.addThing(a, v.kind, v.x, v.y, { perm: true, home: v.id }); }
+}
+}
+useThing(p, t) {
+const a = this.areas.get(p.hero.area);
+const h = p.hero;
+const def = WORLD_THINGS[t.kind] || {};
+p.act = null;
+if (def.drive) return this.mount(p, t);
+if (t.kind === "pile") {
+let got = 0;
+while (t.items.length && this.freeSlot(h) >= 0) { const id = t.items.shift(); const s = this.freeSlot(h); h.inv[s] = id; got++; }
+if (t.gold) { h.gold += t.gold; got++; t.gold = 0; }
+this.touch(p);
+this.game(p, got ? `You scoop up ${got} thing${got > 1 ? "s" : ""} from the pile.${t.items.length ? " Your bag is full, the rest stays." : ""}` : "Your bag is full. The pile mocks you.");
+if (!t.items.length) this.delThing(a, t.id);
+else this.toArea(a.id, { t: "thing", op: "add", thing: this.pubThing(t) });
+return;
+}
+if (t.kind === "chest") {
+if (t.owner && t.owner !== p.key) return this.game(p, "It's somebody else's treasure. The lock bites you. Rude.");
+const gold = 5 + Math.floor(Math.random() * 11);
+h.gold += gold;
+this.give(p, worldPick(WORLD_GIFTS), "treasure");
+this.sideHit(p, "find", t.id);
+this.delThing(a, t.id);
+this.sfx(p, `TREASURE! +${gold}`, "rare", t.x, t.y);
+this.touch(p);
+return;
+}
+if (t.kind === "stranger") {
+if (t.owner && t.owner !== p.key) return this.game(p, "\"Not you. I'm waiting for somebody cooler.\"");
+const q = this.sideNew(p, "Shady Stranger");
+if (q) this.delThing(a, t.id);
+return;
+}
+if (t.kind === "cake" && def.heal) { h.hp = Math.min(this.maxHp(h), h.hp + def.heal); p.stDirty = true; }
+this.game(p, def.text || "It's a thing.");
+}
+mount(p, t) {
+const a = this.areas.get(p.hero.area);
+const def = WORLD_THINGS[t.kind];
+if (p.veh) return;
+if (t.rider) return this.game(p, "Somebody's already driving that. Wait your turn.");
+t.rider = p.key;
+p.veh = { id: t.id, kind: t.kind, left: def.life[0] + Math.floor(Math.random() * (def.life[1] - def.life[0])) };
+this.toArea(a.id, { t: "thing", op: "del", id: t.id });
+this.toArea(a.id, { t: "pinfo", p: this.pub(p) });
+this.game(p, `You climb into the ${def.name}. Click anywhere to drive. Press Stop to get out.`);
+this.send(p, { t: "msg", k: "ear", text: worldPick(WORLD_RADIO) });
+}
+dismount(p, broke) {
+const a = this.areas.get(p.hero.area);
+const v = p.veh;
+if (!v) return;
+p.veh = null;
+const t = a.things.get(v.id);
+const h = p.hero;
+if (t) {
+t.rider = null;
+t.until = Date.now() + 300 * 1000;
+if (broke) {
+a.things.delete(t.id);
+const home = (a.map.vehicles || []).find((x) => x.id === t.home);
+if (home) home.backAt = Date.now() + 120000;
+this.addThing(a, "wreck", h.x, h.y);
+} else {
+const spot = this.freeNear(a, h.x, h.y, p, 1, 1) || [h.x, h.y];
+t.x = spot[0]; t.y = spot[1];
+this.toArea(a.id, { t: "thing", op: "add", thing: this.pubThing(t) });
+}
+}
+this.toArea(a.id, { t: "pinfo", p: this.pub(p) });
+if (broke) {
+p.path = [];
+this.sfx(p, "KABOOM!", "crit");
+this.send(p, { t: "msg", k: "ear", text: worldPick(["Annnd it's dead. Congrats, you killed a car. Walk, champ.", "The engine just quit. Like everyone in your life. Walk it off.", "That was the transmission. It was never coming back. Neither are you."]) });
+}
+}
+driveStep(p) {
+if (!p.veh) return;
+p.veh.left--;
+if (this.tickN % 14 === 0) this.send(p, { t: "msg", k: "ear", text: worldPick(WORLD_RADIO) });
+if (p.veh.left <= 0) this.dismount(p, true);
+}
+moveSteps(p) {
+if (p.veh) return WORLD_THINGS[p.veh.kind].speed;
+const b = this.buff(p);
+return b === "speed" ? 5 : b === "slow" ? 1 : 3;
+}
+buff(p) {
+const b = p.hero.buff;
+if (!b) return "";
+if (Date.now() > b.until) { p.hero.buff = null; this.toArea(p.hero.area, { t: "pinfo", p: this.pub(p) }); this.touch(p); return ""; }
+return b.kind;
+}
+
+// ---- the Herald grants wishes (with a twist) ----
+async wish(p, npc, text) {
+const h = p.hero;
+const a = this.areas.get(h.area);
+const d = worldToday();
+if (!h.wish || h.wish.d !== d) h.wish = { d, n: 0 };
+const left = WORLD_WISH_PER_DAY - h.wish.n;
+let ok = this.aiBudget(p);
+if (ok && this.env.ASK_LIMITER) {
+try { ok = (await this.env.ASK_LIMITER.limit({ key: "world:" + p.key })).success; } catch (err) {}
+}
+let say = "", acts = [];
+if (ok) {
+this.aiSpend(p);
+this.send(p, { t: "typing", npc: npc.id });
+const bag = h.inv.filter(Boolean).slice(0, 20).join(", ") || "nothing";
+const ctx = `Player: ${h.name}, Renown ${worldLevel(h.renown)}, ${h.gold} gold, bag: ${bag}. ${left > 0 ? `They have ${left} world-changing wishes left today.` : "They are OUT of wishes today: use \"actions\": [] and tell them to come back tomorrow."}`;
+try {
+const raw = await this.env.AI.run(BIG_MODEL, { messages: [{ role: "system", content: WORLD_WISH_SYSTEM + "\n\n" + ctx }, { role: "user", content: text }], max_tokens: 260, temperature: 0.8 });
+const s = String((raw && (raw.response || (raw.choices && raw.choices[0] && raw.choices[0].message && raw.choices[0].message.content))) || "");
+const j = s.indexOf("{"), k = s.lastIndexOf("}");
+if (j >= 0 && k > j) {
+try {
+const o = JSON.parse(s.slice(j, k + 1));
+say = worldAiText({ response: String(o.say || "") });
+if (Array.isArray(o.actions)) acts = o.actions.slice(0, 3);
+} catch (err) { say = worldAiText({ response: s.replace(/\{[\s\S]*\}/, "") }); }
+} else say = worldAiText({ response: s });
+} catch (err) {}
+}
+// If the model dropped the ball on an obvious ask, read the intent ourselves.
+if (!acts.length) acts = this.wishIntent(text);
+if (!say) say = acts.length ? "Fine. FINE. Poof. Don't say I never did anything for you." : worldPick(npc.lines || ["..."]);
+// Moderation: check what they asked and what we're about to say.
+if (this.env.AI && !(await tavernSafe(this.env, text, say))) {
+return this.npcSay(p, npc, "Nope. Not touching that one. Ask me for something that won't get us both banned.", true);
+}
+let done = [];
+if (acts.length && left > 0) {
+done = this.applyWish(p, a, acts);
+if (done.length) { h.wish.n++; this.touch(p); }
+} else if (acts.length) say += " (You're out of wishes today. The universe has a budget.)";
+this.npcSay(p, npc, say, !ok);
+if (done.length) this.game(p, "The Herald did: " + done.join(", ") + ".", "quest");
+}
+wishIntent(text) {
+const t = String(text).toLowerCase();
+const out = [];
+if (/\b(car|ride|vehicle|wheels|truck|van)\b/.test(t)) out.push({ do: "spawn", what: "car" });
+else if (/\b(bike|motorcycle|hoverbike|scooter)\b/.test(t)) out.push({ do: "spawn", what: "hoverbike" });
+if (/\bdrop\b.*\b(loot|stuff|items|everything|bag|all)\b/.test(t)) out.push({ do: "drop_all" });
+if (/\b(treasure|chest)\b/.test(t)) out.push({ do: "treasure" });
+if (/\b(cake)\b/.test(t)) out.push({ do: "spawn", what: "cake" });
+if (/\b(rain|storm|lightning)\b/.test(t)) out.push({ do: "weather", kind: /lightning|storm/.test(t) ? "lightning" : "rain" });
+if (/\b(disco|party|dance)\b/.test(t)) out.push({ do: "weather", kind: "disco" });
+if (/\b(faster|speed|zoom|fast)\b/.test(t)) out.push({ do: "buff", kind: "speed" });
+if (/\b(job|quest|work|mission)\b/.test(t)) out.push({ do: "stranger" });
+return out.slice(0, 3);
+}
+applyWish(p, a, acts) {
+const h = p.hero;
+const done = [];
+let spawned = 0;
+for (const x of acts) {
+if (!x || typeof x !== "object") continue;
+const what = String(x.what || x.kind || x.item || "");
+if (x.do === "spawn" && WORLD_SPAWNABLE.includes(what) && spawned < 2) {
+const spot = this.freeNear(a, h.x, h.y, p, 1, 2);
+if (!spot) continue;
+this.addThing(a, what, spot[0], spot[1], { byName: h.name, owner: WORLD_THINGS[what].drive ? "" : p.key });
+this.sfx(p, "POOF!", "level", spot[0], spot[1]);
+spawned++;
+done.push("spawned a " + WORLD_THINGS[what].name);
+} else if (x.do === "drop_all") {
+const items = h.inv.filter(Boolean);
+if (!items.length) continue;
+const spot = this.freeNear(a, h.x, h.y, p, 1, 1) || [h.x, h.y];
+h.inv = h.inv.map(() => null);
+this.addThing(a, "pile", spot[0], spot[1], { items, byName: h.name });
+this.touch(p);
+done.push(`dropped ${items.length} items in a pile`);
+} else if (x.do === "give" && WORLD_GIFTS.includes(what)) {
+if (this.give(p, what, "herald")) done.push("gave you a " + this.loot.items[what].name);
+} else if (x.do === "take" && this.has(h, what)) {
+this.take(h, what, 1);
+this.touch(p);
+done.push("took your " + ((this.loot.items[what] || {}).name || what));
+} else if (x.do === "gold") {
+const n = Math.max(-20, Math.min(10, Math.round(+x.n || 0)));
+if (!n) continue;
+h.gold = Math.max(0, h.gold + n);
+this.touch(p);
+done.push(n > 0 ? `tossed you ${n} gold` : `charged you ${-n} gold`);
+} else if (x.do === "stranger") {
+const spot = this.freeNear(a, h.x, h.y, p, 2, 4);
+if (!spot) continue;
+this.addThing(a, "stranger", spot[0], spot[1], { owner: p.key, byName: h.name });
+done.push("summoned a Shady Stranger with a job");
+} else if (x.do === "treasure") {
+const spot = this.freeNear(a, h.x, h.y, p, 6, 14);
+if (!spot || this.findPath(a, h.x, h.y, (cx, cy) => worldCheb(cx, cy, spot[0], spot[1]) <= 1, spot[0], spot[1], 6000, p) === null) continue;
+const t = this.addThing(a, "chest", spot[0], spot[1], { owner: p.key, byName: h.name });
+this.sideAdd(p, { kind: "find", title: "Find the Herald's Treasure", text: "He buried it nearby. Probably. Follow the marker.", mark: spot, thing: t.id, reward: { gold: 0, xp: 20 } });
+done.push("buried a treasure nearby (check your marker)");
+} else if (x.do === "weather" && WORLD_WEATHER.includes(what)) {
+this.toArea(a.id, { t: "fx", kind: what, x: h.x, y: h.y, dur: 30 });
+done.push("made it " + what);
+} else if (x.do === "buff" && WORLD_BUFFS[what]) {
+h.buff = { kind: what, until: Date.now() + WORLD_BUFFS[what].secs * 1000 };
+this.toArea(a.id, { t: "pinfo", p: this.pub(p) });
+this.touch(p);
+done.push(`gave you ${WORLD_BUFFS[what].name} for ${WORLD_BUFFS[what].secs}s`);
+}
+}
+return done;
+}
+
+// ---- side quests ----
+sideAdd(p, q) {
+const h = p.hero;
+if (!h.side) h.side = [];
+if (h.side.length >= 4) h.side.shift();
+q.id = "s" + Date.now().toString(36) + Math.floor(Math.random() * 99);
+q.have = 0;
+h.side.push(q);
+this.game(p, `New side quest: ${q.title}.`, "quest");
+this.sfx(p, "SIDE QUEST!", "level");
+this.touch(p);
+return q;
+}
+sideNew(p, giver) {
+const h = p.hero;
+const a = this.areas.get(h.area);
+if ((h.side || []).length >= 4) { this.game(p, "Your quest log is full. Finish or drop something first (Quests tab)."); return null; }
+const kinds = ["kill", "fetch", "deliver", "find"];
+const kind = worldPick(kinds);
+const T = WORLD_SIDE[kind];
+const fill = (s, v) => worldFill(s, v);
+const step = (h.main && h.main.step) || 0;
+let q;
+if (kind === "kill") {
+const mons = [...new Set(a.mons.filter((m) => this.canWalk(a, m.sx, m.sy, p)).map((m) => m.type))];
+if (!mons.length) return null;
+const mt = worldPick(mons), n = 3 + Math.floor(Math.random() * 3);
+const v = { n, what: this.loot.monsters[mt].name + "s" };
+q = { kind, mon: mt, n, title: fill(T.title, v), text: fill(worldPick(T.text), v), reward: { gold: 8 + n * 3, xp: 30 + n * 10 } };
+} else {
+const spot = this.sideSpot(p);
+if (!spot) return null;
+if (kind === "fetch") {
+const [item, n] = worldPick(WORLD_FETCH);
+const v = { n, what: this.loot.items[item].name };
+q = { kind, item, n, mark: spot, title: fill(T.title, v), text: fill(worldPick(T.text), v), reward: { gold: 12 + n * 4, xp: 40 } };
+} else if (kind === "deliver") {
+if (this.freeSlot(h) < 0) { this.game(p, "Your bag is full. No room for the package."); return null; }
+this.give(p, "sus-package", "quest");
+q = { kind, item: "sus-package", n: 1, mark: spot, title: T.title, text: worldPick(T.text), reward: { gold: 18, xp: 40 } };
+} else {
+const v = { what: worldPick(WORLD_FIND_WHAT) };
+q = { kind, mark: spot, title: fill(T.title, v), text: fill(worldPick(T.text), v), reward: { gold: 14, xp: 35 } };
+}
+}
+q.giver = giver;
+q.text = q.text + (step < 2 ? "" : " Herald says: don't screw it up.");
+return this.sideAdd(p, q);
+}
+// A reachable spot 12 to 30 tiles away, so side quests send you exploring.
+sideSpot(p) {
+const a = this.areas.get(p.hero.area);
+const h = p.hero;
+for (let i = 0; i < 6; i++) {
+const s = this.freeNear(a, h.x, h.y, p, 12, 30);
+if (s && this.findPath(a, h.x, h.y, (cx, cy) => cx === s[0] && cy === s[1], s[0], s[1], 8000, p)) return s;
+}
+return null;
+}
+sideHit(p, ev, arg) {
+const h = p.hero;
+if (!h.side || !h.side.length) return;
+for (const q of [...h.side]) {
+if (ev === "kill" && q.kind === "kill" && q.mon === arg) {
+q.have++;
+this.touch(p);
+if (q.have >= q.n) this.sideDone(p, q);
+else this.game(p, `${q.title}: ${q.have}/${q.n}`, "quest");
+} else if (ev === "reach" && q.mark && q.kind !== "find" && worldCheb(h.x, h.y, q.mark[0], q.mark[1]) <= 1) {
+if (q.kind === "fetch" || q.kind === "deliver") {
+const have = h.inv.filter((x) => x === q.item).length;
+if (have < q.n) { if (!q.nag) { q.nag = 1; this.game(p, `You need ${q.n} ${(this.loot.items[q.item] || {}).name || q.item} for this drop.`); } continue; }
+this.take(h, q.item, q.n);
+}
+this.sideDone(p, q);
+} else if (ev === "reach" && q.kind === "find" && !q.thing && q.mark && worldCheb(h.x, h.y, q.mark[0], q.mark[1]) <= 1) {
+this.sideDone(p, q);
+} else if (ev === "find" && q.thing === arg) this.sideDone(p, q);
+}
+}
+sideDone(p, q) {
+const h = p.hero;
+h.side = h.side.filter((x) => x !== q);
+const r = q.reward || {};
+if (r.gold) h.gold += r.gold;
+if (r.xp) this.renown(p, r.xp);
+this.sfx(p, `QUEST DONE! +${r.gold || 0}g`, "mythic");
+this.send(p, { t: "msg", k: "ear", text: worldPick(["Side quest done. Look at you, being useful. Gross.", "Done! Somebody somewhere is mildly less annoyed. That's on you.", "Nice. The pay is garbage, but so is everything here."]) });
+this.touch(p);
+}
+// ---- wandering NPCs ----
+wanderTick(a) {
+for (const n of a.npcs.values()) {
+if (!n.wander) continue;
+if (n.talkUntil && Date.now() < n.talkUntil) continue;
+if (!n.goal || (n.x === n.goal[0] && n.y === n.goal[1]) || Math.random() < 0.02) {
+const s = this.freeNear(a, n.hx, n.hy, null, 0, n.wander);
+n.goal = s || [n.hx, n.hy];
+n.route = this.findPath(a, n.x, n.y, (cx, cy) => cx === n.goal[0] && cy === n.goal[1], n.goal[0], n.goal[1], 1500) || [];
+}
+if (n.route && n.route.length && this.tickN % 2 === 0) {
+const [x, y] = n.route.shift();
+n.x = x; n.y = y;
+this.toArea(a.id, { t: "npcpos", id: n.id, x, y });
+}
+}
+}
+// ---- points of interest ----
+discover(p, o) {
+const h = p.hero;
+if (!h.found) h.found = {};
+if (h.found[o.id]) return false;
+h.found[o.id] = 1;
+const a = this.areas.get(h.area);
+const total = [...a.objs.values()].filter((x) => x.poi).length;
+const n = Object.keys(h.found).length;
+this.renown(p, 25);
+this.sfx(p, `DISCOVERED! ${n}/${total}`, "rare");
+this.touch(p);
+return true;
+}
+usePoi(p, t) {
+const h = p.hero;
+if (t.poi) this.discover(p, t);
+if (t.type === "oracle") {
+if (h.gold < 1) return this.game(p, "The machine wants 1 gold. You have lint. It spits the lint back.");
+h.gold -= 1;
+this.touch(p);
+const line = worldPick(t.fortunes || ["Your future is wet."]);
+if (Math.random() < 0.3) this.give(p, "bread", "oracle");
+return this.send(p, { t: "msg", k: "herald", text: "🔮 " + line });
+}
+if (t.type === "lookout") {
+this.send(p, { t: "lookout", x: t.x, y: t.y });
+return this.game(p, t.text || t.examine);
+}
+if (t.type === "stash") {
+const d = worldToday();
+if (!h.stash || h.stash.d !== d) h.stash = { d, got: {} };
+if (h.stash.got[t.id]) return this.game(p, "Empty. You already robbed it today, you goblin.");
+h.stash.got[t.id] = 1;
+const g = 6 + Math.floor(Math.random() * 10);
+h.gold += g;
+this.touch(p);
+return this.sfx(p, `STASH! +${g}g`, "rare", t.x, t.y);
+}
+if (t.type === "board") {
+this.sideNew(p, t.name);
+return;
+}
+this.game(p, t.text || t.examine || "Huh.");
+}
+
 npcSay(p, npc, text, canned) {
 if (!this.players.has(p.key)) return;
 this.send(p, { t: "npcsay", npc: npc.id, name: npc.name, text, canned: !!canned });

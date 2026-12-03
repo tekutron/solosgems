@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&family=Inter:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="world.css?v=2ce97811">
+<link rel="stylesheet" href="world.css?v=26af588d">
 </head>
 <body>
 <div id="w-root">
@@ -36,11 +36,27 @@
     <a class="w-home" href="/herald" title="Back to the Herald">&larr; Herald</a>
     <span id="w-zone">Gemhollow Undercity</span>
     <span id="w-online"></span>
-    <button type="button" id="w-quality" title="Graphics quality">HQ</button>
-    <button type="button" id="w-crt" title="CRT scanlines on/off">CRT</button>
-    <button type="button" id="w-rain" title="Rain on/off">RAIN</button>
-    <button type="button" id="w-mapbtn" title="World map (M)">MAP</button>
+    <button type="button" id="w-mapbtn" title="World map (M)">&#128506; MAP</button>
+    <button type="button" id="w-snd" title="Sound">&#128266;</button>
+    <button type="button" id="w-gearbtn" title="Settings" aria-label="Settings">&#9881;&#65039;</button>
   </div>
+  <div id="w-settings" hidden>
+    <b>Settings</b>
+    <div class="w-set-row">
+      <button type="button" id="w-quality" title="Graphics quality">HQ</button>
+      <button type="button" id="w-crt" title="CRT scanlines on/off">CRT</button>
+      <button type="button" id="w-rain" title="Rain on/off">RAIN</button>
+      <button type="button" id="w-joybtn" title="On-screen joystick">STICK</button>
+    </div>
+    <label class="w-set-vol">Volume <input type="range" id="w-vol" min="0" max="100" value="35"></label>
+    <button type="button" id="w-tips-again">Show the tips again</button>
+    <p>WASD move &middot; Q/E turn &middot; M map &middot; 1-4 skills &middot; Enter chat</p>
+  </div>
+  <div id="w-track" hidden><i id="w-track-arrow">&#10148;</i><span id="w-track-text"></span><b id="w-track-dist"></b></div>
+  <div id="w-edge" hidden>&#10148;</div>
+  <div id="w-nogo" aria-hidden="true">&#10006; Can't go there</div>
+  <div id="w-tips" hidden></div>
+  <div id="w-joy" hidden><i id="w-joy-knob"></i></div>
   <div id="w-narr" aria-live="polite" hidden></div>
   <div id="w-hover" hidden></div>
   <div id="w-mapbox">
@@ -105,12 +121,15 @@
     </div>
     <nav class="w-tabs" aria-label="Panels">
       <button type="button" data-tab="inv" title="Bag"><span>&#127890;</span><small>Bag</small></button>
+      <button type="button" data-tab="quests" title="Quests"><span>&#128220;</span><small>Quests</small></button>
+    </nav>
+    <button type="button" id="w-more-btn" class="w-morebtn" title="More: gear, skills, tree, ledger"><span>&#9776;</span><small>More</small></button>
+    <div id="w-more" class="w-tabs w-more-pop" hidden>
       <button type="button" data-tab="equip" title="Gear"><span>&#129686;</span><small>Gear</small></button>
       <button type="button" data-tab="skills" title="Skills"><span>&#128202;</span><small>Skills</small></button>
       <button type="button" data-tab="tree" title="Skill tree"><span>&#127795;</span><small>Tree</small></button>
       <button type="button" data-tab="ledger" title="Ledger"><span>&#128214;</span><small>Ledger</small></button>
-      <button type="button" data-tab="quests" title="Quests"><span>&#128220;</span><small>Quests</small></button>
-    </nav>
+    </div>
   </footer>
 
   <section id="w-dlg" hidden>
@@ -177,6 +196,6 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" integrity="sha384-2EpLreWSFuZsk4hcSplXLhlHd/wzvDNF907bTGIXSXM0SlhJNzy4YK0DhBFvkFEs" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" integrity="sha384-I3lsvPeDJYFrEAzn/TA0yhc/SCYKwpyfyq8lKzHYKohu43H9f7xc/Q9ZWgSVUDl3" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" integrity="sha384-aVQ2QnWkoxhOefDB0YZB64OPVzujvccydpcC7UqMDJUK0ChwA382zOHmrWHGDRRa" crossorigin="anonymous"></script>
-<script src="world.js?v=4132453f" defer></script>
+<script src="world.js?v=c84db47d" defer></script>
 </body>
 </html>
