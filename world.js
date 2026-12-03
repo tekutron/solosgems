@@ -2018,6 +2018,19 @@ else if (def.shape === "creep") g = charGroup(sheetFor("mon:" + type, drawCreep,
 else g = charGroup(sheetFor("mon:" + type, drawHuman, { coat: "#3e3456", pants: "#2a2238", skin: col, trim: "#ff3b3b", visor: "#ff3b3b", hood: "#3e3456", ears: true, laptop: true, headScale: 1.15, run: true }), 1.5, 0.32);
 return g;
 }
+// Each kind of customer and supplier gets its own silhouette and palette, so the
+// crowd reads at a glance: hoodie coders, neon ravers, tall grey suits, hunched
+// green ghouls, orange couriers. Shape first, colour second.
+const NPC_LOOK = {
+coder: { o: { coat: "#39415a", pants: "#1c2030", trim: "#22e8ff", visor: "#22e8ff", hood: "#2a3044", hair: null, laptop: true, bulk: 0.95 } },
+raver: { scale: 0.92, o: { coat: "#c21f93", pants: "#3a1050", trim: "#a6ff2e", visor: "#ffd23f", hair: "#a6ff2e", weapon: "#a6ff2e", weaponLen: 0.45, bulk: 0.8 } },
+suit: { h: 1.08, o: { coat: "#3a3a46", pants: "#24242c", trim: "#ffd23f", visor: "#c8d0e0", hair: "#15121e", tie: "#ff3b3b", tall: 1.12, bulk: 1.05 } },
+ghoul: { scale: 0.95, h: 0.92, skin: "#8fae6a", o: { coat: "#4a5226", pants: "#2c2a18", trim: "#a6ff2e", visor: "#a6ff2e", hood: "#3a3f1c", hair: null, bulk: 1.2, tall: 0.85, ears: true } },
+courier: { o: { coat: "#e8651e", pants: "#1e1a2a", trim: "#ffd23f", visor: "#22e8ff", hair: null, hat: "cone", hatCol: "#ffd23f", deck: "#ffd23f", bulk: 1.0 } },
+doc: { o: { coat: "#d8dce8", pants: "#3a3f58", trim: "#3dffb4", visor: "#3dffb4", hair: "#e8e0d0", tie: "#3dffb4", bulk: 0.95 } },
+sparky: { scale: 0.9, h: 0.92, skin: "#8fc46a", o: { coat: "#8a5a20", pants: "#2a2218", trim: "#ffb020", visor: "#ffb020", hair: null, hat: "cone", hatCol: "#ffb020", ears: true, glove: "#ffb020", bulk: 1.15 } },
+intern: { o: { coat: "#e8ecf4", pants: "#2a2e44", trim: "#22e8ff", visor: "#22e8ff", hair: "#15121e", tie: "#22e8ff", laptop: true, bulk: 0.9 } },
+};
 function makeNpc(n) {
 let g, pickH = 1.6, pickW = 0.8;
 const col = n.color || "#9ff3ff";
@@ -2040,8 +2053,11 @@ pickH = 2.2; pickW = 1.6;
 g = charGroup(sheetFor("npc:lich", drawHuman, { coat: "#1a1428", trim: col, skull: true, visor: col, robe: true, tie: col, hat: "top", weapon: col, weaponLen: 1.2, slash: "#e0b0ff" }, 1.3), 2.7, 0.5);
 dyn.floaters.push(g);
 pickH = 2.6;
-} else if (n.look === "citizen") {
-g = charGroup(sheetFor("npc:" + n.id, drawHuman, { coat: shade(col, 0.5), pants: "#221e30", trim: col, visor: col, skin: ["#e8b48a", "#c68a5e", "#8a5a3a"][n.id.length % 3], hair: ["#e8e0d0", "#ff2ec4", "#15121e"][n.id.length % 3], laptop: n.id === "deb", run: true }), 2.0);
+} else if (n.look === "citizen" || NPC_LOOK[n.buyer] || NPC_LOOK[n.supplier]) {
+const L = NPC_LOOK[n.supplier] || NPC_LOOK[n.buyer] || {};
+const skin = L.skin || ["#e8b48a", "#c68a5e", "#8a5a3a", "#f0c8a0"][n.id.length % 4];
+const o = Object.assign({ coat: shade(col, 0.5), pants: "#221e30", trim: col, visor: col, skin, hair: ["#e8e0d0", "#ff2ec4", "#15121e"][n.id.length % 3], run: true }, L.o);
+g = charGroup(sheetFor("npc:" + n.id, drawHuman, o, L.scale || 1), 2.0 * (L.h || 1));
 } else {
 g = charGroup(sheetFor("npc:" + n.id, drawHuman, { coat: "#4a3a2a", pants: "#2a2218", trim: "#3dffb4", skin: "#8fc46a", ears: true, visor: "#3dffb4", hood: null, hat: null }, 0.9), 1.85);
 }
@@ -3786,7 +3802,7 @@ case "bstart": startBattleUi(m); return;
 case "bturn": onBTurn(m); return;
 case "bend": onBEnd(m); return;
 case "bz":
-if (hero && hero.biz) { hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
+if (hero && hero.biz) { hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; if (hero.biz.lab) { const was = hero.biz.lab.cur + "|" + (hero.biz.lab.why || ""); if (m.lab) Object.assign(hero.biz.lab, m.lab); else { hero.biz.lab.cur = ""; hero.biz.lab.why = ""; } labTick(was !== hero.biz.lab.cur + "|" + (hero.biz.lab.why || "")); } renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
 return;
 case "want":
 if (m.p) WANTS[m.id] = [m.p, m.n]; else delete WANTS[m.id];
@@ -3815,6 +3831,7 @@ gPuff(px, py, m.op === "del" ? "#888" : "#ffd23f", 14, 0.6);
 if (m.op === "place") { snd.poof(); GS.sel = m.k === "rack" ? null : GS.sel; chatter(GRID && !GRID.items.some((i) => i.k === "rack") && m.k === "rack" ? "firstRack" : "build", m.k === "rack" ? 0.8 : 0.25); }
 return;
 }
+case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.does} +${money(m.reward)}, rent now ×${m.serve}.`); snd.chime(); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
 case "online": chatter(bizOf() && bizOf().ms && bizOf().ms.online ? "rackOnline" : "firstOnline", 1, true); burst2("COMPUTE ONLINE!"); return;
 case "patrol": chatter("patrol", 1, true); shakeCam(0.25); snd.hit(true); return;
 case "busted": chatter("busted", 1, true); showToast(`BUSTED: -${money(m.cash)}, -${m.units} units`); return;
@@ -3990,6 +4007,8 @@ const box = $("#w-biz");
 box.classList.toggle("warm", heat >= H.drone * 0.6 && heat < H.drone);
 box.classList.toggle("hot", heat >= H.drone);
 box.classList.toggle("online", (b.flops || 0) > 0);
+const lab = b.lab && b.lab.cur, ab = $("#w-b-ai");
+if (ab) { ab.hidden = !lab; if (lab) { ab.textContent = `🧪 ${Math.round((b.lab.frac || 0) * 100)}%`; ab.title = b.lab.why ? `Training paused: ${b.lab.why}` : "Your AI is training. Open Phone > AI."; ab.classList.toggle("bad", !!b.lab.why); } }
 if (heat >= H.drone && lastHeat < H.drone) chatter("heatHigh", 1, true);
 else if (heat < 20 && lastHeat >= 35) chatter("heatLow", 0.7);
 lastHeat = heat;
@@ -4005,6 +4024,92 @@ if (b.tut >= T.length) return null;
 const d = el("div", "w-ph-tut");
 d.innerHTML = `<small>Getting started · step ${b.tut + 1} of ${T.length}</small><b>${esc(T[b.tut].goal)}</b><div class="w-ph-steps">${T.map((t, i) => `<i class="${i < b.tut ? "done" : i === b.tut ? "now" : ""}" title="${esc(t.goal)}"></i>`).join("")}</div>`;
 return d;
+}
+// ---------- the Lab: real AI history, trained on your rig ----------
+function fmtN(n) { return n >= 1e12 ? +(n / 1e12).toFixed(1) + "T" : n >= 1e9 ? +(n / 1e9).toFixed(1) + "B" : n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e3 ? +(n / 1e3).toFixed(1) + "K" : String(n); }
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+function fmtSci(n) { const e = Math.floor(Math.log10(n)); const m = n / Math.pow(10, e); return `${+m.toFixed(1)}×10${String(e).split("").map((c) => SUP[+c]).join("")}`; }
+function fmtDur(s) { if (!isFinite(s)) return "never"; if (s < 90) return Math.round(s) + " s"; if (s < 5400) return Math.round(s / 60) + " min"; if (s < 172800) return +(s / 3600).toFixed(1) + " h"; if (s < 3e7) return Math.round(s / 86400) + " days"; return fmtN(Math.round(s / 3.15e7)) + " years"; }
+function fmtW(units) { const w = Math.round(units * 100); return w >= 1000 ? +(w / 1000).toFixed(1) + " kW" : w + " W"; }
+function labNeedGb(m) { return Math.round((m.params * (ECON.lab.bytesPerParam || 16)) / 1e9 * 100) / 100; }
+function labSecs(m, L) { const rate = (L.eflops || 0) * 1e12 * (ECON.sim.warp || 3600); return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity; }
+// Every tick: nudge the progress bar in place (a full re-render would eat what you're typing).
+function labTick(changed) {
+if (activeTab !== "phone" || phTab !== "ai") return;
+if (changed) return renderPhone();
+const L = bizOf() && bizOf().lab, bar = document.querySelector(".w-lab-run .w-lab-bar");
+if (!L || !bar) return;
+const pc = Math.round((L.frac || 0) * 100);
+bar.querySelector("i").style.width = pc + "%";
+bar.querySelector("span").textContent = pc + "%";
+}
+function renderLab(box, b) {
+const L = Object.assign({ got: [], cur: "", frac: 0, eflops: 0, peak: 0, vram: 0, serve: 1 }, b.lab || {});
+const M = (ECON.lab && ECON.lab.models) || [];
+const best = M.find((m) => m.id === L.best);
+if (!b.ai) {
+const f = el("form", "w-ph-ai");
+f.innerHTML = `<p class="w-note">${b.flops > 0 ? "Your rig is thinking. Name the thing before it names itself." : "Your AI lives on your rig. Name it now; it starts talking once a rack is online."}</p><input maxlength="16" placeholder="Name your AI" aria-label="AI name"><button class="w-btn" type="submit">Boot it</button>`;
+f.onsubmit = (e) => { e.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
+box.appendChild(f);
+}
+const head = el("div", "w-ph-aihead");
+const mfu = L.peak > 0 ? Math.round((L.eflops / L.peak) * 100) : 0;
+head.innerHTML = `<span class="bot">🤖</span><div><b>${esc(b.ai || "Unnamed AI")}</b> <span class="w-lab-brain">${best ? `${esc(best.name)} · ${best.year}` : "random weights"}</span><small>${L.peak > 0 ? `${L.peak} TFLOPS peak × ${mfu}% MFU = <b>${L.eflops} TF useful</b> · ${L.vram} GB VRAM` : "Offline: get a rack online in your garage."}</small><small>${L.cur ? "Rig busy training: rent paused" : `Renting compute: ${money(b.cashMin || 0)}/min${L.serve > 1 ? ` (×${L.serve} for serving ${esc(best.name)})` : ""}`}</small></div>`;
+box.appendChild(head);
+if (L.cur) {
+const m = M.find((x) => x.id === L.cur);
+if (m) {
+const secs = labSecs(m, L), left = secs * (1 - (L.frac || 0));
+const run = el("div", "w-lab-run");
+run.innerHTML = `<b>Training ${esc(m.name)} (${m.year})</b><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">Paused: ${esc(L.why)}</span>` : `About ${fmtDur(left)} left at ${L.eflops} useful TF.`} ${esc(m.data)}.</small>`;
+const st = el("button", "w-btn sm warn", "Stop");
+st.type = "button";
+st.title = "Stop training (progress is lost) and go back to renting";
+st.onclick = () => send({ t: "ai", op: "stop" });
+run.appendChild(st);
+box.appendChild(run);
+}
+}
+box.appendChild(el("div", "w-q-head", "The Lab: train your way through AI history"));
+const nextIdx = M.findIndex((m) => !L.got.includes(m.id));
+M.forEach((m, i) => {
+const done = L.got.includes(m.id), isNext = i === nextIdx, cur = L.cur === m.id;
+const need = labNeedGb(m), secs = labSecs(m, L);
+const card = el("div", "w-lab-m" + (done ? " done" : isNext ? " next" : " later") + (cur ? " cur" : ""));
+const meta = `${fmtN(m.params)} params · ${fmtSci(m.flop)} FLOPs · ${need < 1 ? "<1" : need} GB VRAM`;
+if (done) { card.innerHTML = `<b>✓ ${esc(m.name)} <em>${m.year}</em></b><small>${esc(m.does)} Serves at ×${m.serve}.</small>`; box.appendChild(card); return; }
+card.innerHTML = `<b>${isNext ? "▶" : "🔒"} ${esc(m.name)} <em>${m.year} · ${esc(m.who)}</em></b><small>${meta}</small><small>${esc(m.does)}</small>${isNext ? `<small class="w-lab-fact">${esc(m.fact)}</small>` : ""}<small>${L.eflops > 0 ? `On your rig: <b>${fmtDur(secs)}</b>` : "Needs a rack online"}${L.vram < need ? ` · <span class="bad">needs ${need} GB VRAM, you have ${L.vram}</span>` : ""} · reward ${money(m.reward)}, then ×${m.serve} rent</small>`;
+if (isNext && !cur) {
+const bt = el("button", "w-btn sm", "Train");
+bt.type = "button";
+bt.disabled = !!L.cur || !(L.eflops > 0) || L.vram < need;
+bt.title = bt.disabled ? (L.cur ? "Already training" : !(L.eflops > 0) ? "Get a rack online first" : `Needs ${need} GB VRAM`) : `Train ${m.name}. Rent pauses while it trains.`;
+bt.onclick = () => send({ t: "ai", op: "train", id: m.id });
+card.appendChild(bt);
+}
+box.appendChild(card);
+});
+const how = el("details", "w-lab-how");
+how.innerHTML = `<summary>How the Lab works (the real math)</summary><ul><li><b>Training compute ≈ 6 × parameters × training tokens.</b> That's the rule labs use to budget runs. The FLOP counts above are the real published or estimated numbers.</li><li><b>VRAM ≈ 16 bytes per parameter</b> to train with the Adam optimizer in mixed precision (weights, gradients and optimizer state). That's why GPT-2 wants 24 GB and GPT-3 wants about 35 A100s.</li><li><b>MFU</b> (model FLOPs utilization) is the share of peak FLOPS you actually use. Real runs hit 30–55%. A slow CPU, little RAM or a floppy drive starves the GPU.</li><li><b>Chatbots are memory-bound:</b> each new token reads every weight once, so tokens/sec ≈ memory bandwidth ÷ model size in bytes.</li><li>Lab time is a montage: 1 real second = ${Math.round((ECON.sim.warp || 3600) / 3600)} hour of rig time.</li></ul>`;
+box.appendChild(how);
+if (!b.ai) return;
+box.appendChild(el("div", "w-q-head", `Talk to ${b.ai}`));
+const lg = el("div", "w-ph-ailog");
+for (const l of aiLog.slice(-6)) lg.appendChild(el("p", l.me ? "me" : "", (l.me ? "You: " : "") + l.text));
+if (!aiLog.length) lg.appendChild(el("p", "", best ? `Say hi. It thinks like a ${best.name} now.` : "Say hi. It's untrained random weights, so expect gibberish."));
+box.appendChild(lg);
+const f = el("form", "w-ph-ai");
+f.innerHTML = `<input maxlength="200" placeholder="Talk to ${esc(b.ai)}..." aria-label="Message your AI" enterkeyhint="send"><button class="w-btn" type="submit">Send</button>`;
+f.onsubmit = (e) => { e.preventDefault(); const i = f.querySelector("input"); const v = i.value.trim(); if (!v) return; aiLog.push({ me: 1, text: v }); send({ t: "ai", op: "say", text: v }); i.value = ""; renderPhone(); };
+box.appendChild(f);
+const rn = el("details", "w-ph-rename");
+rn.innerHTML = `<summary>Rename</summary>`;
+const rf = el("form", "w-ph-ai");
+rf.innerHTML = `<input maxlength="16" placeholder="New name"><button class="w-btn" type="submit">Rename</button>`;
+rf.onsubmit = (e) => { e.preventDefault(); const v = rf.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
+rn.appendChild(rf);
+box.appendChild(rn);
 }
 function renderPhone() {
 document.querySelectorAll("#w-ph-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.ph === phTab));
@@ -4058,36 +4163,13 @@ for (const [id, n] of parts.sort((u, v) => slots.indexOf((ECON.parts[u[0]] || {}
 const pt = ECON.parts[id];
 if (!pt) continue;
 const c = el("span", "w-chip r-" + pt.rarity);
-c.innerHTML = `${pt.icon} ${esc(pt.name)}${n > 1 ? ` ×${n}` : ""}<small>${pt.slot.toUpperCase()}${pt.flops ? ` · ${pt.flops} TF` : ""}</small>`;
+c.innerHTML = `${pt.icon} ${esc(pt.name)}${n > 1 ? ` ×${n}` : ""}<small>${pt.slot.toUpperCase()}${pt.flops ? ` · ${pt.flops} TF` : ""}${pt.vram ? ` · ${pt.vram} GB` : ""}${pt.w ? ` · ${pt.w} W` : ""}</small>`;
+c.title = (pt.spec ? pt.spec + ". " : "") + (pt.fact || "");
 wrap.appendChild(c);
 }
 box.appendChild(wrap);
 } else if (phTab === "ai") {
-if (!b.ai) {
-const f = el("form", "w-ph-ai");
-f.innerHTML = `<p class="w-note">${b.flops > 0 ? "Your rig is thinking. Name the thing before it names itself." : "Your AI lives on your rig. Name it now; it starts talking once a rack is online."}</p><input maxlength="16" placeholder="Name your AI" aria-label="AI name"><button class="w-btn" type="submit">Boot it</button>`;
-f.onsubmit = (e) => { e.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
-box.appendChild(f);
-} else {
-const head = el("div", "w-ph-aihead");
-head.innerHTML = `<span class="bot">🤖</span><div><b>${esc(b.ai)}</b><small>${b.flops > 0 ? `${b.flops} TF online · ${b.racks} rack${b.racks === 1 ? "" : "s"}` : "offline (no compute)"} · skills arrive in stage 2</small></div>`;
-box.appendChild(head);
-const lg = el("div", "w-ph-ailog");
-for (const l of aiLog.slice(-8)) lg.appendChild(el("p", l.me ? "me" : "", (l.me ? "You: " : "") + l.text));
-if (!aiLog.length) lg.appendChild(el("p", "", "Say hi. It's needy."));
-box.appendChild(lg);
-const f = el("form", "w-ph-ai");
-f.innerHTML = `<input maxlength="200" placeholder="Talk to ${esc(b.ai)}..." aria-label="Message your AI" enterkeyhint="send"><button class="w-btn" type="submit">Send</button>`;
-f.onsubmit = (e) => { e.preventDefault(); const i = f.querySelector("input"); const v = i.value.trim(); if (!v) return; aiLog.push({ me: 1, text: v }); send({ t: "ai", op: "say", text: v }); i.value = ""; renderPhone(); };
-box.appendChild(f);
-const rn = el("details", "w-ph-rename");
-rn.innerHTML = `<summary>Rename</summary>`;
-const rf = el("form", "w-ph-ai");
-rf.innerHTML = `<input maxlength="16" placeholder="New name"><button class="w-btn" type="submit">Rename</button>`;
-rf.onsubmit = (e) => { e.preventDefault(); const v = rf.querySelector("input").value.trim(); if (v) send({ t: "ai", op: "name", name: v }); };
-rn.appendChild(rf);
-box.appendChild(rn);
-}
+renderLab(box, b);
 } else {
 box.appendChild(el("div", "w-q-head", "Street news"));
 if (!NEWS.length) box.appendChild(el("p", "w-note", "Quiet out there. The Herald stirs up trouble every few minutes."));
@@ -4120,7 +4202,7 @@ const row = el("div", "w-shop-row");
 const ic = el("span", "w-slot" + (r.rarity ? " r-" + r.rarity : ""), r.icon);
 row.appendChild(ic);
 const info = el("div");
-info.innerHTML = `<b>${esc(r.name)}</b> <span class="w-price">${money(r.price)}</span><small>${esc(r.desc || "")}${r.q ? ` · quality ${r.q}` : ""}${r.lock ? ` · needs Hustle ${r.lock}` : ""}</small>`;
+info.innerHTML = `<b>${esc(r.name)}</b> <span class="w-price">${money(r.price)}</span><small>${esc(r.desc || "")}${r.q ? ` · quality ${r.q}` : ""}${r.lock ? ` · needs Hustle ${r.lock}` : ""}</small>${r.fact ? `<small class="w-fact">${esc(r.fact)}</small>` : ""}`;
 row.appendChild(info);
 for (const n of r.kind === "part" ? [1] : [1, 5]) {
 const bt = el("button", "w-btn sm", n === 1 ? "Buy" : "×5");
@@ -4242,18 +4324,19 @@ $("#w-g-title").textContent = GRID.name;
 $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`;
 const S = ECON.sim;
 const chips = [];
-chips.push(`<span class="${c.draw > c.supply ? "bad" : ""}" title="Power draw / supply">⚡ ${c.draw}/${c.supply} kW</span>`);
+chips.push(`<span class="${c.draw > c.supply ? "bad" : ""}" title="Power draw / supply. Every watt drawn also becomes heat.">⚡ ${fmtW(c.draw)} / ${fmtW(c.supply)}</span>`);
 if (c.cap) chips.push(`<span title="Battery">🔋 ${c.bat}/${c.cap}</span>`);
 chips.push(`<span class="${c.noise > S.noiseFree ? "warn" : ""}" title="Noise above ${S.noiseFree} raises your Heat">🔊 ${c.noise}</span>`);
-chips.push(`<span class="${c.flops > 0 ? "good" : ""}" title="Compute online">🧠 ${c.flops} TF</span>`);
-chips.push(`<span title="Your rig rents its compute to shady clients">💵 +${money(c.cashMin)}/min</span>`);
+chips.push(`<span class="${c.flops > 0 ? "good" : ""}" title="Peak AI TFLOPS online / useful TFLOPS after MFU">🧠 ${c.flops} TF${c.eflops != null ? ` · ${c.eflops} useful` : ""}</span>`);
+if (c.vram != null) chips.push(`<span title="GPU memory across online racks. Training needs about 16 bytes per parameter.">🧮 ${c.vram} GB VRAM</span>`);
+chips.push(c.training ? `<span class="warn" title="The rig is training a model in the Lab, so it isn't renting">🧪 training</span>` : `<span title="Online GPUs rent at real cloud prices per GPU-hour (×60 in the Undercity), times your best model's serve bonus">💵 +${money(c.cashMin)}/min</span>`);
 if (c.steal) chips.push(`<span class="warn" title="Grid taps steal power and slowly raise Heat">🪝 stealing</span>`);
 if (c.night) chips.push(`<span title="Solar makes nothing at night">🌙 night</span>`);
 $("#w-g-stats").innerHTML = chips.join("");
 const bt = $("#w-g-bott");
 const racks = GRID.items.filter((i) => i.k === "rack");
 bt.className = "w-g-bott " + (c.bott ? "bad" : "good");
-bt.textContent = c.bott ? "⚠ Bottleneck: " + c.bott : `✓ ${c.online}/${racks.length} racks online. More racks = more compute = more cash.`;
+bt.textContent = c.bott ? "⚠ Bottleneck: " + c.bott : `✓ ${c.online}/${racks.length} racks online. Better GPUs rent for more; train models in Phone > AI to serve them for more still.`;
 // info panel: selected placed item, or the palette item, or a hint
 const info = $("#w-g-info");
 info.textContent = "";
@@ -4263,7 +4346,7 @@ const d = ECON.grid[it.k];
 const st = c.st[it.id];
 const p = el("div", "w-g-desc");
 if (it.k === "rack") {
-p.innerHTML = `<b>${d.icon} Rack #${it.id}</b> ${it.flops} TF max · ${it.power} kW · heat ${it.heat}${st ? ` · <span class="${st.temp > S.throttle ? "bad" : ""}">${st.temp}°C</span> · ${st.on ? `<span class="good">ONLINE ${st.f} TF</span>` : `<span class="bad">OFFLINE</span>`}` : ""}<small>${(it.parts || []).map((id) => ECON.parts[id] ? ECON.parts[id].icon + " " + ECON.parts[id].name : id).join(" · ")}</small>${st && st.iss.length ? `<small class="bad">${st.iss.join(" · ")}</small>` : ""}`;
+p.innerHTML = `<b>${d.icon} Rack #${it.id}</b> ${it.flops} TFLOPS peak${it.mfu ? ` · ${Math.round(it.mfu * 100)}% MFU` : ""}${it.vram ? ` · ${it.vram} GB VRAM` : ""} · ${it.watts ? it.watts + " W" : fmtW(it.power)}${it.rent ? ` · rents ${money(it.rent * (ECON.sim.rentMult || 60))}/min` : ""}${st ? ` · <span class="${st.temp > S.throttle ? "bad" : ""}">${st.temp}°C</span> · ${st.on ? `<span class="good">ONLINE ${st.f} TF</span>` : `<span class="bad">OFFLINE</span>`}` : ""}<small>${(it.parts || []).map((id) => ECON.parts[id] ? `${ECON.parts[id].icon} ${esc(ECON.parts[id].spec || ECON.parts[id].name)}` : id).join(" · ")}</small>${st && st.iss.length ? `<small class="bad">${st.iss.join(" · ")}</small>` : ""}`;
 } else {
 p.innerHTML = `<b>${d.icon} ${esc(d.name)}</b><small>${esc(d.desc)}</small>`;
 }
@@ -5126,7 +5209,8 @@ const cols = ["#22e8ff", "#ff2ec4", "#a6ff2e", "#ffd23f", "#b44dff", "#ff8a3c"];
 for (let i = 0; i < 16; i++) {
 const r = roads[i % roads.length];
 const pts = catmull(r.pts, 10);
-const o = { coat: shade(cols[i % cols.length], 0.45), pants: "#1e1a2a", trim: cols[(i + 2) % cols.length], visor: cols[(i + 3) % cols.length], skin: ["#e8b48a", "#c68a5e", "#8a5a3a", "#f0c8a0"][i % 4], hair: ["#15121e", "#e8e0d0", "#ff2ec4", null][i % 4], hood: i % 3 === 0 ? shade(cols[i % cols.length], 0.4) : null, run: true };
+// background crowd: muted coats, no glowing visors, so the people you can deal with pop
+const o = { coat: shade(cols[i % cols.length], 0.28), pants: "#18151f", trim: shade(cols[(i + 2) % cols.length], 0.55), visor: null, skin: ["#e8b48a", "#c68a5e", "#8a5a3a", "#f0c8a0"][i % 4], hair: ["#15121e", "#5a5060", "#3a2a2a", null][i % 4], hood: i % 3 === 0 ? shade(cols[i % cols.length], 0.25) : null, bulk: [0.9, 1, 1.1, 0.95][i % 4], run: true };
 const g = charGroup(sheetFor("ped:" + i, drawHuman, o, 0.9), 1.8, 0.28);
 scene.add(g);
 peds.push({ g, pts, u: Math.random() * (pts.length - 1), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.8, side: (Math.random() - 0.5) * r.w * 0.6, seed: Math.random() * 9 });
@@ -5217,7 +5301,7 @@ $("#w-title").textContent = GAME_NAME;
 const nameIn = $("#w-start-name");
 nameIn.value = store.get(NAME_KEY) || "";
 try {
-const [map, loot, econ] = await Promise.all([fetch("/data/world-map.json").then((r) => r.json()), fetch("/data/world-loot.json").then((r) => r.json()), fetch("/data/world-econ.json").then((r) => r.json())]);
+const [map, loot, econ] = await Promise.all([fetch("/data/world-map.json", { cache: "no-cache" }).then((r) => r.json()), fetch("/data/world-loot.json", { cache: "no-cache" }).then((r) => r.json()), fetch("/data/world-econ.json", { cache: "no-cache" }).then((r) => r.json())]);
 MAP = map;
 LOOT = loot;
 ECON = econ;

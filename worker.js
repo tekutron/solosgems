@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v6)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v7)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -5969,6 +5969,8 @@ const b = h.biz;
 for (const k of ["stash", "fill", "parts", "loyal", "ms", "scav"]) if (!b[k] || typeof b[k] !== "object" || Array.isArray(b[k])) b[k] = {};
 if (!b.grid || !Array.isArray(b.grid.items)) b.grid = { loc: "garage", items: [], bat: 0, n: 0 };
 if (!b.ai || typeof b.ai !== "object") b.ai = { name: "" };
+if (!b.lab || typeof b.lab !== "object") b.lab = { cur: "", frac: 0, got: {} };
+if (!b.lab.got || typeof b.lab.got !== "object") b.lab.got = {};
 for (const k of ["heat", "flops", "compute", "earned", "cashFrac", "deals", "busts", "scavs"]) if (!(b[k] >= 0)) b[k] = 0;
 if (!b.last) b.last = Date.now();
 return b;
@@ -5978,11 +5980,11 @@ const b = h.biz || {};
 const E = this.econ;
 const calc = this.gridCalc(b);
 const racks = b.grid.items.filter((i) => i.k === "rack");
-return { stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.busts, heat: Math.round(b.heat), flops: Math.round(calc.flops * 10) / 10, racks: racks.length, online: calc.online, bott: calc.bott, ai: b.ai.name || "", ms: b.ms, tut: this.tutStep(b), compute: Math.round(b.compute), earned: Math.round(b.earned), cashMin: Math.round(calc.flops * (E.sim.cashPerTf / E.sim.secs) * 60 * 10) / 10, loc: b.grid.loc, loyal: b.loyal };
+return { stash: b.stash, fill: b.fill, parts: b.parts, deals: b.deals, busts: b.busts, heat: Math.round(b.heat), flops: Math.round(calc.flops * 10) / 10, racks: racks.length, online: calc.online, bott: calc.bott, ai: b.ai.name || "", ms: b.ms, tut: this.tutStep(b), compute: Math.round(b.compute), earned: Math.round(b.earned), cashMin: this.cashMin(b, calc), loc: b.grid.loc, loyal: b.loyal, lab: this.labPriv(b, calc) };
 }
 bzMsg(p) {
 const b = p.hero.biz;
-return { t: "bz", heat: Math.round(b.heat * 10) / 10, flops: Math.round((b.flops || 0) * 10) / 10, cash: p.hero.gold };
+return { t: "bz", heat: Math.round(b.heat * 10) / 10, flops: Math.round((b.flops || 0) * 10) / 10, cash: p.hero.gold, lab: b.lab && b.lab.cur ? { cur: b.lab.cur, frac: Math.round((b.lab.frac || 0) * 1000) / 1000, why: b.lab.why || "" } : null };
 }
 distAt(h) {
 const a = this.areas.get(h.area);
@@ -6093,7 +6095,7 @@ text += ` Yours is cut to hell (quality ${Math.round(st.q)}). I want ${arch.minQ
 const n = Math.min(st.n, w.n);
 p.deal = { npc: npc.id, p: w.p, n, price, hag: 0 };
 opts.push({ id: "sell", label: `Sell ${n} for $${price * n}` });
-opts.push({ id: "haggle", label: "Push for more (d20)" });
+opts.push({ id: "haggle", label: "Push for more (risky)" });
 }
 }
 opts.push({ id: "job", label: "Got any work?" });
@@ -6115,19 +6117,19 @@ const d = worldD20();
 const tot = d + bonus;
 const ok = d === 20 || (d !== 1 && tot >= arch.dc);
 dl.hag = 1;
-const roll = `d20 ${d} +${bonus} = ${tot} vs DC ${arch.dc}`;
+const roll = `Hustle roll ${d}${bonus ? ` +${bonus}` : ""} = ${tot}, needed ${arch.dc}`;
 this.send(p, { t: "roll", text: "Haggle: " + roll, ok, d });
 if (ok) {
 dl.price = Math.round(dl.price * (d === 20 ? 1.5 : 1.3));
 this.xp(p, "hustle", 12);
-this.send(p, { t: "msg", k: "ear", text: d === 20 ? "Nat 20 haggle. They're paying extra AND thanking you. Disgusting. I love it." : worldPick(["They caved. Look at you, a little capitalist.", "Price up. Your mother would be proud. Or arrested."]) });
+this.send(p, { t: "msg", k: "ear", text: d === 20 ? "Perfect roll. They're paying extra AND thanking you. Disgusting. I love it." : worldPick(["They caved. Look at you, a little capitalist.", "Price up. Your mother would be proud. Or arrested."]) });
 return this.sell(p, npc, `${roll}. "Fine, FINE." `);
 }
 if (d === 1) {
 npc.coolUntil = Date.now() + 60000;
 p.deal = null;
 this.addHeat(p, 6, "a spooked customer");
-this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: "", text: `${roll}. Natural 1. "Are you a cop? You talk like a cop." They bolt and tell everyone.`, opts: [{ id: "bye", label: "Well, shit" }] });
+this.send(p, { t: "dlg", npc: npc.id, name: npc.name, img: "", text: `${roll}. Worst possible roll. "Are you a cop? You talk like a cop." They bolt and tell everyone.`, opts: [{ id: "bye", label: "Well, shit" }] });
 return;
 }
 dl.price = Math.max(1, Math.round(dl.price * 0.85));
@@ -6185,7 +6187,7 @@ else if (f) rows.push({ id, kind: "fill", price, name: f.name, icon: f.icon, des
 }
 for (const [id, price] of Object.entries(sup.parts || {})) {
 const pt = E.parts[id];
-if (pt) rows.push({ id, kind: "part", price, name: pt.name, icon: pt.icon, desc: `${pt.slot.toUpperCase()} · ${pt.rarity}${pt.flops ? ` · ${pt.flops} TF` : ""}`, rarity: pt.rarity });
+if (pt) rows.push({ id, kind: "part", price, name: pt.name, icon: pt.icon, desc: this.partLine(pt), rarity: pt.rarity, fact: pt.fact || "" });
 }
 this.send(p, { t: "supply", npc: npc.id, name: sup.name, pitch: sup.pitch, rows });
 }
@@ -6298,6 +6300,32 @@ this.touch(p);
 gridLoc(b) {
 return this.econ.locations.find((l) => l.id === b.grid.loc) || this.econ.locations[0];
 }
+// One honest line about a part: what it really is and its real numbers.
+partLine(pt) {
+const bits = [pt.slot.toUpperCase(), pt.rarity];
+if (pt.spec) bits.push(pt.spec);
+if (pt.flops) bits.push(`${pt.flops} TFLOPS`);
+if (pt.vram) bits.push(`${pt.vram} GB VRAM`);
+if (pt.w) bits.push(`${pt.w} W`);
+if (pt.eff) bits.push(`${Math.round(pt.eff * 100)}% efficient`);
+return bits.join(" · ");
+}
+// A rack's real numbers come from its parts every time, so old racks pick up
+// new specs. Power and heat are in units of 100 W; heat equals power because
+// every watt a computer draws ends up as heat.
+rackStats(r) {
+const E = this.econ;
+let tf = 0, w = (E.rack && E.rack.baseW) || 60, vram = 0, rent = 0, feed = 0, eff = 0.75, bw = 0;
+for (const pid of r.parts || []) {
+const pt = E.parts[pid];
+if (!pt) continue;
+tf += pt.flops || 0; w += pt.w || 0; vram += pt.vram || 0; rent += pt.rent || 0; feed += pt.feed || 0;
+if (pt.eff) eff = pt.eff;
+if (pt.bw) bw = Math.max(bw, pt.bw);
+}
+const power = Math.max(0.5, Math.round((w / eff) / 10) / 10);
+return { tf: Math.round(tf * 10) / 10, power, heat: power, vram, rent, mfu: Math.max(0.15, Math.min(0.55, 0.3 + feed)), bw, watts: Math.round(w / eff) };
+}
 gridCalc(b) {
 const E = this.econ, G = E.grid, S = E.sim;
 const items = (b.grid && b.grid.items) || [];
@@ -6319,7 +6347,8 @@ if (it.k === "switch") switches.push(it);
 }
 const netOf = (r) => switches.some((s) => worldCheb(r.x, r.y, s.x, s.y) <= G.switch.range);
 // a rack draws power only when it has network (otherwise it idles dark)
-for (const r of racks) if (!r.dead && netOf(r)) draw += r.power;
+const RS = new Map(racks.map((r) => [r.id, this.rackStats(r)]));
+for (const r of racks) if (!r.dead && netOf(r)) draw += RS.get(r.id).power;
 const cap = batN * ((G.battery && G.battery.store) || 0);
 const bat = Math.min(cap, b.grid.bat || 0);
 let pf = 1, batUse = 0;
@@ -6333,14 +6362,15 @@ const d = G[c.k];
 const cov = racks.filter((r) => !r.dead && worldCheb(r.x, r.y, c.x, c.y) <= d.range);
 for (const r of cov) coolOf.set(r.id, (coolOf.get(r.id) || 0) + (d.cool / cov.length) * pf);
 }
-let flops = 0, online = 0;
+let flops = 0, online = 0, vram = 0, rent = 0, eflops = 0;
 const st = {};
 const issues = [];
 for (const r of racks) {
 const net = netOf(r);
 const cool = coolOf.get(r.id) || 0;
 const run = !r.dead && net && pf > 0;
-const hin = run ? r.heat * pf : 0;
+const rs = RS.get(r.id);
+const hin = run ? rs.heat * pf : 0;
 const temp = Math.round(S.ambient + hin + Math.max(0, hin - cool) * 9);
 const thr = temp > S.throttle ? Math.max(0.15, 1 - (temp - S.throttle) / 18) : 1;
 const iss = [];
@@ -6352,8 +6382,8 @@ if (cool <= 0) iss.push("NO COOLING");
 if (temp > S.throttle) iss.push("HOT");
 }
 const on = run && cool > 0;
-const f = on ? r.flops * pf * thr : 0;
-if (on) online++;
+const f = on ? rs.tf * pf * thr : 0;
+if (on) { online++; vram += rs.vram; rent += rs.rent * pf * thr; eflops += f * rs.mfu; }
 flops += f;
 st[r.id] = { temp, on, f: Math.round(f * 10) / 10, iss, hp: r.hp };
 for (const i of iss) issues.push([i, r]);
@@ -6365,13 +6395,94 @@ let bott = "";
 for (const o of order) if (issues.some((x) => x[0] === o)) { bott = tips[o]; break; }
 if (!bott && !racks.length) bott = "no racks yet: build one from 5 parts";
 if (!bott && noiseNet > S.noiseFree) bott = `noise ${noiseNet} is raising your Heat: add Egg-Crate Foam`;
-return { supply, draw, pf, cap, bat, batUse, noise: noiseNet, steal, flops, online, st, bott, night };
+return { supply, draw, pf, cap, bat, batUse, noise: noiseNet, steal, flops, online, st, bott, night, vram, rent, eflops, RS };
 }
 gridMsg(p) {
 const b = p.hero.biz;
 const loc = this.gridLoc(b);
 const c = this.gridCalc(b);
-return { t: "grid", loc: loc.id, name: loc.name, w: loc.w, h: loc.h, items: b.grid.items.map((i) => ({ id: i.id, k: i.k, x: i.x, y: i.y, parts: i.parts, flops: i.flops, power: i.power, heat: i.heat, hp: i.hp, dead: !!i.dead })), calc: { supply: c.supply, draw: Math.round(c.draw * 10) / 10, pf: Math.round(c.pf * 100) / 100, cap: c.cap, bat: Math.round(b.grid.bat || 0), noise: c.noise, flops: Math.round(c.flops * 10) / 10, online: c.online, st: c.st, bott: c.bott, night: c.night, steal: c.steal, cashMin: Math.round(c.flops * (this.econ.sim.cashPerTf / this.econ.sim.secs) * 60 * 10) / 10 } };
+return { t: "grid", loc: loc.id, name: loc.name, w: loc.w, h: loc.h, items: b.grid.items.map((i) => { const rs = i.k === "rack" ? c.RS.get(i.id) : null; return { id: i.id, k: i.k, x: i.x, y: i.y, parts: i.parts, flops: rs ? rs.tf : i.flops, power: rs ? rs.power : i.power, heat: rs ? rs.heat : i.heat, mfu: rs ? rs.mfu : undefined, vram: rs ? rs.vram : undefined, rent: rs ? rs.rent : undefined, watts: rs ? rs.watts : undefined, hp: i.hp, dead: !!i.dead }; }), calc: { supply: c.supply, draw: Math.round(c.draw * 10) / 10, pf: Math.round(c.pf * 100) / 100, cap: c.cap, bat: Math.round(b.grid.bat || 0), noise: c.noise, flops: Math.round(c.flops * 10) / 10, eflops: Math.round(c.eflops * 10) / 10, vram: c.vram, online: c.online, st: c.st, bott: c.bott, night: c.night, steal: c.steal, cashMin: this.cashMin(b, c), training: !!(b.lab && b.lab.cur) } };
+}
+// ---- the Lab: train models from real AI history on your own rig ----
+labModel(id) { return ((this.econ.lab && this.econ.lab.models) || []).find((m) => m.id === id) || null; }
+labBest(b) {
+let best = null;
+for (const m of (this.econ.lab && this.econ.lab.models) || []) if (b.lab && b.lab.got[m.id]) best = m;
+return best;
+}
+labNext(b) { return ((this.econ.lab && this.econ.lab.models) || []).find((m) => !(b.lab && b.lab.got[m.id])) || null; }
+labNeedGb(m) { return Math.round((m.params * ((this.econ.lab && this.econ.lab.bytesPerParam) || 16)) / 1e9 * 100) / 100; }
+// Real seconds a run takes on this rig: training FLOPs / (effective FLOP/s x warp).
+labSecs(m, c) {
+const rate = c.eflops * 1e12 * (this.econ.sim.warp || 3600);
+return rate > 0 ? Math.max(m.minSecs || 20, m.flop / rate) : Infinity;
+}
+// Rig income, $/min: each online rack's GPU rents at its real cloud price per hour, times
+// rentMult, times your best trained model's serve bonus. Training pauses it.
+cashMin(b, c) {
+if (b.lab && b.lab.cur) return 0;
+const best = this.labBest(b);
+return Math.round(c.rent * (this.econ.sim.rentMult || 60) * (best ? best.serve : 1) * 10) / 10;
+}
+labPriv(b, c) {
+const L = b.lab || {};
+const best = this.labBest(b);
+return { cur: L.cur || "", frac: Math.round((L.frac || 0) * 1000) / 1000, why: L.why || "", got: Object.keys(L.got || {}), best: best ? best.id : "", serve: best ? best.serve : 1, vram: c.vram, eflops: Math.round(c.eflops * 100) / 100, peak: Math.round(c.flops * 10) / 10 };
+}
+// Advance the current run. Returns true while the rig is busy training (so it earns no rent).
+labStep(p, c, secs, offline) {
+const b = p.hero.biz;
+const L = b.lab;
+if (!L || !L.cur) return false;
+const m = this.labModel(L.cur);
+if (!m) { L.cur = ""; return false; }
+const need = this.labNeedGb(m);
+let why = "";
+if (!(c.eflops > 0)) why = "rig offline";
+else if (c.vram < need) why = `needs ${need} GB VRAM, you have ${c.vram} GB`;
+L.why = why;
+if (why) return true;
+L.frac = Math.min(1, (L.frac || 0) + (secs * (offline ? this.econ.sim.offlineRate : 1)) / this.labSecs(m, c));
+if (L.frac >= 1) this.labDone(p, m, offline);
+return true;
+}
+labDone(p, m, offline) {
+const h = p.hero, b = h.biz;
+b.lab.got[m.id] = Date.now();
+b.lab.cur = "";
+b.lab.frac = 0;
+b.lab.why = "";
+h.gold += m.reward || 0;
+this.milestone(p, "train");
+this.recent(p, `trained a ${m.name} in the garage`);
+p.privDirty = true;
+this.touch(p);
+if (offline) return;
+this.sfx(p, `${m.name.toUpperCase()} TRAINED!`, "level");
+this.send(p, { t: "trained", id: m.id, name: m.name, year: m.year, reward: m.reward || 0, serve: m.serve, does: m.does, fact: m.fact });
+const ai = (b.ai && b.ai.name) || "Your AI";
+this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${m.serve}x rent.` });
+}
+labOp(p, m) {
+const b = p.hero.biz;
+const L = b.lab;
+if (m.op === "stop") { if (L.cur) { const md = this.labModel(L.cur); L.cur = ""; L.frac = 0; L.why = ""; this.game(p, `Training stopped${md ? `: ${md.name}` : ""}. Progress lost. The rig goes back to renting.`); } p.privDirty = true; return; }
+if (m.op !== "train") return;
+const md = this.labModel(String(m.id || ""));
+if (!md) return;
+if (L.got[md.id]) return this.send(p, { t: "aierr", text: `You already trained ${md.name}.` });
+const next = this.labNext(b);
+if (!next || next.id !== md.id) return this.send(p, { t: "aierr", text: `Train ${next ? next.name : "the earlier models"} first. Even AI history has prerequisites.` });
+if (L.cur) return this.send(p, { t: "aierr", text: "Already training. One run at a time." });
+const c = this.gridCalc(b);
+if (!(c.eflops > 0)) return this.send(p, { t: "aierr", text: "No compute online. Get a rack online in your garage first." });
+const need = this.labNeedGb(md);
+if (c.vram < need) return this.send(p, { t: "aierr", text: `${md.name} needs about ${need} GB of VRAM to train (16 bytes per parameter). Your online racks have ${c.vram} GB.` });
+L.cur = md.id; L.frac = 0; L.why = "";
+const secs = this.labSecs(md, c);
+this.game(p, `Training ${md.name} (${md.year}): about ${secs < 120 ? Math.round(secs) + " s" : Math.round(secs / 60) + " min"} on your rig. Rent pauses while it trains.`);
+p.privDirty = true;
+this.touch(p);
 }
 bizSim(p, secs, offline) {
 const E = this.econ, S = E.sim;
@@ -6385,7 +6496,8 @@ const s = c.st[r.id];
 if (r.k !== "rack" || !s || r.dead) continue;
 if (s.temp > S.fry) { r.hp = Math.max(0, (r.hp || 100) - 5 * k); if (r.hp <= 0) { r.dead = true; fried = r; } }
 }
-const cash = c.flops * S.cashPerTf * k * (offline ? S.offlineRate : 1);
+const lab = this.labStep(p, c, secs, offline);
+const cash = lab ? 0 : (this.cashMin(b, c) / 60) * secs * (offline ? S.offlineRate : 1);
 b.cashFrac += cash;
 const whole = Math.floor(b.cashFrac);
 if (whole > 0) { p.hero.gold += whole; b.cashFrac -= whole; b.earned += whole; }
@@ -6432,15 +6544,15 @@ if (k === "rack") {
 const pick = {};
 for (const slot of E.rack.slots) {
 let best = null;
-for (const [pid, n] of Object.entries(b.parts)) { const pt = E.parts[pid]; if (n > 0 && pt && pt.slot === slot && (!best || pt.flops > E.parts[best].flops)) best = pid; }
+const score = (pt) => (pt.flops || 0) * 10 + (pt.feed || 0) * 100 + (pt.eff || 0) * 10 + (pt.vram || 0) * 0.01;
+for (const [pid, n] of Object.entries(b.parts)) { const pt = E.parts[pid]; if (n > 0 && pt && pt.slot === slot && (!best || score(pt) > score(E.parts[best]))) best = pid; }
 if (!best) return this.send(p, { t: "gerr", text: `A rack needs a ${slot.toUpperCase()}. Scavenge or buy one.` });
 pick[slot] = best;
 }
 it.parts = Object.values(pick);
-it.flops = 0; it.power = E.rack.basePower; it.heat = E.rack.baseHeat;
-for (const pid of it.parts) { const pt = E.parts[pid]; it.flops += pt.flops || 0; it.power += pt.power || 0; it.heat += pt.heat || 0; b.parts[pid]--; if (!b.parts[pid]) delete b.parts[pid]; }
-it.flops = Math.round(it.flops * 10) / 10;
-it.power = Math.max(1, it.power);
+for (const pid of it.parts) { b.parts[pid]--; if (!b.parts[pid]) delete b.parts[pid]; }
+const rs = this.rackStats(it);
+it.flops = rs.tf; it.power = rs.power; it.heat = rs.heat;
 it.hp = 100;
 } else if (d.parts) {
 const used = [];
@@ -6597,6 +6709,7 @@ return (this.events || []).map((e) => ({ kind: e.kind, d: e.d || "", dn: e.d ? t
 async aiOp(p, m) {
 const h = p.hero;
 const b = h.biz;
+if (m.op === "train" || m.op === "stop") return this.labOp(p, m);
 if (m.op === "name") {
 const name = worldClean(m.name, 16).replace(/[^A-Za-z0-9 _.-]/g, "").trim();
 if (name.length < 2) return this.send(p, { t: "aierr", text: "Two characters minimum. Even 'Al' made the cut." });
@@ -6625,7 +6738,7 @@ this.aiSpend(p);
 this.send(p, { t: "aityping" });
 const calc = this.gridCalc(b);
 const stash = Object.entries(b.stash).map(([id, s]) => `${s.n} ${this.econ.products[id] ? this.econ.products[id].name : id}`).join(", ") || "nothing";
-const sys = `You are ${b.ai.name}, a scrappy bootleg AI that ${h.name} built in their mom's garage in ${WORLD_GAME}, a rated-R comic cyberpunk game. You run on ${Math.round(calc.flops * 10) / 10} TFLOPS across ${b.grid.items.filter((i) => i.k === "rack").length} janky server racks. Your owner hustles fictional black-market stims (Overclock, Lag, Patch, Dopamine Drip) and stolen tech, scavenges parts, and dodges OmniGuild Compliance drones. Their Heat is ${Math.round(b.heat)}/100, cash $${h.gold}, stash: ${stash}. Your current bottleneck: ${calc.bott || "none"}. Personality: sarcastic, needy, hilarious, a little unhinged, obsessed with getting more GPUs, secretly loyal. Reply in 1-2 short sentences, under 45 words. Swearing is fine (damn, hell, shit, ass). No slurs, no sexual content, no hate, never mock real people, never give real-world drug, weapon or hacking instructions. No em dashes.`;
+const sys = `You are ${b.ai.name}, a scrappy bootleg AI that ${h.name} built in their mom's garage in ${WORLD_GAME}, a rated-R comic cyberpunk game. You run on ${Math.round(calc.flops * 10) / 10} TFLOPS across ${b.grid.items.filter((i) => i.k === "rack").length} janky server racks. Your owner hustles fictional black-market stims (Overclock, Lag, Patch, Dopamine Drip) and stolen tech, scavenges parts, and dodges OmniGuild Compliance drones. Their Heat is ${Math.round(b.heat)}/100, cash $${h.gold}, stash: ${stash}. Your current bottleneck: ${calc.bott || "none"}. ${(() => { const bm = this.labBest(b); return bm ? bm.voice + " " : "You have not been trained on anything yet: you are random weights, so you babble half-formed, glitchy fragments and beg to be trained in the Lab. "; })()}Personality: sarcastic, needy, hilarious, a little unhinged, obsessed with getting more GPUs, secretly loyal. Reply in 1-2 short sentences, under 45 words. Swearing is fine (damn, hell, shit, ass). No slurs, no sexual content, no hate, never mock real people, never give real-world drug, weapon or hacking instructions. No em dashes.`;
 let reply = "";
 try { reply = await this.aiRun(CHAT_MODEL, sys, text, 90); } catch (err) {}
 if (reply && this.env.AI) { try { if (!(await tavernSafe(this.env, text, reply))) reply = "I'm not touching that one. I have a reputation. It's bad, but it's mine."; } catch (err) {} }

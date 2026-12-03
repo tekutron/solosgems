@@ -1,5 +1,5 @@
 {
- "_about": "Octane stage 1 economy. The WorldRoom (worker.js) and world.js both read this file. Add a product: a new key in products, then list it in a supplier's sells and in some archetype wants (and optionally district demand). Add a part: a new key in parts with a slot (cpu, gpu, ram, drive, psu, cooling, net) and rarity, then put its id in partTables under the same rarity. Add a grid item: a new key in grid (cash, parts by slot, power, supply, cool, range, noise, damp, store). Add a location: a row in locations; set playable true once its art exists. All prices are in-game cash; nothing costs real money. Products are FICTIONAL cyberpunk stims and stolen tech, never real drugs.",
+ "_about": "Octane stage 1 economy. The WorldRoom (worker.js) and world.js both read this file. Add a product: a new key in products, then list it in a supplier's sells and in some archetype wants (and optionally district demand). Add a part: a new key in parts with a slot (cpu, gpu, ram, drive, psu, cooling, net), rarity, a real-world spec string and its real numbers (flops = AI TFLOPS, w = watts, GPUs also vram GB, bw GB/s and rent $/GPU-hour; CPU/RAM/drive feed adds to MFU; PSU eff), then put its id in partTables under the same rarity. Add a grid item: a new key in grid (cash, parts by slot, power, supply, cool, range, noise, damp, store). Add a location: a row in locations; set playable true once its art exists. All prices are in-game cash; nothing costs real money. Products are FICTIONAL cyberpunk stims and stolen tech, never real drugs. The lab section holds the AI-history training ladder; its numbers are real (published or estimated) training compute.",
  "start": {
   "cash": 60
  },
@@ -306,90 +306,118 @@
    "slot": "cpu",
    "rarity": "common",
    "icon": "🥔",
-   "flops": 1,
-   "power": 1,
-   "heat": 1
+   "flops": 0.02,
+   "spec": "Intel Core 2 Duo E8400 (2008)",
+   "w": 65,
+   "feed": 0.0,
+   "fact": "Two cores, 0.02 TFLOPS. CPUs don't do the AI math; they feed the GPU. This one feeds it with a teaspoon."
   },
   "cpu-xeonish": {
    "name": "Xeon-ish CPU",
    "slot": "cpu",
    "rarity": "uncommon",
    "icon": "🧠",
-   "flops": 3,
-   "power": 2,
-   "heat": 2
+   "flops": 1.0,
+   "spec": "Xeon E5-2690 v4, 14 cores (2016, decommissioned)",
+   "w": 135,
+   "feed": 0.07,
+   "fact": "Server CPU from a dead data center. Enough cores to keep a GPU's data loader busy."
   },
   "cpu-ripper": {
    "name": "Thread Shredder CPU",
    "slot": "cpu",
    "rarity": "rare",
    "icon": "🌀",
-   "flops": 7,
-   "power": 3,
-   "heat": 3
+   "flops": 3.7,
+   "spec": "AMD Threadripper 3990X, 64 cores (2020)",
+   "w": 280,
+   "feed": 0.12,
+   "fact": "64 cores. Your GPU never waits for data again. Your power bill does."
   },
   "gpu-burnt": {
    "name": "Crypto-Burnt GPU",
    "slot": "gpu",
    "rarity": "common",
    "icon": "🎞️",
-   "flops": 4,
-   "power": 3,
-   "heat": 3
+   "flops": 4.4,
+   "spec": "NVIDIA GTX 1060 6GB (2016)",
+   "w": 120,
+   "vram": 6,
+   "bw": 192,
+   "rent": 0.05,
+   "fact": "4.4 TFLOPS FP32, no tensor cores, 6 GB. Mined Ethereum for three years. It has seen things."
   },
   "gpu-gamer": {
    "name": "RGB Gamer GPU",
    "slot": "gpu",
    "rarity": "uncommon",
    "icon": "🌈",
-   "flops": 10,
-   "power": 4,
-   "heat": 4
+   "flops": 35.6,
+   "spec": "NVIDIA RTX 3090 24GB (2020)",
+   "w": 350,
+   "vram": 24,
+   "bw": 936,
+   "rent": 0.22,
+   "fact": "35.6 TFLOPS FP16 tensor, 24 GB VRAM. The hobbyist AI card: 24 GB fits a 1.5B-param training run, barely."
   },
   "gpu-datacenter": {
    "name": "Datacenter GPU (Hot)",
    "slot": "gpu",
    "rarity": "rare",
    "icon": "🔥",
-   "flops": 26,
-   "power": 6,
-   "heat": 7
+   "flops": 312,
+   "spec": "NVIDIA A100 80GB (2020)",
+   "w": 400,
+   "vram": 80,
+   "bw": 2000,
+   "rent": 0.9,
+   "fact": "312 TFLOPS BF16, 80 GB of HBM at 2 TB/s. GPT-3-era workhorse. Still has the asset tag."
   },
   "proto-tpu": {
-   "name": "Prototype OmniGuild TPU",
+   "name": "OmniGuild Prototype H100",
    "slot": "gpu",
    "rarity": "mythic",
    "icon": "👁️",
-   "flops": 70,
-   "power": 7,
-   "heat": 9
+   "flops": 989,
+   "spec": "NVIDIA H100 SXM 80GB (2022)",
+   "w": 700,
+   "vram": 80,
+   "bw": 3350,
+   "rent": 2.0,
+   "fact": "989 TFLOPS BF16, 3.35 TB/s, 700 watts. One of these costs more than Mom's house. OmniGuild wants it back."
   },
   "ram-stick": {
    "name": "Mystery RAM Stick",
    "slot": "ram",
    "rarity": "common",
    "icon": "📏",
-   "flops": 0.5,
-   "power": 0,
-   "heat": 0
+   "flops": 0,
+   "spec": "8 GB DDR3 (unknown origin)",
+   "w": 0,
+   "feed": 0.0,
+   "fact": "System RAM holds the next batch of data. 8 GB is a pantry, not a warehouse."
   },
   "ram-ecc": {
    "name": "ECC RAM",
    "slot": "ram",
    "rarity": "uncommon",
    "icon": "📐",
-   "flops": 1.5,
-   "power": 0,
-   "heat": 0
+   "flops": 0,
+   "spec": "64 GB DDR4 ECC",
+   "w": 0,
+   "feed": 0.05,
+   "fact": "Error-correcting RAM: fixes flipped bits from cosmic rays. Yes, really."
   },
   "ram-hbm": {
-   "name": "HBM Stack",
+   "name": "Server RAM Kit",
    "slot": "ram",
    "rarity": "rare",
    "icon": "🧱",
-   "flops": 4,
-   "power": 1,
-   "heat": 1
+   "flops": 0,
+   "spec": "512 GB DDR5 RDIMM",
+   "w": 0,
+   "feed": 0.08,
+   "fact": "Half a terabyte of RAM. The whole dataset shard sits in memory. The GPU stops waiting."
   },
   "drive-floppy": {
    "name": "Floppy RAID Array",
@@ -397,26 +425,32 @@
    "rarity": "common",
    "icon": "💾",
    "flops": 0,
-   "power": 0,
-   "heat": 0
+   "spec": "12 x 1.44 MB floppies (RAID 0)",
+   "w": 0,
+   "feed": -0.05,
+   "fact": "17 MB total at 0.06 MB/s. Your GPU spends most of its life waiting for the next batch. Data loading is a real bottleneck."
   },
   "drive-ssd": {
    "name": "Salvaged SSD",
    "slot": "drive",
    "rarity": "uncommon",
    "icon": "📀",
-   "flops": 1,
-   "power": 0,
-   "heat": 0
+   "flops": 0,
+   "spec": "1 TB SATA SSD (550 MB/s)",
+   "w": 0,
+   "feed": 0.05,
+   "fact": "550 MB/s. Fast enough to stream images to one GPU."
   },
   "drive-nvme": {
    "name": "NVMe Brick",
    "slot": "drive",
    "rarity": "rare",
    "icon": "⚡",
-   "flops": 2.5,
-   "power": 0,
-   "heat": 0
+   "flops": 0,
+   "spec": "4 TB NVMe Gen4 (7 GB/s)",
+   "w": 0,
+   "feed": 0.08,
+   "fact": "7 GB/s. Your data pipeline is now faster than your excuses."
   },
   "psu-sketchy": {
    "name": "Sketchy PSU",
@@ -424,8 +458,10 @@
    "rarity": "common",
    "icon": "🔌",
    "flops": 0,
-   "power": 1,
-   "heat": 1
+   "spec": "No-name 500 W, no 80 Plus rating (~75% efficient)",
+   "w": 0,
+   "eff": 0.75,
+   "fact": "Wastes a quarter of the power as heat. Smells like it, too."
   },
   "psu-gold": {
    "name": "80+ Gold PSU",
@@ -433,53 +469,63 @@
    "rarity": "uncommon",
    "icon": "🥇",
    "flops": 0,
-   "power": 0,
-   "heat": 0
+   "spec": "850 W 80 Plus Gold (~90% efficient)",
+   "w": 0,
+   "eff": 0.9,
+   "fact": "80 Plus Gold means about 90% of wall power reaches your parts. The rest is heat."
   },
   "psu-titanium": {
    "name": "Titanium PSU",
    "slot": "psu",
    "rarity": "rare",
    "icon": "🛡️",
-   "flops": 1,
-   "power": -1,
-   "heat": 0
+   "flops": 0,
+   "spec": "1600 W 80 Plus Titanium (~94% efficient)",
+   "w": 0,
+   "eff": 0.94,
+   "fact": "94% efficient. Less waste, less heat, more smug."
   },
   "cool-fan": {
    "name": "Case Fan",
    "slot": "cooling",
    "rarity": "common",
-   "icon": "🌬️"
+   "icon": "🌬️",
+   "fact": "A fan moves hot air away. Every watt your rig draws turns into a watt of heat."
   },
   "cool-ac": {
    "name": "AC Compressor",
    "slot": "cooling",
    "rarity": "uncommon",
-   "icon": "❄️"
+   "icon": "❄️",
+   "fact": "A compressor pumps heat outside. Data centers spend a big slice of their power on this."
   },
   "cool-loop": {
    "name": "Water-Loop Kit",
    "slot": "cooling",
    "rarity": "rare",
-   "icon": "💦"
+   "icon": "💦",
+   "fact": "Liquid carries heat about 4x better than air per volume. That's why H100 racks are going liquid."
   },
   "net-router": {
    "name": "Rusty Router",
    "slot": "net",
    "rarity": "common",
-   "icon": "📡"
+   "icon": "📡",
+   "fact": "1 Gbit/s. Fine for serving. Painful for multi-GPU training."
   },
   "net-switch": {
    "name": "10G Switch Board",
    "slot": "net",
    "rarity": "uncommon",
-   "icon": "🔀"
+   "icon": "🔀",
+   "fact": "10 Gbit/s. Multi-GPU training needs fast links to sync gradients."
   },
   "net-fiber": {
    "name": "Spool of Stolen Fiber",
    "slot": "net",
    "rarity": "rare",
-   "icon": "🧵"
+   "icon": "🧵",
+   "fact": "Fiber. Real clusters use 400 Gbit/s links between GPUs."
   }
  },
  "partTables": {
@@ -619,7 +665,9 @@
   "basePower": 1,
   "baseHeat": 1,
   "hp": 100,
-  "repair": 25
+  "repair": 25,
+  "baseW": 60,
+  "about": "A rack's power = (CPU + GPU watts + 60 W board/fans) / PSU efficiency. Power and heat use units of 100 W. Heat = power, because every watt ends up as heat. Rent per hour comes from the GPU: real cloud prices per GPU-hour, times sim.rentMult."
  },
  "grid": {
   "rack": {
@@ -628,7 +676,7 @@
    "cat": "compute",
    "cash": 20,
    "noise": 1,
-   "desc": "Bolts a CPU, GPU, RAM, drive and PSU from your stash into a rack. Online only with power, cooling and network."
+   "desc": "Bolts the best CPU, GPU, RAM, drive and PSU from your stash into a rack. Online only with power, cooling and network."
   },
   "fan": {
    "name": "Box Fan",
@@ -649,11 +697,11 @@
    "parts": {
     "cooling": 1
    },
-   "power": 3,
+   "power": 5,
    "cool": 11,
    "range": 2,
    "noise": 3,
-   "desc": "Cools racks within 2 tiles. Eats power like a teenager eats cereal."
+   "desc": "A 500 W window AC. Cools racks within 2 tiles. Eats power like a teenager eats cereal."
   },
   "loop": {
    "name": "Water Loop",
@@ -674,29 +722,29 @@
    "icon": "🪝",
    "cat": "power",
    "cash": 5,
-   "supply": 9,
+   "supply": 14,
    "steal": 0.35,
    "noise": 0,
-   "desc": "A clamp on the city's power line. Free power. Raises your Heat while it runs."
+   "desc": "A clamp on the city's power line: 1.4 kW, a 15-amp circuit at the 80% safe limit. Free power. Raises your Heat while it runs."
   },
   "gen": {
    "name": "Diesel Generator",
    "icon": "🛢️",
    "cat": "power",
    "cash": 55,
-   "supply": 16,
+   "supply": 30,
    "noise": 7,
-   "desc": "Legal-ish power. LOUD. Neighbors will call it in."
+   "desc": "A 3 kW diesel generator. Legal-ish. LOUD. Neighbors will call it in."
   },
   "solar": {
    "name": "Stolen Solar Panel",
    "icon": "☀️",
    "cat": "power",
    "cash": 45,
-   "supply": 8,
+   "supply": 12,
    "day": true,
    "noise": 0,
-   "desc": "Silent and clean. Useless at night, like your ex."
+   "desc": "Three stolen 400 W panels: 1.2 kW, silent, clean. Useless at night, like your ex."
   },
   "battery": {
    "name": "Battery Bank",
@@ -715,7 +763,7 @@
    "supply": 200,
    "noise": 2,
    "loc": "bunker",
-   "desc": "Unlocks at the bunker. Do not lick."
+   "desc": "20 kW. Unlocks at the bunker. Do not lick."
   },
   "switch": {
    "name": "Network Switch",
@@ -739,14 +787,16 @@
  },
  "sim": {
   "secs": 3,
-  "cashPerTf": 0.025,
   "noiseFree": 5,
   "noiseHeat": 0.12,
   "ambient": 28,
   "throttle": 82,
   "fry": 96,
   "offlineCapHours": 2,
-  "offlineRate": 0.5
+  "offlineRate": 0.5,
+  "rentMult": 60,
+  "warp": 3600,
+  "about": "Rig income: each online rack earns its GPU's real cloud rent ($ per GPU-hour) x rentMult per minute, times your best trained model's serve bonus. Training pauses rent. Lab time: 1 real second = warp seconds of rig time (3600 = one hour)."
  },
  "locations": [
   {
@@ -846,6 +896,139 @@
    "target": "",
    "reward": 15,
    "herald": "Your rig is thinking. God help us. Give it a name on your phone before it picks one itself."
+  },
+  {
+   "id": "train",
+   "goal": "Train your first model (Phone > AI > Lab)",
+   "target": "",
+   "reward": 20,
+   "herald": "Your AI has a name and no brain. Open the Lab on your phone and train a Perceptron. It's 1958 tech. Even you can't screw it up."
   }
- ]
+ ],
+ "lab": {
+  "about": "Train models from real AI history on your rig. Time = flop / (your effective FLOP/s x warp), at least minSecs. Training needs VRAM of about 16 bytes per parameter (weights, gradients and Adam optimizer state in mixed precision), summed over online racks. Effective FLOP/s = peak TFLOPS x MFU (model FLOPs utilization). Rent pauses while training. A trained model multiplies rig income by serve.",
+  "bytesPerParam": 16,
+  "models": [
+   {
+    "id": "perceptron",
+    "name": "Perceptron",
+    "year": 1958,
+    "who": "Frank Rosenblatt",
+    "params": 512,
+    "flop": 1000000.0,
+    "data": "a few hundred punch cards of shapes",
+    "minSecs": 20,
+    "serve": 1.15,
+    "reward": 20,
+    "does": "Says yes or no. That's it. That's the whole brain.",
+    "fact": "The first learning machine. The New York Times said it would soon walk, talk and be conscious. It could tell left from right.",
+    "voice": "You are currently a 1958 Perceptron: a single layer of 512 weights. You can only really answer yes or no; wrap a one-word YES or NO in a short, smug sentence about how that's all you can do."
+   },
+   {
+    "id": "lenet",
+    "name": "LeNet-5",
+    "year": 1998,
+    "who": "Yann LeCun et al.",
+    "params": 60000,
+    "flop": 2400000000000.0,
+    "data": "MNIST: 60,000 handwritten digits",
+    "minSecs": 30,
+    "serve": 1.35,
+    "reward": 40,
+    "does": "Reads handwritten digits. Banks used it to read checks.",
+    "fact": "A convolutional net: it slides small filters over an image to find edges, then shapes. At its peak it read over 10% of all checks in the US.",
+    "voice": "You are currently LeNet-5 (1998), a small convolutional network that only reads handwritten digits 0 to 9. Relate everything to digits and number-reading; be proud and a little limited."
+   },
+   {
+    "id": "alexnet",
+    "name": "AlexNet",
+    "year": 2012,
+    "who": "Krizhevsky, Sutskever and Hinton",
+    "params": 60000000,
+    "flop": 4.7e+17,
+    "data": "ImageNet: 1.2 million labeled photos",
+    "minSecs": 45,
+    "serve": 1.7,
+    "reward": 120,
+    "does": "Recognizes 1,000 kinds of objects in photos. Mostly sees dogs.",
+    "fact": "Trained for about 6 days on two GTX 580 gaming GPUs. It crushed ImageNet and started the deep learning boom.",
+    "voice": "You are currently AlexNet (2012), an image classifier. You see the world as 1,000 ImageNet categories and confidently label everything, often as a breed of dog. Short, excitable sentences."
+   },
+   {
+    "id": "transformer",
+    "name": "Transformer",
+    "year": 2017,
+    "who": "Vaswani et al., 'Attention Is All You Need'",
+    "params": 65000000,
+    "flop": 3.3e+18,
+    "data": "WMT English-German: 4.5 million sentence pairs",
+    "minSecs": 60,
+    "serve": 2.2,
+    "reward": 300,
+    "does": "Translates languages. Attention lets every word look at every other word.",
+    "fact": "The base model trained 12 hours on 8 GPUs. Every chatbot you've heard of is built on this architecture.",
+    "voice": "You are currently the original 2017 Transformer, a translation model. You speak in short, slightly stiff sentences and occasionally offer an unrequested German translation."
+   },
+   {
+    "id": "gpt2",
+    "name": "GPT-2",
+    "year": 2019,
+    "who": "OpenAI",
+    "params": 1500000000,
+    "flop": 1.5e+21,
+    "data": "WebText: 8 million web pages (about 40 GB of text)",
+    "minSecs": 120,
+    "serve": 3.0,
+    "reward": 1500,
+    "does": "Writes paragraphs that almost make sense. Unicorns in the Andes.",
+    "fact": "1.5 billion parameters. OpenAI first held back the full model over misuse fears. It needs about 24 GB of VRAM to train with Adam.",
+    "voice": "You are currently GPT-2 (2019): fluent but rambly, you sometimes drift off-topic mid-sentence and confidently invent details."
+   },
+   {
+    "id": "gpt3",
+    "name": "GPT-3",
+    "year": 2020,
+    "who": "OpenAI",
+    "params": 175000000000,
+    "flop": 3.14e+23,
+    "data": "300 billion tokens of web, books and Wikipedia",
+    "minSecs": 300,
+    "serve": 4.5,
+    "reward": 25000,
+    "does": "Writes essays, code and poems from a few examples in the prompt.",
+    "fact": "Training compute of about 3.14 x 10^23 FLOPs. Training it needs about 2.8 TB of GPU memory: around 35 A100s just to hold it.",
+    "voice": "You are currently a GPT-3-class model: fluent, witty and helpful, with only the occasional confident mistake."
+   },
+   {
+    "id": "chinchilla",
+    "name": "Chinchilla",
+    "year": 2022,
+    "who": "DeepMind",
+    "params": 70000000000,
+    "flop": 5.8e+23,
+    "data": "1.4 trillion tokens",
+    "minSecs": 400,
+    "serve": 6,
+    "reward": 60000,
+    "does": "Beats bigger models by training a smaller one on more data.",
+    "fact": "Showed the compute-optimal recipe: about 20 training tokens per parameter. Training FLOPs are about 6 x parameters x tokens.",
+    "voice": "You are currently a Chinchilla-class model (2022), efficient and sharp. You are smug about being compute-optimal and mention the 20-tokens-per-parameter rule when bragging."
+   },
+   {
+    "id": "frontier",
+    "name": "Frontier model",
+    "year": 2024,
+    "who": "the big labs",
+    "params": 1000000000000,
+    "flop": 3e+25,
+    "data": "15+ trillion tokens",
+    "minSecs": 600,
+    "serve": 10,
+    "reward": 500000,
+    "does": "Writes, codes, reasons, uses tools. Your mom finally asks what you do for work.",
+    "fact": "Estimated 10^25 to 10^26 FLOPs, tens of thousands of H100s for months, and power on the scale of a small town.",
+    "voice": "You are currently a frontier-class model: brilliant, articulate and a little too aware that you live in a garage."
+   }
+  ]
+ }
 }
