@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v25)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v26)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -5215,7 +5215,8 @@ earTick(p) {
 if (p.earPref === "off") return;
 // a long training run is waiting, not idling: the AI heckle comes half as often while one runs
 const busy = p.hero.biz && p.hero.biz.lab && (p.hero.biz.lab.cur || p.hero.biz.lab.job);
-if (this.tickN - (p.earTick || 0) < (p.earPref === "chatty" ? 90 : 150) * (busy ? 2 : 1)) return;
+// every ~2.4 min (chatty ~1.5): the hand-written lines are funnier, the AI one is the wildcard
+if (this.tickN - (p.earTick || 0) < (p.earPref === "chatty" ? 150 : 240) * (busy ? 2 : 1)) return;
 if (Date.now() - (p.lastActive || 0) > 60000) return;
 p.earTick = this.tickN;
 const h = p.hero;
@@ -5234,8 +5235,12 @@ const aiTxt = `${b.ai && b.ai.name ? `their AI ${b.ai.name}` : "their unnamed AI
 const units = rig ? rig.units || 0 : 0, rigTxt = !rig || !(rig.flops > 0) ? "no working rig yet, just a garage of e-waste" : Object.values(b.sites || {}).some((s) => s && !s.lock) ? `a real data center: a leased warehouse with ${units} servers, ${Math.round(rig.flops).toLocaleString()} TFLOPS and ${Math.round(rig.vram || 0).toLocaleString()} GB of VRAM` : `a garage rig at ${Math.round(rig.flops * 10) / 10} TFLOPS`;
 const newbie = !bm && (Date.now() - (p.joinT || 0) < 180000) ? " They only just showed up, so roast their look or their odds, not a lack of progress." : "";
 const ctx = `${h.name} is in ${p.zone || "Gemhollow Undercity"}, ${doing}, with $${Math.floor(h.gold).toLocaleString()} cash, Heat ${Math.round(b.heat || 0)}/100, carrying ${stash}, ${rigTxt}; ${aiTxt}. It is ${worldClock(this.econ).night ? "night" : "day"}. Lately they ${(p.recentEv || ["did nothing of note"]).slice(-4).join(", ")}.${newbie}`;
-this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game about hustling fictional stims and stolen tech to fund a garage AI data center. Say ONE short, savage, funny roast of the player about what they are doing right now (their cash, Heat, stash, rig or lack of progress), under 20 words. Roast them like a comedy-club heckler who secretly likes them. Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, never real drugs. Second person. No em dashes, no hashtags, no quotes.`, ctx, 50)
-.then((t) => { if (t && this.players.get(p.key) === p) this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); })
+// a different comic angle each time, so eight AI roasts in a session don't all read "You're ..."
+const angles = ["a fake one-star Yelp review of them", "a nature-documentary narrator watching them", "a sports commentator calling their last move", "a disappointed parent", "a passive-aggressive HR email", "a horoscope", "a GPU that is tired of them", "a weather report about their life", "a pawn-shop appraisal of their dignity", "a patch note for their personality", "a tech-bro investor pitch about them", "a lost-pet poster"];
+const angle = angles[Math.floor(Math.random() * angles.length)];
+const prev = p.lastRoast ? ` Your last roast was: "${p.lastRoast}". Do not repeat its wording or structure.` : "";
+this.aiRun(CHAT_MODEL, `You are the Herald, a foul-mouthed, sarcastic wizard narrator who lives in the player's earpiece in ${WORLD_GAME}, a grimy rated-R cyberpunk game where the player is building their own AI, from a garage rig up to a frontier model, and hustles on the side to pay for GPUs. Say ONE short, savage, funny roast of the player under 22 words, written as ${angle}. Aim it at one concrete detail from the context (their AI's name or model, their rig, their cash, their Heat, what they're doing right now). Get every fact right: never call them broke if they have money, never call their AI untrained if it is trained. Do not start with "You're" or "Great". Swearing is fine (damn, hell, shit, ass); no slurs, no sexual content, no addiction jokes, never real drugs. Second person. No em dashes, no hashtags, no quotes.${prev}`, ctx, 60)
+.then((t) => { if (t && this.players.get(p.key) === p) { p.lastRoast = String(t).slice(0, 160); this.send(p, { t: "msg", k: "ear", text: t, ai: 1 }); } })
 .catch(() => {});
 }
 
@@ -6723,7 +6728,8 @@ if (dq < 1) why.push(`${Math.round(dq * 100)}%-clean data`);
 if (rc && rc.id !== m.recipeDef) why.push(`the ${rc.name.toLowerCase()} recipe`);
 if ((b.lab.rq && b.lab.rq[m.id] || 1) !== 1 && !rc) why.push("your calls mid-run");
 const vs = qq > 1.005 ? `, beating the paper's ${this.benchStr(m, 1)} (that's your calls mid-run)` : qq < 0.995 ? ` (the paper got ${this.benchStr(m, 1)}; that's what ${why.join(" and ") || "your calls mid-run"} buys you)` : ", right on the paper's number";
-this.send(p, { t: "msg", k: "herald", text: `${ai} is now a ${m.name}${rc ? ` (${rc.name}: ${worldParams(rc.params)} parameters)` : ""}. ${m.year} called and said "congrats, nerd." +$${m.reward}, and serving it pays ${sv}x rent.${m.bench ? ` ${m.bench.name}: ${this.benchStr(m, qq)}${vs}.` : ""}` });
+const quip = m.quip && m.quip.length ? m.quip[Math.floor(Math.random() * m.quip.length)] : `${m.year} called and said "congrats, nerd."`;
+this.send(p, { t: "msg", k: "herald", text: `${ai} is now ${/^[AEIOU]/i.test(m.name) ? "an" : "a"} ${m.name}${rc ? ` (${rc.name}: ${worldParams(rc.params)} parameters)` : ""}. ${quip} +$${m.reward}, and serving it pays ${sv}x rent.${m.bench ? ` ${m.bench.name}: ${this.benchStr(m, qq)}${vs}.` : ""}` });
 }
 labOp(p, m) {
 const b = p.hero.biz;
@@ -7720,7 +7726,7 @@ const hits = Math.max(0, Math.min(10, m.hits | 0));
 const el = Date.now() - e.chase.t0;
 // a real dash takes time: answers faster than a human can tap don't count
 const ok = hits >= need && el >= need * 350 && Math.random() < (C.win || 0.9) - (e.esc || 0) * 0.05;
-if (ok) { this.xp(p, "hustle", 15); return this.encEnd(p, "run", -20, worldPick([`You vault a noodle cart, cut through a laundromat and lose the ${name} in the steam. Cardio pays.`, `You duck under a fire escape and the ${name} hits it at full speed. It reboots. You don't wait.`])); }
+if (ok) { this.xp(p, "hustle", 15); return this.encEnd(p, "run", -20, worldPick([`You vault a noodle cart, cut through a laundromat and lose the ${name} in the steam. Cardio pays.`, `You duck under a fire escape and the ${name} hits it at full speed. It reboots. You don't wait.`, `You run through a crowded noodle bar. The ${name} stops to issue forty-one health-code citations.`, `You sprint into a car wash. The ${name} is not waterproof. It is now a ${name} ornament.`, `You jump a fence. The ${name} files a request to jump the fence. It's pending approval.`, `You hide behind a billboard for an energy drink. The ${name} gets distracted by the ad. Marketing works.`])); }
 return this.encBust(p, hits >= need ? `You were fast. The ${name} had a second drone. Busted.` : `You slip on a wet flyer for "GPU LOANS". The ${name} catches up. Busted.`);
 }
 if (op === "spoof") {
@@ -7739,7 +7745,7 @@ const stash = Object.values(b.stash || {}).reduce((s, x) => s + (x.n || 0), 0);
 if (stash) return this.encBust(p, "You froze. The drone scanned you and found product. Busted.");
 const fine = Math.min(p.hero.gold, 15);
 p.hero.gold -= fine;
-this.encEnd(p, "wait", -5, `You stood there until the drone finished its scan. Nothing on you. It fines you $${fine} for "loitering with intent to loiter".`);
+this.encEnd(p, "wait", -5, `You stood there until the drone finished its scan. Nothing on you. ${worldPick([`It fines you $${fine} for "loitering with intent to loiter".`, `It fines you $${fine} for "suspicious lack of suspicious items".`, `It fines you $${fine} for "standing in a menacing manner". You were not.`, `It fines you $${fine}, prints a receipt and asks you to rate your detainment.`, `It fines you $${fine} and files you under "boring, but watch him".`])}`);
 }
 encEnd(p, how, heat, text) {
 const b = p.hero.biz, a = this.areas.get(p.hero.area), e = p.enc;
@@ -7747,7 +7753,10 @@ p.enc = null;
 if (heat) b.heat = Math.max(0, b.heat + heat);
 const mon = e && a.mons.find((m) => m.id === e.id);
 if (mon) this.dropMon(a, mon);
-p.patrolT = Date.now() + 20000;
+// a stop is a stop: no fresh drone for ~100 s, and Heat drains fast for a minute, so a player at
+// high Heat isn't pinned by a new drone every 40 s (live play: three stops in four minutes)
+p.patrolT = Date.now() + 75000;
+b.chill = Math.max(b.chill || 0, Date.now() + 60000);
 this.send(p, { t: "encend", how, text, heat: Math.round(b.heat) });
 this.send(p, this.bzMsg(p));
 this.recent(p, how === "busted" ? "got busted by Compliance" : `got away from Compliance (${how})`);
@@ -8120,14 +8129,17 @@ if (kind === "s") { const st = p.hero.biz.stash[id]; const q = st ? st.q : 60; r
 const r = this.pawnHash(p.key + "|" + kind + id + "|" + worldToday()) % 10;
 return r < 3 ? 0 : r < 8 ? 1 : 2;
 }
-pawnLine(p, kind, id, hot, worth) {
+pawnLine(p, kind, id, hot, worth, used) {
 const P = this.econ.pawn, L = P.lines, E = this.econ;
 let list;
 if (hot) list = L.hot;
 else if (kind === "s") list = L.product;
 else if (kind === "p") list = L[E.parts[id].rarity] || L.common;
 else { const it = this.loot.items[id]; list = it && (it.raw || it.cooked) ? L.fish : worth < 5 ? L.junk : L[it && it.rarity] || L.common; }
-return list[this.pawnHash(p.key + id + (hot ? "!" : "")) % list.length];
+// stable per item, but two rows in the same case never get the same quip
+let i = this.pawnHash(p.key + id + (hot ? "!" : "")) % list.length;
+if (used) { for (let j = 0; j < list.length && used.has(list[i]); j++) i = (i + 1) % list.length; used.add(list[i]); }
+return list[i];
 }
 // what the part would do in your rig instead, so selling it is an informed trade-off
 pawnUse(pt, price) {
@@ -8141,7 +8153,7 @@ return "";
 }
 pawnRows(p) {
 const E = this.econ, P = E.pawn, h = p.hero, b = h.biz, now = Date.now();
-const rows = [];
+const rows = [], used = new Set();
 if (p.pawnHag && now - (p.pawnHag.t || 0) > 600000) p.pawnHag = null;
 const hag = (p.pawnHag && p.pawnHag.k) || {};
 const add = (kind, id, n, hot) => {
@@ -8156,7 +8168,7 @@ if (kind === "p") { const pt = E.parts[id]; name = pt.name; icon = pt.icon; rari
 else if (kind === "s") { const pr = E.products[id]; name = pr.name; icon = pr.icon; rarity = "product"; }
 else { const it = this.loot.items[id]; name = it.name; icon = it.icon; rarity = it.rarity; }
 const heat = hot ? Math.round(P.hotHeat * (rarity === "mythic" ? 3 : 1) * 10) / 10 : 0;
-rows.push({ k, kind, id, n, hot: hot ? 1 : 0, name, icon, rarity, cond: P.cond[c][0], worth, price, hag: hag[k] ? (hag[k] > 1 ? 1 : -1) : 0, heat, line: this.pawnLine(p, kind, id, hot, worth), use: kind === "p" ? this.pawnUse(E.parts[id], price) : "" });
+rows.push({ k, kind, id, n, hot: hot ? 1 : 0, name, icon, rarity, cond: P.cond[c][0], worth, price, hag: hag[k] ? (hag[k] > 1 ? 1 : -1) : 0, heat, line: this.pawnLine(p, kind, id, hot, worth, used), use: kind === "p" ? this.pawnUse(E.parts[id], price) : "" });
 };
 for (const [id, n] of Object.entries(b.parts || {})) {
 if (!(n > 0) || !E.parts[id]) continue;

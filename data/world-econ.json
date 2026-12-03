@@ -1020,7 +1020,12 @@
      "venue": "Psychological Review",
      "date": "1958",
      "url": "https://doi.org/10.1037/h0042519"
-    }
+    },
+    "quip": [
+     "1958 called and said \"congrats, nerd.\"",
+     "The New York Times said this would walk and talk. It says yes or no. Baby steps.",
+     "It's one neuron. It's yours. Frame it."
+    ]
    },
    {
     "id": "lenet",
@@ -1055,7 +1060,12 @@
      "venue": "Proceedings of the IEEE",
      "date": "Nov 1998",
      "url": "https://doi.org/10.1109/5.726791"
-    }
+    },
+    "quip": [
+     "1998 called. It wants its check reader back.",
+     "It reads handwritten digits now. Your handwriting is still a war crime.",
+     "Banks ran this on checks for a decade. You ran it in a garage that smells like feet."
+    ]
    },
    {
     "id": "alexnet",
@@ -1090,7 +1100,12 @@
      "venue": "NeurIPS 2012",
      "date": "Dec 2012",
      "url": "https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html"
-    }
+    },
+    "quip": [
+     "2012 called: the deep learning boom just started in your mom's garage.",
+     "Two gaming GPUs and a dream. Same as the original, minus the PhDs.",
+     "It knows 1,000 kinds of things and about 120 of them are dog breeds. That's real."
+    ]
    },
    {
     "id": "transformer",
@@ -1125,7 +1140,12 @@
      "venue": "NeurIPS 2017 (arXiv:1706.03762)",
      "date": "Jun 2017",
      "url": "https://arxiv.org/abs/1706.03762"
-    }
+    },
+    "quip": [
+     "Attention is all you need. Also rent.",
+     "It looks at every word at once, which is more attention than you gave your lease.",
+     "Eight GPUs and twelve hours in 2017. Everything since is this, but bigger."
+    ]
    },
    {
     "id": "gpt2small",
@@ -1160,7 +1180,12 @@
      "venue": "llm.c, GitHub discussion #481",
      "date": "May 2024",
      "url": "https://github.com/karpathy/llm.c/discussions/481"
-    }
+    },
+    "quip": [
+     "OpenAI once called GPT-2 too dangerous to release. Yours writes fake Yelp reviews.",
+     "124 million parameters of confident nonsense. Ship it.",
+     "Karpathy retrained this for about twenty bucks in 2024. You did it on stolen power. Respect."
+    ]
    },
    {
     "id": "gpt2",
@@ -1195,7 +1220,12 @@
      "venue": "OpenAI",
      "date": "Feb 2019",
      "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
-    }
+    },
+    "quip": [
+     "1.5 billion parameters. It can write a whole paragraph before it forgets the first sentence.",
+     "\"Too dangerous to release,\" they said in 2019. Then they released it.",
+     "It writes like a confident intern. Which, technically, it now is."
+    ]
    },
    {
     "id": "gpt3",
@@ -1230,7 +1260,12 @@
      "venue": "NeurIPS 2020 (arXiv:2005.14165)",
      "date": "May 2020",
      "url": "https://arxiv.org/abs/2005.14165"
-    }
+    },
+    "quip": [
+     "175 billion parameters and it still can't count the r's in strawberry.",
+     "Few-shot learning: show it three examples and it fakes the fourth. Like you at a job interview.",
+     "2020 called. It's in lockdown, writing sonnets about sourdough."
+    ]
    },
    {
     "id": "chinchilla",
@@ -1293,7 +1328,12 @@
       "tip": "15B parameters on 6.4T tokens. Training-wise it's about as good as Chinchilla, but it's tiny to serve, so every GPU handles more users. That's why Meta trained Llama 3 8B on 15T tokens. You pay for 5T extra tokens of data."
      }
     ],
-    "recipeDef": "chin"
+    "recipeDef": "chin",
+    "quip": [
+     "Smaller model, more data, better scores. DeepMind dunked on everyone with a rodent.",
+     "Twenty tokens per parameter. Write it on your hand.",
+     "Named after a fluffy rodent and it beat a model four times its size. Underdog energy."
+    ]
    },
    {
     "id": "frontier",
@@ -2373,7 +2413,8 @@
     "Lefty sniffs it. \"Smells like a tetanus shot. I'll give you something.\"",
     "\"I got a bucket of these. The bucket's worth more.\"",
     "\"Every pawn shop in the Undercity has nine of these. Now I have ten.\"",
-    "\"Common as rain. And it IS raining. On it. Right now.\""
+    "\"Common as rain. And it IS raining. On it. Right now.\"",
+    "\"Ah, the classic. Like a sitcom rerun. Nobody's excited, everybody buys it.\""
    ],
    "uncommon": [
     "\"Ooh. This one's only been stolen twice.\"",
@@ -2393,7 +2434,10 @@
     "\"I'll take it. Not because it's worth anything. Because I'm lonely.\"",
     "\"This is garbage. I'm a garbage-adjacent business. We'll work it out.\"",
     "Lefty pokes it with a pencil. The pencil gets worse.",
-    "\"I'll give you a dollar and a look of pity. The look is free.\""
+    "\"I'll give you a dollar and a look of pity. The look is free.\"",
+    "\"I've seen better offers in a dumpster. I've MADE better offers in a dumpster.\"",
+    "Lefty weighs it in his hand. \"Feels like a dollar. Smells like fifty cents.\"",
+    "\"My cousin collects these. My cousin is not well.\""
    ],
    "hot": [
     "\"This is still WARM. Literally. Why is it warm.\"",

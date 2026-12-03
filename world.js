@@ -4694,8 +4694,22 @@ clearTimeout(narrTimer);
 narrTimer = setTimeout(() => { n.hidden = true; }, Math.min(6500, 2600 + text.length * 40));
 }
 const CHATTER_SND = { fishStart: "splash", catch: "chime", cookOk: "sizzle", burn: "sizzle", kill: "chime", newitem: "chime", hit: "hit", missAtk: "swing", lever: "bonk" };
+// Stage-aware pools: a beginner tip ("customers have $ tags") is noise to someone running a
+// 40-GPU warehouse, so once you're past the tutorial / in the warehouse a "<kind>Late" pool wins.
+function chatterStage(kind) {
+const C = LOOT && LOOT.chatter, b = bizOf();
+if (!C || !b) return kind;
+const L = b.lab || {}, got = (L.got || []).length;
+if (kind === "train" && L.spike && C.trainSpike) return "trainSpike";
+const late = (b.sites || []).some((s) => s && !s.lock) || got >= 4;
+if ((kind === "build" || kind === "rackOnline") && GRID && GRID.loc && GRID.loc !== "garage" && C[kind + "Late"]) return kind + "Late";
+if ((kind === "tip" || kind === "walk" || kind === "idle") && late && C[kind + "Late"] && Math.random() < 0.75) return kind + "Late";
+if ((kind === "tip" || kind === "walk") && got >= 2 && C[kind + "Mid"] && Math.random() < 0.6) return kind + "Mid";
+return kind;
+}
 function chatter(kind, chance, force) {
 if (CHATTER_SND[kind] && typeof snd !== "undefined") snd[CHATTER_SND[kind]]();
+kind = chatterStage(kind);
 if (!LOOT || !LOOT.chatter || !LOOT.chatter[kind] || !connected) return;
 const now = performance.now();
 if (earMode === "off") return;
@@ -4895,7 +4909,7 @@ case "pawnres": pawnRes(m); return;
 case "cas": casMsg(m); return;
 case "bought": snd.fx("buy"); chatter("buy", 0.35); return;
 case "deal": snd.fx("cash"); if (m.bad && !m.first) chatter("badDeal", 1, true); else chatter(m.first ? "firstDeal" : "deal", m.first ? 1 : 0.6, !!m.first); { const me = players.get(myId); if (me) floaty(me, "+" + money(m.cash), "ok"); } return;
-case "heat": { const me = players.get(myId); if (me && m.n >= 1) floaty(me, `+${m.n} Heat (${m.why})`, "no"); if (m.crew && /sloppy/.test(m.why)) chatter("crewSloppy", 0.7, true); else if (m.n >= 3) chatter("heatUp", 0.3); return; }
+case "heat": { const me = players.get(myId); if (me && m.n >= 1) floaty(me, `+${m.n} Heat (${m.why})`, "no"); if (m.crew && /sloppy/.test(m.why)) chatter("crewSloppy", 0.7, true); else if (m.n >= 3 && (bizOf() || {}).heat >= 20) chatter("heatUp", 0.3); return; }
 case "parts": {
 const names = m.got.map((id) => ECON.parts[id] ? ECON.parts[id].icon + " " + ECON.parts[id].name : id);
 showToast("Parts: " + names.join(", "));
@@ -4928,7 +4942,7 @@ case "enc": if (m.open && !enc && OA && OA.G) setTimeout(() => { if (OA.voiceMod
 case "encend": endEnc(m); return;
 case "chase": onChase(m); return;
 case "finale": openFinale(m); return;
-case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.bench ? `📊 ${m.bench}. ` : ""}+${money(m.reward)}, rent now ×${m.serve}.`); snd.fx("trained"); setTimeout(() => holdMyBeer("milestone"), 2600); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
+case "trained": burst2(m.name.toUpperCase() + " TRAINED!"); showToast(`🧠 ${m.name} (${m.year}) trained! ${m.bench ? `📊 ${m.bench}. ` : ""}+${money(m.reward)}, rent now ×${m.serve}.`); snd.fx("trained"); pingTab("phone"); if (activeTab === "phone") renderPhone(); return;
 case "online": chatter(bizOf() && bizOf().ms && bizOf().ms.online ? "rackOnline" : "firstOnline", 1, true); burst2("COMPUTE ONLINE!"); snd.fx("milestone"); return;
 case "patrol": chatter("patrol", 1, true); shakeCam(0.25); snd.fx("heat"); return;
 case "busted": chatter("busted", 1, true); showToast(`BUSTED: -${money(m.cash)}, -${m.units} units`); return;
@@ -5411,7 +5425,22 @@ else if (aiTab === "lab") renderLadder(box, b, L, M);
 else if (aiTab === "time") renderTimeline(box, b, L, M);
 else renderChat(box, b, best);
 }
+// The phone redraws a couple of times a second (run progress, rent, offers). A redraw between your
+// press and release swaps the button under your finger and the tap is lost, so while a press is in
+// progress inside the panel the redraw waits until just after the click lands.
+let phPressT = 0, phPend = false;
 function renderPhone() {
+if (phPressT && performance.now() - phPressT < 1500) { phPend = true; return; }
+renderPhoneNow();
+}
+{
+const pop = document.getElementById("w-pop");
+if (pop) pop.addEventListener("pointerdown", () => { phPressT = performance.now(); }, true);
+const up = () => { if (!phPressT) return; phPressT = 0; if (phPend) { phPend = false; setTimeout(renderPhoneNow, 40); } };
+addEventListener("pointerup", up, true);
+addEventListener("pointercancel", up, true);
+}
+function renderPhoneNow() {
 eggTabSync();
 document.querySelectorAll("#w-ph-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.ph === phTab));
 const box = $("#w-phone");
@@ -6121,6 +6150,9 @@ $("#w-g-title").textContent = GRID.name;
 const sb = $("#w-g-sites");
 sb.textContent = "";
 sb.hidden = !(GRID.sites && GRID.sites.length > 1);
+// the warehouse's stat chips wrap to two rows once it's running: reserve the room up front so the
+// floor doesn't jump down under your cursor mid-build
+$("#w-g-stats").classList.toggle("multi", !sb.hidden);
 for (const s of GRID.sites || []) {
 const b = el("button", s.id === GRID.loc ? "on" : "", `${s.id === "garage" ? "🏠" : "🏭"} ${s.name}${s.lock ? " 🔒" : ""}`);
 b.type = "button";
@@ -6849,7 +6881,7 @@ function objective() {
 if (!hero) return null;
 // in a pursuit the only objective is getting away: the best hide spot (one you're closer to than
 // any ground pursuer), or the garage door. Tapping runs you there and climbs in.
-if (chase && !chase.hide) { const hs = chaseHideBest(); if (hs) return { x: hs.x, y: hs.y, text: `🚨 ${"★".repeat(chase.tier)} ${chase.seen ? "Break line of sight" : "Stay out of sight"}: hide in ${hs.name}`, side: false, obj: hs.id, chase: true }; }
+if (chase && (!chase.hide || chase.hide === 2)) { const hs = chaseHideBest(); if (hs && chase.hide === 2) return { x: hs.x, y: hs.y, text: `🚨 They saw you climb in! Get out and run${hs.wp ? " (tap)" : `: ${hs.name}`}`, side: false, obj: hs.id || "", wpKey: hs.wp ? `${hs.x},${hs.y}` : "", chase: true }; if (hs && hs.wp) return { x: hs.x, y: hs.y, text: `🚨 ${"★".repeat(chase.tier)} Every hiding spot is watched. RUN: get behind a wall (tap)`, side: false, obj: "", wpKey: `${hs.x},${hs.y}`, chase: true }; if (hs) return { x: hs.x, y: hs.y, text: `🚨 ${"★".repeat(chase.tier)} ${chase.seen ? "Break line of sight" : "Stay out of sight"}: hide in ${hs.name}`, side: false, obj: hs.id, chase: true }; }
 const side = (hero.side || []).filter((q) => q.mark);
 const pick = side.find((q) => q.id === trackId);
 if (pick) return { x: pick.mark[0], y: pick.mark[1], text: pick.title, side: true };
@@ -6896,6 +6928,8 @@ if (lab.vram < need && need <= 200 && ready.length) return { x: null, text: `Nex
 if (ready.length && !lab.cur && !(nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length))) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
 if (nx && side[0] && lab.vram < labNeedGb(nx)) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 if (nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length)) { const mg = npcs.get("mags"); return { x: mg ? Math.floor(mg.obj.position.x) : null, y: mg ? Math.floor(mg.obj.position.z) : null, text: `${nx.name} needs ${labNeedGb(nx)} GB VRAM. Your garage can't. Lease the warehouse from Mags (Rust Flats)`, side: false, npc: mg ? "mags" : "" }; }
+// you own the warehouse and the GPUs are sitting in your stash: the next step is building, not shopping
+if (nx && !nx.finale && lab.vram < labNeedGb(nx) && (b.sites || []).some((s) => s && !s.lock) && partsHave("gpu") >= 8) { const st = MAP.objects.find((o) => o.type === "site"); return { x: st ? st.x : null, y: st ? st.y : null, text: `Build 8-GPU servers in the warehouse: ${partsHave("gpu")} GPUs are waiting in your stash (${nx.name} needs ${labNeedGb(nx).toLocaleString()} GB)`, side: false, obj: st ? st.id : "" }; }
 if (nx) { const need = labNeedGb(nx); const nd = nx.dataset && !(lab.data || []).includes(nx.id); return { x: null, text: lab.vram < need ? `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}). The Freed Intern sells GPUs.` : nd ? `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" }; }
 }
 if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
@@ -6909,9 +6943,9 @@ e.stopPropagation();
 const ob = objective();
 if (!ob || !connected) return;
 activity();
-if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); requestAnimationFrame(() => { const t = ob.sub === "lab" && (document.querySelector(".w-lab-run:not(.w-job-run) .w-call") || document.querySelector(".w-lab-run.spiked button") || document.querySelector(".w-lab-run:not(.w-job-run)")); if (t) t.scrollIntoView({ block: "nearest" }); }); return; } // what the tracker named is in view, not wherever you'd scrolled
+if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); requestAnimationFrame(() => { const nx = ".w-lab-m.next:not(.w-job)"; const t = ob.sub === "lab" && (document.querySelector(".w-lab-run:not(.w-job-run) .w-call") || document.querySelector(".w-lab-run.spiked button") || document.querySelector(".w-lab-run:not(.w-job-run)") || (/recipe/i.test(ob.text) && document.querySelector(`${nx} .w-recipe`)) || (/^Next: get /.test(ob.text) && document.querySelector(`${nx} .w-lab-data`)) || [...document.querySelectorAll(`${nx} button`)].find((x) => /^Train/.test(x.textContent)) || document.querySelector(nx)); if (t) t.scrollIntoView({ block: t.classList.contains("w-lab-m") ? "start" : "center" }); }); return; } // what the tracker named is in view, not wherever you'd scrolled
 if (ob.npc && npcs.get(ob.npc)) { const e2 = npcs.get(ob.npc); send({ t: "act", k: "npc", id: ob.npc }); showMarker(Math.floor(e2.obj.position.x), Math.floor(e2.obj.position.z), true); return; }
-if (ob.chase) { chaseAuto = true; chaseSent = ob.obj; }
+if (ob.chase) { chaseAuto = true; chaseSent = ob.obj || ob.wpKey || ""; }
 if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); return; }
 if (ob.x != null) { send({ t: "move", x: ob.x, y: ob.y }); showMarker(ob.x, ob.y, true); }
 });
@@ -6935,7 +6969,7 @@ closeFarDialogs();
 const ob = objective();
 // after one tap on the getaway objective, re-route if the safest hide spot changes mid-run
 if (!chase) chaseAuto = false;
-else if (chaseAuto && ob && ob.chase && ob.obj !== chaseSent && connected) { chaseSent = ob.obj; send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); }
+else if (chaseAuto && ob && ob.chase && (ob.obj || ob.wpKey || "") !== chaseSent && connected) { chaseSent = ob.obj || ob.wpKey || ""; if (ob.obj) send({ t: "act", k: "obj", id: ob.obj }); else send({ t: "move", x: ob.x, y: ob.y }); showMarker(ob.x, ob.y, true); }
 const box = $("#w-track");
 if (!ob || !connected) { box.hidden = true; $("#w-edge").hidden = true; if (world.beam) world.beam.g.visible = false; return; }
 box.hidden = false;
@@ -7321,25 +7355,54 @@ let best = null, bd = 7;
 for (const o of MAP.objects) if (o.type === "hide") { const d = Math.max(Math.abs(o.x - me.tx), Math.abs(o.y - me.ty)); if (d < bd) { bd = d; best = o; } }
 return best;
 }
-// The tracker's getaway pick: the nearest hide spot (or your garage) you can reach before any ground
-// pursuer, and whose straight line doesn't run past one. Sticky, so the tracker doesn't flip-flop mid-run.
-let chaseGoal = "", chaseAuto = false, chaseSent = "";
+// The tracker's getaway pick. A hide spot only works if nobody is watching when you climb in, so a
+// spot is ruled out when a ground pursuer gets there first, sits on the way, or will still be
+// within its sight range when you arrive (final playthrough: the old pick ignored sight, and one
+// tap on the tracker walked you into a culvert in full view of a drone: caught in 6 s, twice).
+// When every spot is watched, the pick is a "break line of sight" tile instead: somewhere close
+// that's behind a wall from every pursuer (or out of their range), so you lose them first.
+// Sticky, so the tracker doesn't flip-flop mid-run.
+let chaseGoal = "", chaseAuto = false, chaseSent = "", chaseWp = null;
+let OPQ = null;
+function opaqueAt(x, y) {
+if (!OPQ) { OPQ = new Uint8Array(MAP.w * MAP.h); for (let yy = 0; yy < MAP.h; yy++) for (let xx = 0; xx < MAP.w; xx++) { const ch = MAP.rows[yy][xx], L = MAP.legend[ch] || {}; OPQ[yy * MAP.w + xx] = L.wall || L.tree || L.rock || L.tomb || ch === "X" ? 1 : 0; } }
+return x < 0 || y < 0 || x >= MAP.w || y >= MAP.h ? 1 : OPQ[y * MAP.w + x];
+}
+// the server's line of sight (Bresenham over opaque tiles), so the pick agrees with the pursuers
+function losClearC(x0, y0, x1, y1) {
+const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+let err = dx - dy, x = x0, y = y0;
+for (let i = 0; i < 64; i++) {
+if (x === x1 && y === y1) return true;
+if ((x !== x0 || y !== y0) && opaqueAt(x, y)) return false;
+const e2 = 2 * err;
+if (e2 > -dy) { err -= dy; x += sx; }
+if (e2 < dx) { err += dx; y += sy; }
+}
+return true;
+}
 function chaseHideBest() {
 const me = players.get(myId);
 if (!me || !MAP) return null;
+const U = (ECON && ECON.chase && ECON.chase.units) || {};
 const SP = { "chase-drone": 2, "chase-car": 3, "chase-van": 3 };
 const foes = [...mons.values()].filter((e) => SP[e.type] && !e.dead);
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const sight = (e) => (U[e.type] && U[e.type].sight) || 8;
 const score = (o) => {
-const d = cheb(o.x, o.y, me.tx, me.ty);
-let trap = false;
+const d = cheb(o.x, o.y, me.tx, me.ty), tA = d / 3;
+let pen = 0;
 for (const e of foes) {
-if (cheb(o.x, o.y, e.tx, e.ty) / SP[e.type] <= d / 3 + 1) trap = true; // they get there first
+const fd = cheb(o.x, o.y, e.tx, e.ty);
+if (fd / SP[e.type] <= tA + 1) pen = Math.max(pen, 40); // they get there first
 // do they sit on the way? distance from the foe to the segment me -> spot
 const vx = o.x - me.tx, vy = o.y - me.ty, L = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((e.tx - me.tx) * vx + (e.ty - me.ty) * vy) / L));
-if (Math.hypot(me.tx + vx * t - e.tx, me.ty + vy * t - e.ty) < 2.5) trap = true;
+if (Math.hypot(me.tx + vx * t - e.tx, me.ty + vy * t - e.ty) < 2.5) pen = Math.max(pen, 40);
+// still in their sight when you climb in? (they close at their speed while you run)
+const near = Math.max(0, fd - SP[e.type] * tA);
+if (near <= sight(e) + 1 && (near <= 2 || losClearC(e.tx, e.ty, o.x, o.y))) pen = Math.max(pen, 30);
 }
-return d + (trap ? 40 : 0);
+return d + pen;
 };
 let best = null, bs = 1e9;
 for (const o of MAP.objects) {
@@ -7347,9 +7410,30 @@ if (o.type !== "hide" && o.type !== "garage") continue;
 const sc = score(o) - (o.id === chaseGoal ? 4 : 0); // hysteresis: keep the current pick unless another is clearly better
 if (sc < bs) { bs = sc; best = o; }
 }
-if (!best || bs >= 70) { chaseGoal = ""; return null; }
-chaseGoal = best.id;
-return { name: best.type === "garage" ? "your garage" : best.name, x: best.x, y: best.y, id: best.id };
+if (best && bs < 30) { chaseGoal = best.id; chaseWp = null; return { name: best.type === "garage" ? "your garage" : best.name, x: best.x, y: best.y, id: best.id }; }
+chaseGoal = "";
+if (!foes.length) return null;
+// nowhere safe to hide yet: break line of sight first. Keep the waypoint until you reach it.
+if (chaseWp && cheb(chaseWp.x, chaseWp.y, me.tx, me.ty) > 1 && performance.now() - chaseWp.t < 6000) return chaseWp;
+let wp = null, ws = 1e9;
+for (let r = 4; r <= 11; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || (dx + dy) % 2) continue; // the ring, every other tile
+const x = me.tx + dx, y = me.ty + dy;
+if (!(legend(x, y).walk) || opaqueAt(x, y)) continue;
+let ok = true, minF = 99;
+for (const e of foes) {
+const fd = cheb(x, y, e.tx, e.ty);
+minF = Math.min(minF, fd);
+if (fd / SP[e.type] <= r / 3 + 1) { ok = false; break; } // they'd beat you there
+if (fd <= sight(e) + 2 && losClearC(e.tx, e.ty, x, y)) { ok = false; break; } // still in view
+}
+if (!ok) continue;
+const sc = r - 0.4 * minF;
+if (sc < ws) { ws = sc; wp = { x, y }; }
+}
+if (!wp) return null;
+chaseWp = { name: "", x: wp.x, y: wp.y, id: "", wp: 1, t: performance.now() };
+return chaseWp;
 }
 function stepChase(dt, t, real) {
 // hidden players vanish (you see yourself as a ghost)

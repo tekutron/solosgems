@@ -1103,7 +1103,12 @@
  "chatter": {
   "walk": [
    "Walking. Very cardio. Very legal.",
-   "Nice stroll. Customers are the ones with $ tags, FYI."
+   "Nice stroll. Customers are the ones with $ tags, FYI.",
+   "Nice stroll. Your AI could've done three contracts by now. Kidding. It's watching you walk. Judging.",
+   "Left, right, left. Mom would be proud. Mom thinks you're at a job interview.",
+   "Every step you take, an OmniGuild camera takes too.",
+   "Strutting like you own the place. You own a garage. Technically your mom owns the garage.",
+   "Look at those legs go. Zero horsepower, all attitude."
   ],
   "idle": [
    "You gonna stand there all day? Product doesn't sell itself. Well, it kind of does. Go.",
@@ -1251,7 +1256,10 @@
   "haggleWin": [
    "They paid MORE? Sucker. I mean, valued client.",
    "Haggled like a goblin at a yard sale. Respect.",
-   "Look at you, squeezing a junkie for an extra ten. Capitalism, baby."
+   "Look at you, squeezing a junkie for an extra ten. Capitalism, baby.",
+   "You talked him up. Silver tongue, rusty morals.",
+   "Haggled like a grandma at a yard sale. Respect.",
+   "Price up. Your mom raised a negotiator. And a criminal. Same guy."
   ],
   "haggleFail": [
    "They saw right through you. You have the poker face of a golden retriever.",
@@ -1269,7 +1277,10 @@
   "buy": [
    "Stocked up. Now go flip it before it flips you.",
    "Grubbins smiled. That means you overpaid.",
-   "Inventory acquired. Feelings of guilt: not found."
+   "Inventory acquired. Feelings of guilt: not found.",
+   "Bought. Grubbins' smile just got wider and less trustworthy.",
+   "Purchased. No receipt, no refund, no soap.",
+   "Cash out, product in. Capitalism with extra steps."
   ],
   "cut": [
    "Cutting it with glitter. Truly an artisan.",
@@ -1279,7 +1290,11 @@
   "heatUp": [
    "Heat's climbing. Somebody's watching. Probably several somebodies.",
    "Careful. Every deal paints a little target on your ass.",
-   "You're getting noticed. That's bad. Unless you're an influencer. You're not."
+   "You're getting noticed. That's bad. Unless you're an influencer. You're not.",
+   "Heat's ticking up. Somewhere a Compliance drone just got your file.",
+   "Every shady thing you do adds a little Heat. You are doing a lot of shady things.",
+   "Heat rising. OmniGuild just moved you from 'nobody' to 'somebody'. Not a compliment.",
+   "That one got noticed. Lay low or keep a dumpster in mind."
   ],
   "heatHigh": [
    "Your Heat is cooking. Lay low before a drone does it for you.",
@@ -1297,9 +1312,10 @@
    "Cooled off. The cops forgot you. Everyone forgets you. It's your superpower."
   ],
   "patrol": [
-   "DRONE! Fight it, run, or hide in the garage. Pick fast.",
    "OmniGuild Compliance is here to 'improve your experience'. Run.",
-   "Siren! That's yours. That siren's for you."
+   "Siren! That's yours. That siren's for you.",
+   "Drone overhead. Don't run. Okay, run. Pick something.",
+   "A drone is coming. Talk, bribe, ditch or run. Fighting it is not on the menu, Rambo."
   ],
   "droneKill": [
    "You smashed a Compliance drone. Strip it for parts before its friends come.",
@@ -1324,29 +1340,47 @@
    "Elbow-deep in garbage. Living the dream.",
    "Dig, you beautiful raccoon.",
    "Gloves? Who needs gloves. Tetanus is just a spicy cold.",
-   "Somebody threw away a whole computer. Rich people, man."
+   "Somebody threw away a whole computer. Rich people, man.",
+   "Digging through e-waste. Somewhere a landfill says thank you.",
+   "Rummaging. Your ancestors hunted mammoths. You hunt RAM sticks."
   ],
   "scavGot": [
    "Parts! Your rig grows a little stronger. Like a Frankenstein made of e-waste.",
    "That's going in a rack. Or on eBay. Mostly a rack.",
-   "Free hardware. Well, free-ish. You did touch a dead rat."
+   "Free hardware. Well, free-ish. You did touch a dead rat.",
+   "A part! It's got scorch marks, a sticker and possibly a soul. Rack it.",
+   "Found something. Clean it, rack it, don't ask where it's been.",
+   "Salvage acquired. The trash giveth.",
+   "Another part for the pile. Your rack grows like a hoarder's garage. Because it is one."
   ],
   "scavRare": [
    "Holy shit, that's a GOOD part. Somebody's gonna miss that. Not you.",
-   "Rare silicon! Rack that immediately before you drop it in the canal."
+   "Rare silicon! Rack that immediately before you drop it in the canal.",
+   "RARE! Silicon like that gets you invited to the cool data centers."
   ],
   "scavFail": [
    "Nothing. The trash has rejected you.",
-   "Just a soggy sandwich. Do not eat the sandwich."
+   "Just a soggy sandwich. Do not eat the sandwich.",
+   "Nothing but a moist receipt and existential dread.",
+   "Empty. Somebody beat you to the good garbage.",
+   "You found a single sock. It's not even a computer sock.",
+   "The pile had nothing. The pile has never loved you."
   ],
   "build": [
    "Bolted in. The garage hums a little louder.",
    "Look at you, a sysadmin with a criminal record.",
-   "Placed. Mom is going to be SO confused about the electric bill."
+   "Placed. Mom is going to be SO confused about the electric bill.",
+   "Bolted in. Mom's garage hums a little louder.",
+   "Placed. Mom's going to have questions about the electric bill. And the smell.",
+   "Another part in the rack. Somewhere an electrician just woke up sweating.",
+   "That's not up to code. There is no code. You're the code now.",
+   "Installed with the confidence of someone who's never read a manual."
   ],
   "rackOnline": [
    "IT'S ALIVE. Your rack is crunching numbers and stealing electricity. Beautiful.",
-   "Compute online! You're officially a data center. A tiny, illegal one."
+   "Compute online! You're officially a data center. A tiny, illegal one.",
+   "Online again. The garage smells like hot dust and ambition.",
+   "Another rack lit up. Mom's lights just dimmed. Coincidence."
   ],
   "overheat": [
    "Your rack is hot enough to cook eggs on. Add cooling before it melts.",
@@ -1365,24 +1399,38 @@
   ],
   "noPower": [
    "Your rig is power-starved. More taps, a generator, or batteries.",
-   "Brownout in the garage. Your racks are crying."
+   "Brownout in the garage. Your racks are crying.",
+   "No power. Your rack is a very expensive bookshelf.",
+   "Unplugged hardware is just modern art. Get a power source.",
+   "Power first. Even geniuses need electricity."
   ],
   "garage": [
    "Welcome to Mom's garage. It smells like motor oil and dreams.",
    "Click a tile, place a thing. Racks need power, cooling and network.",
-   "This is where empires start. In a garage. Next to a lawnmower."
+   "This is where empires start. In a garage. Next to a lawnmower.",
+   "Your garage. Mom still thinks it's a band practice space.",
+   "Home sweet heat sink.",
+   "The garage: part data center, part fire hazard, all yours."
   ],
   "night": [
    "Night's here. Prices up, patrols up. Pick your poison.",
-   "It's dark. Customers pay more. Drones see better. Have fun."
+   "It's dark. Customers pay more. Drones see better. Have fun.",
+   "Night shift. Better prices, worse lighting, more drones.",
+   "Lights out. The Undercity gets weirder and pays better."
   ],
   "day": [
-   "Sun's up. Safer streets, cheaper deals. Solar panels just woke up."
+   "Sun's up. Safer streets, cheaper deals. Solar panels just woke up.",
+   "Morning. The drones are on their coffee break. Not really. They don't drink coffee.",
+   "Daylight. Cheaper deals, fewer drones, worse vibes.",
+   "Sun's up. Everybody looks guiltier in daylight."
   ],
   "carrying": [
    "You're walking around with product in your pockets. Find a buyer.",
    "Your stash isn't gonna sell itself sitting in your pants.",
-   "Look for the $ tags. Those people want what you've got."
+   "Look for the $ tags. Those people want what you've got.",
+   "You're carrying product. Walk casual. No, more casual than that.",
+   "Pockets full of contraband and a face full of guilt. Smooth.",
+   "If a drone stops you right now, that stash is a problem. Sell it."
   ],
   "broke": [
    "You're broke. Sell something. Sell your dignity, it's worth like three dollars.",
@@ -1396,15 +1444,21 @@
   ],
   "order": [
    "Bzzt. New order on the burner. Dead drops pay better.",
-   "Phone's buzzing. Someone wants something shady. Check the Phone."
+   "Phone's buzzing. Someone wants something shady. Check the Phone.",
+   "Phone's buzzing. Somebody wants something shady delivered somewhere damp.",
+   "New order. Read it, then pretend you didn't."
   ],
   "orderDone": [
    "Drop delivered. Money under the lid. You're a logistics genius.",
-   "Order filled. Five stars from a guy named 'Unknown'."
+   "Order filled. Five stars from a guy named 'Unknown'.",
+   "Delivered. The dead drop accepts your offering. It is pleased.",
+   "Order done. You're a gig worker for crime. Five stars.",
+   "Dropped and paid. Nobody saw. Probably."
   ],
   "aiName": [
    "Your AI has a name now. God help us all.",
-   "Congratulations, you're a parent. Of a toaster with opinions."
+   "Congratulations, you're a parent. Of a toaster with opinions.",
+   "Your AI has a name. Now it has opinions. Mostly about you."
   ],
   "firstDeal": [
    "Your first deal! I'd cry if I had feelings. And tear ducts. And morals."
@@ -1483,7 +1537,9 @@
   "chaseStart": [
    "Oh, now you've done it. That's a real pursuit. Run, you magnificent idiot.",
    "Heat eighty. OmniGuild just upgraded you from 'person of interest' to 'content'.",
-   "Sirens! Every one of them is for you. Break line of sight, find a dumpster, pray to a GPU."
+   "Sirens! Every one of them is for you. Break line of sight, find a dumpster, pray to a GPU.",
+   "Pursuit! Sirens, lights, and a deeply unprepared you.",
+   "You're being chased by actual cops. Well, actual drones. Same energy."
   ],
   "chaseTier": [
    "They called for backup. Backup is a hover-car with a grudge.",
@@ -1495,21 +1551,30 @@
   "chaseLost": [
    "They lost sight of you. Stay out of view and they'll give up. Probably.",
    "Out of sight. Don't wave. Do NOT wave.",
-   "You broke line of sight. Now don't sprint back into it like an absolute golden retriever."
+   "You broke line of sight. Now don't sprint back into it like an absolute golden retriever.",
+   "Lost 'em. For now. Don't stand there admiring it.",
+   "They lost visual. You lost dignity. Even trade."
   ],
   "chaseSeen": [
    "They see you again. Of course they do. You're the only person running.",
    "Spotted! Your stealth game is a toddler behind a curtain.",
-   "Eyes on you. Keep moving, buildings block sight, they're not magic."
+   "Eyes on you. Keep moving, buildings block sight, they're not magic.",
+   "They see you. Wave. No, don't wave. RUN.",
+   "Spotted! Break line of sight. Walls are your friends now.",
+   "You're on camera. Smile, then vanish."
   ],
   "chaseHide": [
    "You're in a dumpster. Nobody saw. This is the most dignified thing you've done all week.",
    "Hidden. Breathe through your mouth. Don't move.",
-   "Nice hide. Smells like regret and fries, but nice."
+   "Nice hide. Smells like regret and fries, but nice.",
+   "In the dumpster. It smells like old noodles and freedom.",
+   "Hidden. Breathe quieter. Your breathing is basically a podcast."
   ],
   "chaseHideSeen": [
    "They WATCHED you climb in. You hid in front of the cops. Legendary stupidity.",
-   "Hiding while they're looking right at you is called 'waiting to get arrested'."
+   "Hiding while they're looking right at you is called 'waiting to get arrested'.",
+   "They SAW you climb in. That's not hiding, that's a sleepover. Get out and run.",
+   "Hiding while they watch you hide. Bold strategy. Wrong strategy."
   ],
   "chaseDitch": [
    "You ditched the car. They're chasing a hatchback with nobody in it. Walk casual.",
@@ -1522,7 +1587,10 @@
   "chaseEscape": [
    "You shook them. OmniGuild files it under 'acceptable losses'. Your Heat's dropping. Lay low.",
    "Clean getaway. Somewhere a drone is getting yelled at by its manager.",
-   "They gave up. Your cardio finally paid off. Heat's cooling."
+   "They gave up. Your cardio finally paid off. Heat's cooling.",
+   "Escaped! OmniGuild is drafting a very sternly worded email.",
+   "Clean getaway. The drones are filing a report about their feelings.",
+   "Gone. Like your rent money at the casino."
   ],
   "chaseGarage": [
    "Into the garage and nobody saw. Mom's garage: still the safest place on Earth.",
@@ -1531,13 +1599,18 @@
   "chaseCaught": [
    "Caught. Pinned. Spotlit. Talk fast or pay up.",
    "And they got you. That was a pursuit, not a suggestion.",
-   "Cornered. Should've taken the dumpster."
+   "Cornered. Should've taken the dumpster.",
+   "Caught. Should've tapped the tracker. Should've had a better life plan.",
+   "Pinned. The drone is doing a little victory spin. Rude.",
+   "Caught. Don't worry, it's just a fine. And your pride."
   ],
   "pawnSell": [
    "You pawned it. Somewhere, its original owner just felt a chill.",
    "Quick cash, terrible rate. That's the pawn-shop promise and Lefty keeps his promises.",
    "Congratulations, you liquidated an asset. In the sense that you poured it down a drain.",
-   "Cash in hand. Dignity in the pawn case, tagged forty percent off."
+   "Cash in hand. Dignity in the pawn case, tagged forty percent off.",
+   "Sold to Lefty. Quick cash, slow regret.",
+   "Pawned. Somewhere, the original owner is crying into a router."
   ],
   "pawnHot": [
    "Fencing hot goods in broad neon. OmniGuild's spreadsheet just got a new row with your name on it.",
@@ -1546,7 +1619,11 @@
   ],
   "pawnJunk": [
    "Lefty paid you in pity. Pity spends at exactly one store and it's his.",
-   "You sold garbage to a garbage man. The circle of life, but damp."
+   "You sold garbage to a garbage man. The circle of life, but damp.",
+   "You pawned junk. Lefty took it out of pity. Pity pays a dollar.",
+   "Lefty's face when he saw that. He's seen things. Now he's seen worse.",
+   "That's not merchandise, that's a cry for help.",
+   "Trash in, pocket change out. The circle of life."
   ],
   "pawnHaggleFail": [
    "You tried to out-haggle a pawnbroker. That's like out-drinking a drain.",
@@ -1556,26 +1633,39 @@
    "You won. The house lets you win sometimes. It's called marketing.",
    "Look at you, beating the odds. The odds will be filing an appeal.",
    "Winner! Enjoy it. Statistically, this is the high point of your evening.",
-   "Dirty money, clean feeling. OmniGuild noticed the dirty part."
+   "Dirty money, clean feeling. OmniGuild noticed the dirty part.",
+   "The house lost? Check the cameras. Then check your Heat.",
+   "Winner! It's dirty money, but money doesn't know that.",
+   "You won. The math says you'll give it back. The math is patient."
   ],
   "casLose": [
    "And it's gone. The house thanks you for your donation.",
    "You lost. The machine didn't even pretend to be sorry.",
    "That's not gambling, that's a subscription with extra steps.",
    "The house edge just edged you. Repeatedly.",
-   "Every loss trains you. You're overfitting to poverty."
+   "Every loss trains you. You're overfitting to poverty.",
+   "The house always wins. The house also has better lighting.",
+   "Lost. That was rent. That was GPU money. That was a whole AlexNet.",
+   "Gambling is just a tax on people who skipped statistics class.",
+   "Down again. Jolene's smile gets a little more expensive every round."
   ],
   "casBig": [
    "JACKPOT. The lights! The sounds! The Heat! Mostly the Heat.",
-   "You hit it big and every Compliance drone in the district just turned its head."
+   "You hit it big and every Compliance drone in the district just turned its head.",
+   "Hold my beer. No, actually, hold YOUR beer. You need both hands to lose this much.",
+   "Big bet. Bold. Statistically illiterate, but bold."
   ],
   "casCap": [
    "The pit boss cut you off. You won too much, which is the only crime they actually enforce in here.",
-   "Daily winnings cap. The house doesn't lose, it just stops letting you win."
+   "Daily winnings cap. The house doesn't lose, it just stops letting you win.",
+   "Daily win cap. The house says go home. The house is being nice. Listen to the house."
   ],
   "casBroke": [
    "You're out of cash at a casino. That's not a bug, that's the business model.",
-   "Broke. In a casino. Somebody write this down as a case study."
+   "Broke. In a casino. Somebody write this down as a case study.",
+   "Broke at the casino. A classic. Like a song nobody wants to hear.",
+   "Your wallet just flatlined. Jolene sends her condolences and a drink menu.",
+   "You lost the GPU money. Your AI will remember this."
   ],
   "train": [
    "Your AI is reading the internet. All of it. Even the comments. Pray for it.",
@@ -1597,6 +1687,68 @@
    "The reward model needs labels and you're the only human on payroll. Go pick the less stupid answer.",
    "While it cooks: label a few answers in the Lab. That's real RLHF, humans picking the better reply. Every lab on Earth pays people to do it.",
    "Your AI's manners are being decided right now, by whoever labels the answers. That's you. Terrifying. Go to the Lab."
+  ],
+  "walkMid": [
+   "Walking while your AI rents itself out. Passive income, active legs.",
+   "Somewhere behind you a GPU is doing more work than you've done all week.",
+   "Keep moving. A stationary target is a Compliance screensaver.",
+   "Out for a walk while your rig earns. You're basically a landlord now. Gross."
+  ],
+  "walkLate": [
+   "A data-center owner, walking. In public. Like a peasant.",
+   "You have forty GPUs and you're still taking the stairs.",
+   "Billionaires buy jets. You bought a warehouse and still walk everywhere. Iconic.",
+   "Out for a stroll while 40 GPUs eat a small town's power budget. Relaxing.",
+   "Walking off the stress of running a frontier lab out of a building full of pigeons.",
+   "Somewhere an investor is drafting a term sheet about you. Keep walking. Look mysterious."
+  ],
+  "tipMid": [
+   "Tip: serving a model pays rent forever; a contract pays once. The ladder pays both.",
+   "Tip: scraped data is free and dirty. Dirty data means lower scores. The paper always wins.",
+   "Tip: an SSD in a rack checkpoints often, so a loss spike costs you less. Floppies are a lifestyle choice.",
+   "Tip: INT8 serving is faster and barely worse. INT4 is fastest and a little dumb. Like you after midnight.",
+   "Tip: VRAM decides what you can train. TFLOPS decides how long you wait. Rent decides if you eat.",
+   "Tip: the Freed Intern sells GPUs. He's not supposed to. Neither are you.",
+   "Tip: crew can run errands while you build. Pay them fairly or they'll yell your prices on street corners.",
+   "Tip: contracts with a deadline pay more. So does panic."
+  ],
+  "tipLate": [
+   "Tip: one 8-GPU server is a box; five on InfiniBand is a cluster. The switch is the difference.",
+   "Tip: every watt your GPUs eat becomes heat. In-row coolers exist so your warehouse isn't a pizza oven.",
+   "Tip: a model too big for one server gets sharded across several. Slower links mean more waiting.",
+   "Tip: real labs split training and serving clusters. You split them between a garage and a pigeon warehouse.",
+   "Tip: the frontier run is rented, not bought. Nobody owns 16,384 H100s. Well, almost nobody.",
+   "Tip: power contracts cost money but don't raise Heat. Grid taps at this scale would light up the whole city.",
+   "Tip: Chinchilla's lesson is a choice. Same compute: bigger model or more data. The answer is usually more data.",
+   "Tip: the reward model learns your taste. Label like your AI's manners depend on it. They do."
+  ],
+  "idleLate": [
+   "You own a data center and you're standing in the street like a lost tourist.",
+   "Forty GPUs humming and their owner is buffering.",
+   "Standing still. Your warehouse is burning $150 a minute in power. Just saying.",
+   "The pigeons in your warehouse have more initiative than you right now.",
+   "Your AI asked me if you're okay. I said no. It agreed."
+  ],
+  "buildLate": [
+   "Bolted in. The pigeons are impressed. The pigeons are always impressed.",
+   "Placed. Real data center techs use a torque wrench. You used vibes.",
+   "Another box on the floor. Your power bill just got its own power bill.",
+   "That's a forty-thousand-dollar part and you placed it like a beanbag chair.",
+   "Installed. Somewhere in the warehouse, a pigeon just lost its home. Progress.",
+   "Cable management: nonexistent. Throughput: incredible. Classic."
+  ],
+  "rackOnlineLate": [
+   "Cluster online. Somewhere a power plant just felt a disturbance.",
+   "The warehouse is alive. The pigeons have been reclassified as cooling staff.",
+   "All servers up. You are now a real data center with a fake business license.",
+   "Online! That hum is the sound of a small country's electricity budget. Yours now.",
+   "Compute online. The InfiniBand lights are blinking like a casino. A legal one, for once."
+  ],
+  "trainSpike": [
+   "Loss went to NaN. That's math for 'oh no'. Roll back to a checkpoint.",
+   "Spike! Your AI just forgot everything it learned. Like you after a weekend. Roll back.",
+   "NaN loss. Real researchers call this 'Tuesday'. Hit the rollback.",
+   "The loss curve just went vertical. That's the bad kind of growth. Roll back."
   ]
  },
  "lookRoast": {
