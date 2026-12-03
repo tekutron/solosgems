@@ -4047,14 +4047,14 @@ function labModelOf(id) { return ((ECON && ECON.lab && ECON.lab.models) || []).f
 function labTick(changed) {
 if (activeTab !== "phone" || phTab !== "ai") return;
 if (changed) return renderPhone();
-const L = bizOf() && bizOf().lab, bar = document.querySelector(".w-lab-run .w-lab-bar");
+const L = bizOf() && bizOf().lab, bar = document.querySelector(".w-lab-run:not(.w-job-run) .w-lab-bar");
 const jb = document.querySelector(".w-job-run .w-lab-bar");
 if (L && L.job && jb) { const pc = Math.round((L.job.frac || 0) * 100); jb.querySelector("i").style.width = pc + "%"; jb.querySelector("span").textContent = pc + "%"; const et = document.querySelector(".w-job-run .w-lab-eta"); if (et && !L.job.why) et.textContent = `About ${fmtDur((L.job.secs || 0) * (1 - (L.job.frac || 0)))} left.`; }
 if (!L || !bar) return;
 const pc = Math.round((L.frac || 0) * 100);
 bar.querySelector("i").style.width = pc + "%";
 bar.querySelector("span").textContent = pc + "%";
-const m = ECON.lab.models.find((x) => x.id === L.cur), eta = document.querySelector(".w-lab-run .w-lab-eta");
+const m = ECON.lab.models.find((x) => x.id === L.cur), eta = document.querySelector(".w-lab-run:not(.w-job-run) .w-lab-eta");
 if (m && eta && !L.why) eta.textContent = `About ${fmtDur(labSecs(m, L) * (1 - (L.frac || 0)))} left at ${L.eflops} useful TF.`;
 }
 function renderJobs(box, L) {
