@@ -834,8 +834,8 @@ showMarker(x, y);
 function frame() {
 requestAnimationFrame(frame);
 const now = performance.now();
-const t = clock.getElapsedTime();
 const dt = Math.min(0.05, clock.getDelta());
+const t = clock.elapsedTime;
 if (keys.has("ArrowLeft")) cam.yaw += 1.8 * dt;
 if (keys.has("ArrowRight")) cam.yaw -= 1.8 * dt;
 if (keys.has("ArrowUp")) cam.pitch = Math.min(1.35, cam.pitch + dt);

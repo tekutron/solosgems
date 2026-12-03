@@ -3701,7 +3701,9 @@ let l = 1;
 while (l < 99 && xp >= WORLD_XP[l + 1]) l++;
 return l;
 }
-const WORLD_SYSTEM = `You are a character in the Herald's world, a small, cozy, comic fantasy world on the Solos Gems website. Dead AI tools from the site's DeathStack comics live on here as ghosts, and silly comic creatures roam the field. Reply in character in one to three short sentences, under 60 words. Be funny and a little snarky, but kind underneath, and keep it PG. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.`;
+const WORLD_SYSTEM = `You are a character in the Herald's world, a small, cozy, comic fantasy world on the Solos Gems website. Dead AI tools from the site's DeathStack comics live on here as ghosts, and silly comic creatures roam the field. Reply in character in one to three short sentences, under 60 words. Be funny and a little snarky, but kind underneath, and keep it PG. Speak plainly; never use em dashes, "thee", "thou" or "mortal". Never say you are an AI model. Never promise items, gold or rewards; the game decides those. If asked for real-world advice or anything unsafe, deflect in character.
+
+The whole world (never invent other places, people or quests): the town of Gemhollow, with the Herald's tavern, a cooking fire by the square, a bank chest, a lever marked DO NOT PULL and Grubbins the shady merchant's stall; Smug Pond and the Brooding River to the north and east, where you fish Sardonic Sardines, Smug Trout and Existential Eels; the Comic Field to the southeast with Prompt Gremlins, Hallucinated Ducks and the Feature Creep; and the DeathStack Graveyard to the northwest, home to the Ghost of the AI Pin, the Ghost of Tay and the Ghost of Neeva. Skills are Fishing, Cooking, Fighting and Bad Ideas. The Soggy Marsh to the east is closed for now.`;
 function worldClean(s, n) {
 return String(s || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 }
@@ -3722,7 +3724,14 @@ return new Date().toISOString().slice(0, 10);
 }
 function worldAiText(out) {
 const t = (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || "";
-return String(t).replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 360);
+let s = String(t).replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim();
+// Cut long replies at the last full sentence instead of mid-word.
+if (s.length > 320) {
+s = s.slice(0, 320);
+const end = Math.max(s.lastIndexOf(". "), s.lastIndexOf("! "), s.lastIndexOf("? "));
+s = end > 80 ? s.slice(0, end + 1) : s.replace(/\s+\S*$/, "") + "...";
+}
+return s;
 }
 
 export class WorldRoom {
@@ -4729,7 +4738,7 @@ const max = this.maxHp(h);
 const healed = Math.min(it.heal, max - h.hp);
 h.hp += healed;
 this.dirty(p);
-this.game(p, it.heal ? `You eat the ${it.name}. It heals ${healed}.` : `You eat the ${it.name}. Crunchy. Why did you do that?`);
+this.game(p, !it.heal ? `You eat the ${it.name}. Crunchy. Why did you do that?` : healed ? `You eat the ${it.name}. It heals ${healed}.` : `You eat the ${it.name}. You were already at full health, so that was purely for fun.`);
 if (it.bad) this.xp(p, "badideas", it.bad);
 if (p.act && p.act.k === "mon") p.atkCd = Math.max(p.atkCd, 2);
 return this.touch(p);
@@ -4916,7 +4925,7 @@ const lv = (s) => this.lvl(h, s);
 const ctx = `The player is ${h.name}, Renown level ${worldLevel(h.renown)}, Fishing ${lv("fishing")}, Cooking ${lv("cooking")}, Fighting ${lv("fighting")}, Bad Ideas ${lv("badideas")}, carrying ${h.gold} gold, died ${h.deaths || 0} times.${h.pet ? " A judgmental goose follows them." : ""}${ms ? ` Your side mission "${ms.name}": ${!st ? "not offered yet (" + ms.offer + ")" : st.s === "done" ? "they already finished it for you" : "in progress (" + ms.progress + ")"}.` : ""}${npc.shop ? " You run the shop; you sell bread, a ladle, a hat, a fishing rod, an oven mitt, a lucky pebble and mystery boxes." : ""}`;
 let reply = "";
 try {
-reply = await this.aiRun(CHAT_MODEL, `${WORLD_SYSTEM}\n\n${npc.persona}\n\n${ctx}`, text, 120);
+reply = await this.aiRun(CHAT_MODEL, `${WORLD_SYSTEM}\n\n${npc.persona}\n\n${ctx}`, text, 100);
 } catch (err) {}
 this.npcSay(p, npc, reply || fallback(), !reply);
 }
