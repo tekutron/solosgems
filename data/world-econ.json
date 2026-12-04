@@ -1809,7 +1809,7 @@
     "at": 0.65,
     "title": "A GPU is dying",
     "text": "One A100's memory is throwing ECC errors. It hasn't crashed yet. It's thinking about it.",
-    "def": "ride",
+    "def": "drain",
     "learn": "Big runs drain flaky nodes before they crash: Meta's Llama 3 run had 419 unexpected interruptions in 54 days, and about 17% of them were GPU memory (HBM) failures.",
     "opts": [
      {

@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v29)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v30)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -4417,6 +4417,9 @@ this.ctx.acceptWebSocket(pair[1]);
 pair[1].serializeAttachment({ key });
 const p = { key, ws: pair[1], id: ++this.seq, hero, path: [], act: null, skillT: 0, anim: "", d: true, privDirty: true, saveDirty: true, lastChat: 0, lastAi: 0, lastTalk: 0, msgT: 0, msgN: 0, eatT: 0, leverT: 0, site: "garage", zone: "", shopOpen: false, bankOpen: false, earTick: this.tickN };
 p.joinT = Date.now();
+// no drone stop the moment you walk in (the 25 s patrol gap starts now), and a stop's
+// cooldown carries over a reload
+p.patrolT = Math.max(Date.now() - 5000, (hero.biz && hero.biz.patrolT) || 0);
 this.players.set(key, p);
 a.keys.add(key);
 // While you were away the rig kept humming (at a discount, capped).
@@ -6565,6 +6568,8 @@ if (L.call && !L.ft) {
 // a decision mid-run: training waits for you (or picks the safe default after callAuto s)
 const cl = this.callDef(L.call.id);
 if (!cl) L.call = null;
+// the clock stops while a drone has you pinned or you're running from one
+else if (!offline && (p.enc || p.chase) && secs > 0) { L.call.t = (L.call.t || Date.now()) + secs * 1000; if (L.why !== "decide: " + cl.title) p.privDirty = true; L.why = "decide: " + cl.title; return true; }
 else if (offline || Date.now() - (L.call.t || 0) > ((this.econ.lab && this.econ.lab.callAuto) || 60) * 1000) this.labCall(p, { pick: cl.def, auto: 1 }, offline);
 else { if (L.why !== "decide: " + cl.title) p.privDirty = true; L.why = "decide: " + cl.title; return true; }
 }
@@ -7780,6 +7785,7 @@ if (mon) this.dropMon(a, mon);
 // a stop is a stop: no fresh drone for ~100 s, and Heat drains fast for a minute, so a player at
 // high Heat isn't pinned by a new drone every 40 s (live play: three stops in four minutes)
 p.patrolT = Date.now() + 75000;
+b.patrolT = p.patrolT; // survives a reload: rejoining isn't a fresh stop
 b.chill = Math.max(b.chill || 0, Date.now() + 60000);
 this.send(p, { t: "encend", how, text, heat: Math.round(b.heat) });
 this.send(p, this.bzMsg(p));
@@ -8024,6 +8030,7 @@ this.toArea(h.area, { t: "pinfo", p: this.pub(p) });
 if (how === "gone") return;
 b.chaseCool = now + C.cool * 1000;
 p.patrolT = now + 60000; // let them enjoy the getaway: no scan drone right after
+b.patrolT = p.patrolT;
 b.heat = Math.max(0, b.heat + C.escapeHeat);
 b.chill = now + C.chill * 1000;
 b.escapes = (b.escapes || 0) + 1;
