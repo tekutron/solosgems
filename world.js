@@ -5044,7 +5044,7 @@ if (me) { me.hp = hero.hp; me.max = hero.max; }
 return;
 }
 case "bz":
-if (hero && hero.biz) { { const h0 = hero.biz.heat || 0; for (const th of [60, 80]) if (h0 < th && m.heat >= th) snd.fx("heat", { gap: 3000 }); } hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; if (hero.biz.lab) { const HL = hero.biz.lab, key = () => HL.cur + "|" + (HL.why || "") + "|" + (HL.job ? HL.job.tpl + (HL.job.why || "") : ""); const was = key(); if (m.lab) Object.assign(HL, m.lab); else { HL.cur = ""; HL.why = ""; HL.ft = false; } HL.job = m.job || null; labTick(was !== key()); } renderBiz(); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
+if (hero && hero.biz) { { const h0 = hero.biz.heat || 0; for (const th of [60, 80]) if (h0 < th && m.heat >= th) snd.fx("heat", { gap: 3000 }); } hero.gold = m.cash; hero.biz.heat = m.heat; hero.biz.flops = m.flops; if (hero.biz.lab) { const HL = hero.biz.lab, key = () => HL.cur + "|" + (HL.why || "") + "|" + (HL.job ? HL.job.tpl + (HL.job.why || "") : ""); const was = key(); if (m.lab) Object.assign(HL, m.lab); else { HL.cur = ""; HL.why = ""; HL.ft = false; } HL.job = m.job || null; labTick(was !== key()); } renderBiz(); $("#w-gold").textContent = money(hero.gold); if (garageOpen) $("#w-g-sub").textContent = `${GRID.w}×${GRID.h} · ${money(hero.gold)}`; }
 return;
 case "want":
 if (m.p) WANTS[m.id] = [m.p, m.n]; else delete WANTS[m.id];
@@ -5270,9 +5270,11 @@ eggLoss(cv, g, W, H, L);
 function labJob(id) { return ((ECON && ECON.lab && ECON.lab.jobs) || []).find((j) => j.id === id) || null; }
 function labModelOf(id) { return ((ECON && ECON.lab && ECON.lab.models) || []).find((m) => m.id === id) || null; }
 // Every tick: nudge the progress bar in place (a full re-render would eat what you're typing).
+// after you press Train, the run card (and its label card) comes into view once the run starts
+let runScroll = 0;
 function labTick(changed) {
 if (activeTab !== "phone" || phTab !== "ai") return;
-if (changed) return renderPhone();
+if (changed) { renderPhone(); if (runScroll && performance.now() - runScroll < 5000) { const rc = document.querySelector(".w-lab-run:not(.w-job-run)"); if (rc) { runScroll = 0; rc.scrollIntoView({ block: "start" }); } } return; }
 const L = bizOf() && bizOf().lab, bar = document.querySelector(".w-lab-run:not(.w-job-run) .w-lab-bar");
 const jb = document.querySelector(".w-job-run .w-lab-bar");
 if (L && L.job && jb) { const pc = Math.round((L.job.frac || 0) * 100); jb.querySelector("i").style.width = pc + "%"; jb.querySelector("span").textContent = pc + "%"; const et = document.querySelector(".w-job-run .w-lab-eta"); if (et && !L.job.why) et.textContent = `About ${fmtDur((L.job.secs || 0) * (1 - (L.job.frac || 0)))} left.`; }
@@ -5497,7 +5499,7 @@ const bt = el("button", "w-btn w-fin-go", `🚀 Lease ${(F.gpus || 0).toLocaleSt
 bt.type = "button";
 bt.disabled = !!L.cur || !!L.job || !hasData || hero.gold < F.lease;
 bt.title = bt.disabled ? (!hasData ? "Get the dataset first" : hero.gold < F.lease ? `You need ${money(F.lease)}` : "The rig is busy") : `About ${fmtDur(secs)} on the leased cluster. Your own sites keep renting meanwhile.`;
-bt.onclick = () => send({ t: "ai", op: "train", id: m.id });
+bt.onclick = () => { send({ t: "ai", op: "train", id: m.id }); runScroll = performance.now(); };
 card.appendChild(bt);
 box.appendChild(card);
 return;
@@ -5510,7 +5512,7 @@ const bt = el("button", "w-btn sm", extra ? `Train · +${money(extra)} data` : "
 bt.type = "button";
 bt.disabled = !!L.cur || !!L.job || !(L.eflops > 0) || L.vram < need || !hasData || hero.gold < extra;
 bt.title = bt.disabled ? (L.cur ? "Already training" : L.job ? "The rig is busy with a contract" : !(L.eflops > 0) ? "Get a rack online first" : L.vram < need ? `Needs ${need} GB VRAM` : !hasData ? "Get the dataset first" : `The extra tokens cost ${money(extra)}`) : `Train ${m.name}${extra ? ` (${money(extra)} buys the extra tokens this recipe needs)` : ""}. Rent pauses while it trains.`;
-bt.onclick = () => send({ t: "ai", op: "train", id: m.id });
+bt.onclick = () => { send({ t: "ai", op: "train", id: m.id }); runScroll = performance.now(); };
 card.appendChild(bt);
 }
 box.appendChild(card);
@@ -6733,7 +6735,7 @@ seen.add(it.id);
 let l = gLab.get(it.id);
 if (!l) { l = el("div", "w-g-call"); box.appendChild(l); gLab.set(it.id, l); }
 const st = c.st[it.id] || { iss: [] };
-const html = it.dead ? "💀 FRIED" : st.iss.length ? st.iss.map((i) => ISS[i] || i).join(" ") : `${st.f} TF`;
+const html = it.dead ? "💀 FRIED" : st.iss.length ? st.iss.map((i) => ISS[i] || i).join(" ") : st.f >= 1000 ? `${(st.f / 1000).toFixed(1)}k TF` : `${st.f} TF`;
 if (l.innerHTML !== html) l.innerHTML = html;
 l.className = "w-g-call " + (it.dead || (st.iss.length && !st.on) ? "bad" : st.iss.length ? "warn" : "good");
 l.style.left = (r.left - sr.left + (PADX + it.x * CW + CW / 2) * k) + "px";
@@ -7110,10 +7112,10 @@ if (lab.vram >= need && !nd) return { x: null, text: nx.recipes && !(lab.rec || 
 if (lab.vram >= need && nd && hero.gold >= (nx.dataset.cash || 0)) return { x: null, text: `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)`, side: false, phone: "ai", sub: "lab" };
 if (lab.vram < need && need <= 200 && ready.length) return { x: null, text: `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}).${jobsTxt}`, side: false, phone: "ai", sub: "jobs" };
 }
-if (ready.length && !lab.cur && !(nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length))) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
-if (nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length)) { const mg = npcs.get("mags"); return { x: mg ? Math.floor(mg.obj.position.x) : null, y: mg ? Math.floor(mg.obj.position.z) : null, text: `${nx.name} needs ${labNeedGb(nx)} GB VRAM. Your garage can't. Lease the warehouse from Mags (Rust Flats)`, side: false, npc: mg ? "mags" : "" }; }
 // you own the warehouse and the GPUs are sitting in your stash: the next step is building, not shopping
 if (nx && !nx.finale && lab.vram < labNeedGb(nx) && (b.sites || []).some((s) => s && !s.lock) && partsHave("gpu") >= 8) { const st = MAP.objects.find((o) => o.type === "site"); return { x: st ? st.x : null, y: st ? st.y : null, text: `Build 8-GPU servers in the warehouse: ${partsHave("gpu")} GPUs are waiting in your stash (${nx.name} needs ${labNeedGb(nx).toLocaleString()} GB)`, side: false, obj: st ? st.id : "" }; }
+if (ready.length && !lab.cur && !(nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length))) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
+if (nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length)) { const mg = npcs.get("mags"); return { x: mg ? Math.floor(mg.obj.position.x) : null, y: mg ? Math.floor(mg.obj.position.z) : null, text: `${nx.name} needs ${labNeedGb(nx)} GB VRAM. Your garage can't. Lease the warehouse from Mags (Rust Flats)`, side: false, npc: mg ? "mags" : "" }; }
 // a phone errand fills the wait while you save up for GPUs, but never hides the warehouse steps above
 if (nx && side[0] && lab.vram < labNeedGb(nx)) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 if (nx) { const need = labNeedGb(nx); const nd = nx.dataset && !(lab.data || []).includes(nx.id); return { x: null, text: lab.vram < need ? `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}). The Freed Intern sells GPUs.` : nd ? `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" }; }

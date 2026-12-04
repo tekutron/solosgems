@@ -423,7 +423,9 @@ button, input { font: inherit; }
 .w-g-call.good { background: #0d3a26; color: #3dff8a; }
 .w-g-call.warn { background: #4a3200; color: #ffd890; }
 .w-g-call.bad { background: #5a0d1a; color: #fff; animation: pulse 1s infinite; }
-.w-g-info { min-height: 44px; font-size: 12.5px; color: #ddd6f5; }
+/* a fixed height: picking a tool with a long description must not shrink the floor under your finger */
+.w-g-info { height: 92px; overflow-y: auto; font-size: 12.5px; color: #ddd6f5; }
+@media (max-width: 760px) { .w-g-info { height: 78px; } }
 .w-g-desc b { color: #fff; font-size: 14px; }
 .w-g-desc small { display: block; color: #a99fc7; font-size: 11.5px; margin-top: 2px; }
 .w-g-desc small.hint { color: #22e8ff; }
