@@ -2669,18 +2669,27 @@ if (v === "solid") return "- " + l.text;
 if (v === "plausible") return "- " + l.text + " (plausible, not proven" + (l.n ? ": " + l.n : "") + ")";
 return "- People have claimed: " + l.text + " You judged it " + v + (l.n ? " because " + l.n : "") + (v === "wrong" ? "; push back if it comes up." : "; treat it with care.");
 }
+// How many active matches share at least two words with the message.
+function dreamGrowthGood(lessons, text) {
+const words = new Set(dreamWords(text));
+return lessons.filter((l) => dreamWords(l.text + " " + (l.topic || "")).filter((w) => words.has(w)).length >= 2).length;
+}
 async function dreamGrowthPrompt(env, ctx, text) {
 if (!env.QUESTS) return "";
 const lessons = await dreamGrowthAll(env);
-if (!lessons.length) return "";
-const pick = dreamGrowthPick(lessons, text, DREAM_GROWTH_SHOWN);
-if (!pick.length) return "";
+const pick = lessons.length ? dreamGrowthPick(lessons, text, DREAM_GROWTH_SHOWN) : [];
+// Weak matches: look in the archive too (a few shards at most).
+let old = [];
+if (dreamGrowthGood(lessons, text) < 3) old = await dreamArchiveSearch(env, text, DREAM_ARCH_HITS).catch(() => []);
+if (!pick.length && !old.length) return "";
 if (ctx) ctx.waitUntil((async () => {
 const used = (await dreamGetJson(env, "dream:growth:used", null)) || {};
-pick.forEach((l) => (used[l.id] = (used[l.id] || 0) + 1));
+pick.concat(old).forEach((l) => (used[l.id] = (used[l.id] || 0) + 1));
 await env.QUESTS.put("dream:growth:used", JSON.stringify(used));
+// Archived items that got used come back into the active store.
+if (old.length) await dreamGrowthPromote(env, old.map((l) => ({ id: l.id, k: l.k })), "");
 })().catch(() => {}));
-return "\n\nWhat you've learned from talking with people and from your own study (general things you took in and judged; use them where they fit, ignore them where they don't; you can mention that something you learned from talking with people shaped an answer, but never who it came from):\n" + pick.map(dreamGrowthLine).join("\n");
+return "\n\nWhat you've learned from talking with people and from your own study (general things you took in and judged; use them where they fit, ignore them where they don't; you can mention that something you learned from talking with people shaped an answer, but never who it came from):\n" + pick.map(dreamGrowthLine).concat(old.map((l) => dreamGrowthLine(l) + " (from your archive)")).join("\n");
 }
 // Parses ITEM lines (from chats or study) into store items, dropping any
 // that look personal. Returns {adds, same}.
@@ -2708,6 +2717,8 @@ async function dreamGrowthAdd(env, src, adds, same) {
 if (!adds.length && !same.length) return;
 let lessons = await dreamGrowthAll(env, true);
 const changed = [];
+const fresh = adds.filter((a) => !lessons.some((l) => l.text.toLowerCase() === a.text.toLowerCase()));
+const archived = fresh.length ? await dreamArchiveSearch(env, fresh.map((a) => a.text).join(" "), 30).catch(() => []) : [];
 for (const id of same.slice(0, DREAM_GROWTH_PER_EXCHANGE)) {
 const l = lessons.find((x) => x.id === id);
 if (!l) continue;
@@ -2723,15 +2734,33 @@ if (src && !twin.src.includes(src)) twin.src.push(src);
 changed.push(twin.id);
 continue;
 }
+// Learned again after it was archived: it comes back, stronger.
+const back = archived.find((x) => x.text.toLowerCase() === a.text.toLowerCase());
+if (back && !lessons.some((x) => x.id === back.id)) {
+const got = (await dreamArchiveTake(env, [{ id: back.id, k: back.k }]))[0];
+if (got) {
+got.str = (got.str || 1) + 1;
+if (src && !got.src.includes(src)) got.src.push(src);
+lessons.push(got);
+changed.push(got.id);
+continue;
+}
+}
 const l = Object.assign({ id: randomHex(6), src: src ? [src] : [], at: Date.now(), str: 1 }, a);
 lessons.push(l);
 changed.push(l.id);
 }
+await dreamGrowthFit(env, lessons, changed);
+}
+// Saves the active store; past the cap the weakest (verdict x strength x
+// confidence, discounted by age) move to the archive, never thrown away.
+async function dreamGrowthFit(env, lessons, changed) {
 if (lessons.length > DREAM_GROWTH_MAX) {
 const now = Date.now();
-const keep = (l) => (DREAM_VERDICT_KEEP[dreamVerdict(l)] || 1) * (l.str || 1) * (0.5 + (typeof l.c === "number" ? l.c : 0.6)) / (1 + (now - l.at) / (90 * 86400000));
+const keep = (l) => (DREAM_VERDICT_KEEP[dreamVerdict(l)] || 1) * (l.str || 1) * (0.5 + (typeof l.c === "number" ? l.c : 0.6)) / (1 + (now - (l.back || l.at)) / (90 * 86400000));
 const gone = lessons.slice().sort((a, b) => keep(a) - keep(b)).slice(0, lessons.length - DREAM_GROWTH_MAX);
 const drop = new Set(gone.map((l) => l.id));
+await dreamArchiveAdd(env, gone);
 lessons = lessons.filter((l) => !drop.has(l.id));
 changed.push(...drop);
 }
@@ -2763,7 +2792,151 @@ l.src = l.src.filter((x) => x !== me);
 if (l.src.length) keep.push(l);
 }
 if (changed.length) await dreamGrowthSave(env, keep, changed);
-return changed.length > 0;
+const inArchive = await dreamArchiveUnsource(env, me, id);
+return changed.length > 0 || inArchive;
+}
+// The archive: where items go when the active store is full, never deleted
+// for space. Append-only shards of DREAM_ARCH_SHARD items ("dream:arch:<k>",
+// {items}), an index ("dream:arch:idx", {next, total, shards: [{k, n, w}]},
+// w the shard's keywords) so a lookup reads only the few shards that match,
+// and per person "dream:arch:by:<name>" ({id: {k, text, topic, v, n, at}})
+// for "How you've influenced Solo" and deletes. A safety ceiling of
+// DREAM_ARCH_MAX items drops the oldest shard past it.
+const DREAM_ARCH_SHARD = 250;
+const DREAM_ARCH_MAX = 100000;
+const DREAM_ARCH_READ = 3;
+const DREAM_ARCH_HITS = 4;
+let dreamArchIdxCache = null;
+let dreamArchIdxAt = 0;
+async function dreamArchIdx(env, fresh) {
+if (!fresh && dreamArchIdxCache && Date.now() - dreamArchIdxAt < 60000) return dreamArchIdxCache;
+const idx = (await dreamGetJson(env, "dream:arch:idx", null)) || { next: 0, total: 0, shards: [] };
+idx.shards.forEach((x) => (x.set = new Set(String(x.w || "").split(" "))));
+dreamArchIdxCache = idx;
+dreamArchIdxAt = Date.now();
+return idx;
+}
+async function dreamArchPutIdx(env, idx) {
+idx.total = idx.shards.reduce((n, x) => n + x.n, 0);
+await env.QUESTS.put("dream:arch:idx", JSON.stringify({ next: idx.next, total: idx.total, shards: idx.shards.map((x) => ({ k: x.k, n: x.n, w: x.w })) }));
+idx.shards.forEach((x) => (x.set = new Set(String(x.w || "").split(" "))));
+dreamArchIdxCache = idx;
+dreamArchIdxAt = Date.now();
+}
+function dreamArchWords(items) {
+const set = new Set();
+items.forEach((l) => dreamWords(l.text + " " + (l.topic || "")).forEach((w) => set.add(w)));
+return [...set].join(" ");
+}
+// Writes the shards in shards ({k: items}) and their index entries, and the
+// per-person lists for everyone named in add / drop ({name: [{id, ...}]}).
+async function dreamArchWrite(env, idx, shards, add, drop) {
+await Promise.all(Object.keys(shards).map((k) => env.QUESTS.put("dream:arch:" + k, JSON.stringify({ items: shards[k] }))));
+for (const k of Object.keys(shards)) {
+const e = idx.shards.find((x) => String(x.k) === String(k));
+if (e) Object.assign(e, { n: shards[k].length, w: dreamArchWords(shards[k]) });
+}
+const names = new Set(Object.keys(add).concat(Object.keys(drop)));
+await Promise.all([...names].map(async (name) => {
+const key = "dream:arch:by:" + name;
+const by = (await dreamGetJson(env, key, null)) || {};
+(drop[name] || []).forEach((id) => delete by[id]);
+(add[name] || []).forEach((x) => (by[x.id] = { k: x.k, text: x.text, topic: x.topic, v: dreamVerdict(x), n: x.n || "", at: x.at }));
+return Object.keys(by).length ? env.QUESTS.put(key, JSON.stringify(by)) : env.QUESTS.delete(key);
+}));
+await dreamArchPutIdx(env, idx);
+}
+async function dreamArchiveAdd(env, items) {
+if (!items.length) return;
+const idx = await dreamArchIdx(env, true);
+const shards = {}, add = {};
+let last = idx.shards[idx.shards.length - 1];
+if (last && last.n < DREAM_ARCH_SHARD) shards[last.k] = ((await dreamGetJson(env, "dream:arch:" + last.k, null)) || { items: [] }).items;
+for (const l of items) {
+if (!last || shards[last.k] === undefined || shards[last.k].length >= DREAM_ARCH_SHARD) {
+last = { k: idx.next++, n: 0, w: "" };
+idx.shards.push(last);
+shards[last.k] = [];
+}
+const item = Object.assign({}, l, { arch: Date.now() });
+shards[last.k].push(item);
+(item.src || []).forEach((name) => (add[name] = (add[name] || []).concat(Object.assign({ k: last.k }, item))));
+}
+await dreamArchWrite(env, idx, shards, add, {});
+// The safety ceiling: past it the oldest shard goes.
+while (idx.total > DREAM_ARCH_MAX && idx.shards.length > 1) {
+const first = idx.shards.shift();
+await env.QUESTS.delete("dream:arch:" + first.k);
+await dreamArchPutIdx(env, idx);
+}
+}
+// The archived items closest to text: shards ranked by shared keywords, at
+// most DREAM_ARCH_READ of them read, items scored like the active store.
+async function dreamArchiveSearch(env, text, max) {
+const idx = await dreamArchIdx(env);
+if (!idx.shards.length) return [];
+const words = [...new Set(dreamWords(text))];
+if (!words.length) return [];
+const shards = idx.shards.map((x) => ({ x, s: words.filter((w) => x.set.has(w)).length })).filter((y) => y.s > 0).sort((a, b) => b.s - a.s).slice(0, DREAM_ARCH_READ);
+const found = [];
+for (const { x } of shards) {
+const d = await dreamGetJson(env, "dream:arch:" + x.k, null);
+for (const l of (d && Array.isArray(d.items) ? d.items : [])) {
+const s = dreamWords(l.text + " " + (l.topic || "")).filter((w) => words.includes(w)).length;
+if (s > 0) found.push(Object.assign({ k: x.k, score: s * (DREAM_VERDICT_PICK[dreamVerdict(l)] || 1) }, l));
+}
+}
+return found.sort((a, b) => b.score - a.score).slice(0, max);
+}
+// Removes items ([{id, k}]) from the archive and returns them.
+async function dreamArchiveTake(env, refs) {
+if (!refs.length) return [];
+const idx = await dreamArchIdx(env, true);
+const shards = {}, drop = {}, out = [];
+for (const k of [...new Set(refs.map((r) => r.k))]) {
+const items = ((await dreamGetJson(env, "dream:arch:" + k, null)) || { items: [] }).items;
+const want = new Set(refs.filter((r) => r.k === k).map((r) => r.id));
+shards[k] = items.filter((l) => {
+if (!want.has(l.id)) return true;
+const got = Object.assign({}, l);
+delete got.arch;
+delete got.k;
+delete got.score;
+out.push(got);
+(l.src || []).forEach((name) => (drop[name] = (drop[name] || []).concat(l.id)));
+return false;
+});
+}
+await dreamArchWrite(env, idx, shards, {}, drop);
+return out;
+}
+// Brings archived items back into the active store (the weakest active
+// ones take their place in the archive).
+async function dreamGrowthPromote(env, refs) {
+const back = await dreamArchiveTake(env, refs);
+if (!back.length) return;
+const lessons = await dreamGrowthAll(env, true);
+// Back from the archive counts as fresh (back), dates otherwise kept.
+back.forEach((l) => lessons.push(Object.assign(l, { str: (l.str || 1) + 1, back: Date.now() })));
+await dreamGrowthFit(env, lessons, back.map((l) => l.id));
+}
+// Takes a person out of archived items they fed (one id, or all of them).
+async function dreamArchiveUnsource(env, me, id) {
+const by = (await dreamGetJson(env, "dream:arch:by:" + me, null)) || {};
+const ids = id ? (by[id] ? [id] : []) : Object.keys(by);
+if (!ids.length) return false;
+const idx = await dreamArchIdx(env, true);
+const shards = {};
+for (const k of [...new Set(ids.map((x) => by[x].k))]) {
+const items = ((await dreamGetJson(env, "dream:arch:" + k, null)) || { items: [] }).items;
+shards[k] = items.filter((l) => {
+if (!ids.includes(l.id)) return true;
+l.src = (l.src || []).filter((x) => x !== me);
+return l.src.length > 0;
+});
+}
+await dreamArchWrite(env, idx, shards, {}, { [me]: ids });
+return true;
 }
 // The study list ("dream:studylist" {items: [{id, topic, kind, by, at,
 // done, title}]}): things signed-in people asked Solo to go study or read.
@@ -2864,7 +3037,14 @@ const pub = (l) => ({ text: l.text, topic: l.topic, v: dreamVerdict(l), n: l.n |
 const counts = {};
 all.forEach((l) => (counts[dreamVerdict(l)] = (counts[dreamVerdict(l)] || 0) + 1));
 const study = (await dreamStudyList(env)).slice().reverse().slice(0, 20).map((x) => ({ topic: x.topic, at: x.at, done: x.done || 0, title: x.title || "" }));
-return json({ count: all.length, counts, recent: lessons.slice(-10).reverse().map(pub), strongest: lessons.slice().sort((a, b) => (b.str || 1) - (a.str || 1) || (used[b.id] || 0) - (used[a.id] || 0)).slice(0, 10).map(pub), study });
+const arch = await dreamArchIdx(env);
+// ?v=archive: the most recently archived items.
+if (v === "archive") {
+const lastK = arch.shards.length ? arch.shards[arch.shards.length - 1].k : null;
+const items = lastK === null ? [] : ((await dreamGetJson(env, "dream:arch:" + lastK, null)) || { items: [] }).items;
+return json({ count: all.length, counts, archived: arch.total || 0, recent: items.slice(-10).reverse().map((l) => Object.assign(pub(l), { archived: true })), strongest: [], study });
+}
+return json({ count: all.length, counts, archived: arch.total || 0, recent: lessons.slice(-10).reverse().map(pub), strongest: lessons.slice().sort((a, b) => (b.str || 1) - (a.str || 1) || (used[b.id] || 0) - (used[a.id] || 0)).slice(0, 10).map(pub), study });
 }
 if (!user) return request.method === "GET" ? json({ user: null }) : json({ error: "Sign in first." }, 401);
 const base = dreamBase(user);
@@ -2882,7 +3062,9 @@ const me = user.name.toLowerCase();
 const facts = await dreamShared(env);
 const shown = (f) => ({ id: f.id, text: f.text, by: f.byName || f.by, at: f.at, hidden: !!f.hidden });
 const [lessons, used, prefs] = await Promise.all([dreamGrowthAll(env), dreamGetJson(env, "dream:growth:used", null), dreamGetJson(env, base + "prefs", null)]);
-const influence = lessons.filter((l) => l.src.includes(me)).reverse().slice(0, 100).map((l) => ({ id: l.id, text: l.text, topic: l.topic, v: dreamVerdict(l), n: l.n || "", at: l.at, used: (used && used[l.id]) || 0, others: l.src.length > 1 }));
+const archBy = (await dreamGetJson(env, "dream:arch:by:" + me, null)) || {};
+const influence = lessons.filter((l) => l.src.includes(me)).reverse().slice(0, 100).map((l) => ({ id: l.id, text: l.text, topic: l.topic, v: dreamVerdict(l), n: l.n || "", at: l.at, used: (used && used[l.id]) || 0, others: l.src.length > 1 }))
+.concat(Object.keys(archBy).slice(-100).reverse().map((id) => ({ id, text: archBy[id].text, topic: archBy[id].topic, v: archBy[id].v, n: archBy[id].n, at: archBy[id].at, used: (used && used[id]) || 0, archived: true })));
 const studying = (await dreamStudyList(env)).filter((x) => x.by === me).reverse().map((x) => ({ topic: x.topic, at: x.at, done: x.done || 0, title: x.title || "" }));
 return json({ user: user.name, learn: !(prefs && prefs.learn === false), influence, studying, memory: (mem && mem.text) || "", style: (style && style.text) || "", shared: facts.filter((f) => f.by === me).map(shown), aboutMe: facts.filter((f) => f.by !== me && (f.user === me || (f.about || []).includes(me))).map(shown), convos: list, last });
 }

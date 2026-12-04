@@ -406,7 +406,7 @@
       var span = el("span", "dr-fact");
       span.appendChild(badge(l));
       li.appendChild(span);
-      span.appendChild(document.createTextNode(l.text + " (" + new Date(l.at).toLocaleDateString() + ", used " + l.used + (l.used === 1 ? " time" : " times") + (l.others ? ", others taught it too" : "") + ")"));
+      span.appendChild(document.createTextNode(l.text + " (" + new Date(l.at).toLocaleDateString() + ", used " + l.used + (l.used === 1 ? " time" : " times") + (l.others ? ", others taught it too" : "") + (l.archived ? ", archived" : "") + ")"));
       if (l.n) span.appendChild(el("span", "dr-dim", " " + l.n));
       var b = el("button", "dr-copy", "Delete");
       b.type = "button";
@@ -586,7 +586,7 @@
       list.innerHTML = "";
       var seen = {};
       var items = (d.strongest || []).concat(d.recent || []).filter(function (l) { return !seen[l.text] && (seen[l.text] = true); }).slice(0, 16);
-      if (!items.length) list.appendChild(el("li", "dr-hint", grownV ? "Nothing with that verdict yet." : "Nothing yet. Solo starts learning as people chat."));
+      if (!items.length) list.appendChild(el("li", "dr-hint", grownV === "archive" ? "Nothing archived yet. Items move here when the active store is full, never deleted." : grownV ? "Nothing with that verdict yet." : "Nothing yet. Solo starts learning as people chat."));
       items.forEach(function (l) {
         var li = el("li");
         li.appendChild(badge(l));
@@ -595,7 +595,7 @@
         list.appendChild(li);
       });
       var c = d.counts || {};
-      if (d.count) document.getElementById("dr-grown-count").textContent = "Solo has taken in " + d.count + " things from conversations and its own study (" + ["solid", "plausible", "doubtful", "wrong"].map(function (v) { return (c[v] || 0) + " " + v; }).join(", ") + ") and uses them with everyone. No names, nothing personal.";
+      if (d.count) document.getElementById("dr-grown-count").textContent = "Solo has taken in " + d.count + " things from conversations and its own study (" + ["solid", "plausible", "doubtful", "wrong"].map(function (v) { return (c[v] || 0) + " " + v; }).join(", ") + ") and uses them with everyone" + (d.archived ? ", with " + d.archived + " more in its archive, looked up when needed" : "") + ". No names, nothing personal.";
       var sl = document.getElementById("dr-study-list");
       sl.innerHTML = "";
       if (!(d.study || []).length) sl.appendChild(el("li", "dr-hint", "Empty. Signed in, ask Solo to go study something."));
