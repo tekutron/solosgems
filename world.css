@@ -1056,6 +1056,7 @@ body.trl #w-bar, body.trl #w-strip, body.trl #w-track, body.trl #w-edge, body.tr
   .w-set-vol input { min-height: 32px; }
   #w-root #w-biz .hc > small { font-size: 11px; line-height: 1.05; letter-spacing: 0; color: #ddd7f3; }
   #w-root #w-biz .hc { padding: 1px 2px; }
+  @media (max-width: 420px) { #w-root #w-biz .hc > i { display: none; } #w-root #w-biz .hc { justify-items: center; } #w-root #w-biz .hc > small { grid-column: 1; } }
   /* the joystick sits above the tracker on the left, and the Herald box moves to the top, so nothing covers the chat */
   body.w-joy-on #w-root #w-joy { left: 10px; bottom: calc(var(--bar) + 142px + env(safe-area-inset-bottom)); width: 96px; height: 96px; }
   body.w-joy-on #w-root #w-narr { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
