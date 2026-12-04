@@ -177,11 +177,13 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v27)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v28)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
-const user = env.QUESTS ? await currentUser(request, env).catch(() => null) : null;
+// A test slot (?slot=) is always a guest, even in a signed-in browser, so testing
+// can never load (or kick) the account's real hero.
+const user = env.QUESTS && !url.searchParams.get("slot") ? await currentUser(request, env).catch(() => null) : null;
 const headers = new Headers(request.headers);
 headers.set("X-World-User", user ? user.name : "");
 return env.WORLD.get(env.WORLD.idFromName("world-1")).fetch(new Request(request, { headers }));

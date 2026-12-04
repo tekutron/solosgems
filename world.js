@@ -4883,7 +4883,7 @@ if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
 function connect() {
 const name = ($("#w-start-name").value || "").trim().slice(0, 16);
 store.set(NAME_KEY, name);
-const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/world/ws?g=${guestId()}&n=${encodeURIComponent(name || "Wanderer")}`;
+const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/world/ws?g=${guestId()}&n=${encodeURIComponent(name || "Wanderer")}${slot ? "&slot=" + slot : ""}`;
 ws = new WebSocket(url);
 ws.onopen = () => { retry = 0; };
 ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } try { handle(m); } catch (e) { console.error(e); } };
@@ -8514,16 +8514,16 @@ try {
 const r = await fetch("/api/account/me", { credentials: "same-origin" });
 const j = await r.json();
 account = j && j.user;
-$("#w-logout").hidden = !account;
+$("#w-logout").hidden = !account || !!slot;
 } catch (e) {}
 let needAcct = false;
 const who = $("#w-start-who");
-if (account) {
+if (slot) {
+who.innerHTML = `Test slot <b>${esc(slot)}</b>: a guest hero saved in this browser${account ? ` (your account, ${esc(account)}, isn't touched)` : ""}.`;
+} else if (account) {
 who.innerHTML = `Playing as <b>${esc(account)}</b>. Your hero saves to your account, on any device. <a href="#" id="w-acct-out">Log out</a>`;
 $("#w-start-name-row").hidden = true;
 $("#w-acct-out").onclick = async (e) => { e.preventDefault(); try { await fetch("/api/account/logout", { method: "POST", credentials: "same-origin" }); } catch (err) {} location.reload(); };
-} else if (slot) {
-who.innerHTML = `Test slot <b>${esc(slot)}</b>: a guest hero saved in this browser.`;
 } else {
 // Everyone plays on an account: one username + password box. A new name makes the
 // account (and takes this browser's old guest hero along); a known one logs in.
