@@ -988,3 +988,70 @@ body.trl #w-bar, body.trl #w-strip, body.trl #w-track, body.trl #w-edge, body.tr
 .w-trl-card.how { top: 74%; }
 .w-trl-card.radio { top: 76%; }
 .w-trl-card.casino { top: 72%; }
+
+/* ---------- mobile UI pass: one obvious way out of every panel, sizes in the visible screen (not 100vh),
+   44px targets on phones, clear pressed and disabled states, and the HUD steps aside while a panel is open ---------- */
+#w-scrim { position: absolute; inset: 0; z-index: 6; background: transparent; touch-action: none; }
+#w-scrim.dim { background: rgba(5, 3, 12, .5); }
+#w-root button { touch-action: manipulation; }
+/* the close button: big, round, always the same place (top right), never scrolls away */
+#w-root .w-x, #w-root .w-panel-x, #w-root #w-fullmap-x { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); border: 2px solid #ff3ec8; color: #fff; font: 800 20px/1 Inter, sans-serif; cursor: pointer; box-shadow: 0 0 10px rgba(255, 62, 200, .45); }
+#w-root .w-x:hover, #w-root .w-panel-x:hover, #w-root #w-fullmap-x:hover { background: rgba(255, 62, 200, .25); }
+#w-root .w-x:active, #w-root .w-panel-x:active, #w-root #w-fullmap-x:active { transform: scale(.9); background: rgba(255, 62, 200, .45); }
+#w-root .w-x { position: absolute; top: 6px; right: 6px; z-index: 2; }
+/* windows (supplier, pawn, casino, bills): fit the visible screen; the header with the close stays put while the list scrolls */
+#w-root #w-win { max-height: calc(100% - 40px); }
+#w-win-body { overscroll-behavior: contain; min-height: 0; }
+.w-win-head { flex: none; min-height: 56px; padding: 12px 60px 6px 12px; }
+/* dialog: the text and options scroll, the close button doesn't */
+#w-root #w-dlg { max-height: calc(100% - var(--bar) - 24px - env(safe-area-inset-top)); overflow: hidden; }
+.w-dlg-main { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-right: 44px; }
+/* bag / phone / skills / jobs: a sticky header with its own close */
+#w-root #w-pop { max-height: min(400px, calc(100% - var(--bar) - 190px)); }
+#w-pop .w-pane-head { position: sticky; top: -10px; z-index: 3; margin: -10px -10px 6px; padding: 8px 8px 6px 12px; align-items: center; gap: 8px; background: #1c1538; border-radius: 12px 12px 0 0; }
+#w-pop .w-pane-head span { margin-left: auto; }
+/* settings: same header, same close */
+.w-set-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -10px; z-index: 2; margin: -10px -12px 8px; padding: 8px 8px 4px 12px; background: #120c24; }
+#w-settings .w-set-head b { margin: 0; }
+/* map */
+.w-fullmap-head { min-height: 44px; }
+/* pressed and disabled states that read on a phone */
+.w-btn, #w-dlg-opts button, #w-dlg-form button { transition: transform .06s, box-shadow .06s, filter .1s; }
+.w-btn:not(:disabled):active, #w-dlg-opts button:active, #w-dlg-form button:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #000; filter: brightness(1.25); }
+.w-btn:disabled, #w-root .w-btn:disabled { opacity: .38; filter: grayscale(.85); box-shadow: none; cursor: not-allowed; }
+.w-tabs button:active, .w-morebtn:active, .w-hud-sys button:active, .w-ph-tabs button:active, .w-g-tog:active, .w-g-x:active { transform: scale(.92); filter: brightness(1.3); }
+@media (max-width: 760px) {
+  /* everything fits between the notch and the HUD */
+  #w-root #w-win { top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); width: calc(100% - 12px); max-height: calc(100% - var(--bar) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #w-root #w-pop { max-height: calc(100% - var(--bar) - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #w-root #w-settings { max-height: calc(100% - var(--bar) - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); width: min(300px, calc(100% - 12px)); }
+  #w-root #w-dlg { max-height: calc(100% - var(--bar) - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #w-fullmap { padding: calc(8px + env(safe-area-inset-top)) 6px calc(8px + env(safe-area-inset-bottom)); }
+  #w-garage { padding-top: calc(8px + env(safe-area-inset-top)); }
+  /* 44px targets */
+  #w-root .w-btn, #w-root #w-dlg-opts button, #w-root #w-dlg-form button { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+  #w-root .w-btn.sm { min-height: 44px; min-width: 52px; padding: 6px 10px; font-size: 13px; }
+  #w-dlg-opts { gap: 8px; }
+  #w-root .w-ph-tabs button { min-height: 40px; font-size: 13px; }
+  #w-root .w-chat-tabs button { min-height: 36px; font-size: 13px; }
+  #w-root #w-strip-toggle { width: 44px; font-size: 14px; }
+  #w-root .w-set-row button { min-height: 44px; font-size: 13px !important; }
+  #w-settings select { min-height: 40px; font-size: 14px; }
+  #w-root .w-g-tog, #w-root .w-g-x { min-height: 44px; font-size: 13px; padding: 6px 12px; }
+  .w-q-drop { min-height: 36px; min-width: 44px; }
+  /* readable text */
+  .w-note, .w-q, .w-q-head { font-size: 13px; }
+  .w-shop-row div { font-size: 14px; }
+  .w-shop-row small { font-size: 12.5px; line-height: 1.35; color: #c4bce0; }
+  .w-pc { font-size: 11.5px; }
+  #w-root #w-log { font-size: 13px; }
+  #w-dlg-text { font-size: 15px; }
+  #w-root .w-tabs button small, #w-root .w-morebtn small, #w-root .w-hud-sys button small { font-size: 10px; letter-spacing: 0; }
+  #w-root #w-biz .hc > small { font-size: 9.5px; color: #c4bce0; }
+  /* pawn: the buttons sit in a row under the item instead of a tall stack */
+  .w-shop-row.w-pawn-row { flex-wrap: wrap; }
+  .w-shop-row .w-pawn-btns { flex: 1 1 100%; flex-direction: row; gap: 6px; padding-left: 48px; }
+  .w-pawn-btns .w-btn { flex: 1; }
+  /* while a panel is open the chat, tracker, Herald box, tips and minimap step aside */
+  body.w-modal #w-strip, body.w-modal #w-track, body.w-modal #w-narr, body.w-modal #w-tips, body.w-modal #w-mapbox, body.w-modal #w-joy, body.w-modal #w-edge, body.w-modal #w-xpdrops, body.w-modal #w-hover { display: none !important; }
+}

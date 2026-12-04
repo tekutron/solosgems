@@ -3709,7 +3709,7 @@ cam.dist = Math.max(5, Math.min(42, cam.dist * (1 + Math.sign(e.deltaY) * 0.1)))
 window.addEventListener("keydown", (e) => {
 if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
 if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { keys.add(e.key); e.preventDefault(); }
-if (e.key === "Escape") { if (connected && !encOn()) send({ t: "stop" }); closeDlg(); closeWin(); closeMenu(); setTab(null); openFullMap(false); }
+if (e.key === "Escape") { if (connected && !encOn()) send({ t: "stop" }); closePanels(); if (garageOpen) closeGarage(true); }
 if ((e.key === "m" || e.key === "M") && connected) openFullMap($("#w-fullmap").hidden);
 if (e.key === "Enter" && connected) { $("#w-chat-input").focus(); e.preventDefault(); }
 });
@@ -4340,6 +4340,7 @@ if (ob && ob.x != null) star(x, (ob.x + 0.5) * S, (ob.y + 0.5) * S, 11 * dpr, "#
 $("#w-fullmap-goal").textContent = ob ? "★ " + ob.text : "";
 }
 function openFullMap(on) {
+if (on && $("#w-fullmap").hidden) closePanels("map");
 $("#w-fullmap").hidden = !on;
 if (on) drawFullMap();
 }
@@ -4630,6 +4631,7 @@ let activeTab = null;
 function setTab(name) {
 const wasTab = activeTab;
 activeTab = name && activeTab !== name ? name : null;
+if (activeTab && !wasTab) closePanels("pop", activeTab === "inv" && (winMode === "shop" || winMode === "bank"));
 if (typeof snd !== "undefined" && wasTab !== activeTab) snd.fx(activeTab ? "tabOpen" : "tabClose", { gap: 150 });
 document.querySelectorAll(".w-tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === activeTab); if (b.dataset.tab === activeTab) b.classList.remove("ping"); });
 document.querySelectorAll(".w-pane-body").forEach((p) => { p.hidden = p.dataset.pane !== activeTab; });
@@ -4695,6 +4697,7 @@ return url;
 let dlgNpc = null;
 function openDlg(m) {
 const fresh = dlgNpc !== m.npc || $("#w-dlg").hidden;
+if ($("#w-dlg").hidden) closePanels("dlg");
 dlgNpc = m.npc;
 if (!String(m.npc || "").startsWith("cl:") || fresh) {
 const say = OA && OA.voiceMode === "all" ? m.text : fresh && !/\d/.test(m.text || "") ? m.text : "";
@@ -4742,6 +4745,7 @@ $("#w-dlg-text").classList.add("typing");
 let winMode = null;
 function openWin(title, mode, body) {
 if ($("#w-win").hidden && typeof snd !== "undefined") snd.fx("tabOpen", { gap: 150 });
+if ($("#w-win").hidden) closePanels("win", mode === "shop" || mode === "bank");
 winMode = mode;
 $("#w-win-title").textContent = title;
 const b = $("#w-win-body");
@@ -5752,6 +5756,7 @@ const b = bizOf(), L = b && b.lab, t = labJob(m.tpl);
 const o = L && (L.offers || []).find((x) => x.n === m.n);
 if (t && !o && (m.tries = (m.tries || 0) + 1) < 8) { setTimeout(() => pitch(m), 500); return; } // the offer list lands with the next state update
 if (!t || !o) return;
+if ((!$("#w-win").hidden || !$("#w-pop").hidden || garageOpen) && (m.wait = (m.wait || 0) + 1) < 30) { setTimeout(() => pitch(m), 2000); return; }
 snd.chime();
 const opts = [];
 if (!o.why) for (const [id, md] of Object.entries(ECON.lab.modes || {})) { const n = modeNums(o, t, md); opts.push({ id: "mode:" + id, label: `${md.icon} ${md.name}: ${fmtDur(n.secs)}, ${money(n.pay)}, ${n.fail}% fail`, fn: () => { send({ t: "ai", op: "take", n: o.n, mode: id }); closeDlg(); } }); }
@@ -6265,9 +6270,8 @@ function gDims() { const w = GRID ? GRID.w : 8, h = GRID ? GRID.h : 6; return { 
 function openGarage() {
 if (!GRID) return;
 garageOpen = true;
+closePanels("garage");
 $("#w-garage").hidden = false;
-setTab(null);
-closeDlg();
 const d = gDims();
 gcan.width = d.cw;
 gcan.height = d.ch;
@@ -7357,7 +7361,32 @@ pad.addEventListener("pointercancel", end);
 })();
 
 // ---------- settings and the More menu ----------
-$("#w-gearbtn").addEventListener("click", (e) => { e.stopPropagation(); $("#w-settings").hidden = !$("#w-settings").hidden; });
+$("#w-gearbtn").addEventListener("click", (e) => { e.stopPropagation(); const on = $("#w-settings").hidden; if (on) closePanels("set"); $("#w-settings").hidden = !on; });
+$("#w-set-x").addEventListener("click", () => { $("#w-settings").hidden = true; });
+// ---------- mobile UI pass: one panel at a time, a big close on each, and a backdrop tap closes it ----------
+// keep: the panel being opened; withWin: leave the window open (the bag beside a shop or bank).
+function closePanels(keep, withWin) {
+if (keep !== "dlg") closeDlg();
+if (keep !== "win" && !withWin) closeWin();
+if (keep !== "pop" && activeTab) setTab(null);
+if (keep !== "set") $("#w-settings").hidden = true;
+if (keep !== "map") $("#w-fullmap").hidden = true;
+$("#w-more").hidden = true;
+closeMenu();
+}
+document.querySelectorAll("#w-pop .w-pane-head").forEach((h) => { const x = el("button", "w-panel-x", "✕"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.onclick = () => setTab(null); h.appendChild(x); });
+const scrim = $("#w-scrim");
+function syncScrim() {
+const on = (s) => !$(s).hidden;
+const any = on("#w-win") || on("#w-dlg") || on("#w-pop") || on("#w-settings");
+scrim.hidden = !any;
+scrim.classList.toggle("dim", on("#w-win"));
+document.body.classList.toggle("w-modal", any || on("#w-fullmap") || on("#w-garage"));
+}
+{ const mo = new MutationObserver(syncScrim); for (const s of ["#w-win", "#w-dlg", "#w-pop", "#w-settings", "#w-fullmap", "#w-garage"]) mo.observe($(s), { attributes: true, attributeFilter: ["hidden"] }); }
+// the tap lands on the scrim, never on the world, so it can't walk you somewhere by accident
+scrim.addEventListener("pointerdown", (e) => e.preventDefault());
+scrim.addEventListener("click", (e) => { e.stopPropagation(); closePanels(); });
 $("#w-tips-again").addEventListener("click", () => { $("#w-settings").hidden = true; showTips(true); });
 $("#w-more-btn").addEventListener("click", (e) => { e.stopPropagation(); $("#w-more").hidden = !$("#w-more").hidden; $("#w-more-btn").classList.remove("ping"); });
 document.addEventListener("click", (e) => {
