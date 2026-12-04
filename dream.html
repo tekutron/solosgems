@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css?v=f457b3b5">
 <link rel="stylesheet" href="herald.css?v=f6b0abc7">
-<link rel="stylesheet" href="dream.css?v=aa80279e">
+<link rel="stylesheet" href="dream.css?v=1e54b24d">
 </head>
 <body>
 
@@ -70,6 +70,12 @@
       <p class="dr-hint" id="dr-acct-msg" hidden></p>
       <div id="dr-acct-in" hidden>
         <p class="dr-hint">Signed in as <strong id="dr-acct-name"></strong>. <a href="#" id="dr-acct-logout">Log out</a></p>
+        <details class="dr-online" id="dr-online">
+          <summary>Online (<span id="dr-online-n">0</span>)</summary>
+          <ul class="dr-online-list" id="dr-online-list"></ul>
+          <p class="dr-hint dr-online-sub" id="dr-recent-h" hidden>Recently</p>
+          <ul class="dr-online-list" id="dr-recent-list"></ul>
+        </details>
         <details class="dr-entry" id="dr-past">
           <summary>Past conversations</summary>
           <ul class="dr-convos" id="dr-convos"></ul>
@@ -85,6 +91,7 @@
             <p class="dr-hint dr-sub-h">What others told Solo about you</p>
             <ul class="dr-convos dr-facts" id="dr-about"></ul>
           </div>
+          <label class="dr-hint dr-toggle"><input type="checkbox" id="dr-show-online" checked> Show me as online</label>
           <button type="button" class="herald-clear" id="dr-mem-clear">Clear memory</button>
         </details>
         <details class="dr-entry" id="dr-grow-box">
@@ -98,7 +105,10 @@
       </div>
     </div>
 
-    <ol id="dr-thread" class="ak-log dr-thread" aria-live="polite"></ol>
+    <div class="dr-threadwrap">
+      <ol id="dr-thread" class="ak-log dr-thread" aria-live="polite"></ol>
+      <button type="button" class="dr-latest" id="dr-latest" hidden>&darr; Latest</button>
+    </div>
     <p class="dr-status" id="dr-status" role="status"></p>
 
     <form id="dr-form" class="ak-form dr-compose" autocomplete="off">
@@ -130,7 +140,7 @@
   <p class="herald-note dr-note">Solo is an AI told to imagine, so it will be wrong in interesting ways. With great power comes great responsibility. Signed out, nothing is saved. Signed in, your conversations and what Solo learns about you are kept on your account until you clear them; only facts you ask Solo to tell others are shared. <a href="privacy.html">Privacy</a></p>
 </main>
 
-<script src="dream.js?v=e74ac76b" defer></script>
+<script src="dream.js?v=8712d065" defer></script>
 <footer>
   <div class="wrap">
     <p>Solos Gems is an independent site. Some links may be affiliate links; we only recommend tools we'd use ourselves. See <a href="about.html">About</a>, <a href="privacy.html">Privacy</a>, and <a href="terms.html">Terms</a>.</p>

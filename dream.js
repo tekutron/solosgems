@@ -18,6 +18,7 @@
   var log = [];
   var talk = [];
   var MAX_TALK = 16;
+  var SHOW_LAST = 30;
   // The saved conversation this page is showing (signed in only).
   var convo = "";
   var me = null;
@@ -211,7 +212,7 @@
             if (!text && !piece && delta && (delta.reasoning_content || delta.reasoning)) render(target, "Thinking it through...");
             if (piece) {
               text += piece;
-              render(target, text.replace(/<\|eot_id\|>[\s\S]*$/, ""));
+              follow(function () { render(target, text.replace(/<\|eot_id\|>[\s\S]*$/, "")); });
             }
           } catch (e) { /* partial line; ignore */ }
         });
@@ -221,14 +222,58 @@
     return pump();
   }
 
-  function addTurn(role, text, quiet) {
+  // The thread scrolls on its own. It follows new text only while the
+  // reader is already at the bottom; otherwise "Latest" takes them there.
+  var latest = document.getElementById("dr-latest");
+  function nearBottom() {
+    return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  }
+  function toBottom() {
+    thread.scrollTop = thread.scrollHeight;
+    latest.hidden = true;
+  }
+  function follow(fn) {
+    var near = nearBottom();
+    fn();
+    if (near) toBottom();
+    else latest.hidden = false;
+  }
+  thread.addEventListener("scroll", function () { latest.hidden = nearBottom(); });
+  // Size the thread so the reply box sits at the bottom of the screen
+  // without scrolling the page (at least 240px of messages).
+  function sizeThread() {
+    var top = thread.getBoundingClientRect().top + window.scrollY;
+    var below = form.offsetHeight + status.offsetHeight + 34;
+    var stick = nearBottom();
+    thread.style.maxHeight = Math.max(240, window.innerHeight - top - below) + "px";
+    if (stick) toBottom();
+  }
+  window.addEventListener("resize", sizeThread);
+  Array.prototype.forEach.call(document.querySelectorAll(".dr details"), function (d) { d.addEventListener("toggle", sizeThread); });
+  latest.addEventListener("click", toBottom);
+  // Focus the box on desktop only, so a phone keyboard doesn't pop up.
+  function focusBox() {
+    if (window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches) q.focus({ preventScroll: true });
+  }
+  // The reply box in view without moving the page more than needed.
+  function showBox() {
+    var r = form.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) form.scrollIntoView({ block: "end" });
+  }
+
+  function makeTurn(role, text) {
     var li = el("li", "ak-msg " + (role === "user" ? "ak-user-msg" : "ak-herald-msg"));
     var body = el("div", "ak-body dr-md");
     render(body, text);
     li.appendChild(body);
-    thread.appendChild(li);
-    if (role === "user" && !quiet) li.scrollIntoView({ behavior: "smooth", block: "start" });
-    return body;
+    return li;
+  }
+  function addTurn(role, text, quiet) {
+    var li = makeTurn(role, text);
+    if (quiet) thread.appendChild(li);
+    else if (role === "user") { thread.appendChild(li); toBottom(); }
+    else follow(function () { thread.appendChild(li); });
+    return li.firstChild;
   }
 
   // One box for everything: the first message gets Solo's full dream, the
@@ -268,7 +313,7 @@
       })
       .then(function () {
         setBusy(false);
-        q.focus();
+        focusBox();
       });
   }
 
@@ -321,10 +366,32 @@
   // Show a saved conversation in the chat, ready to keep talking.
   function showConvo(c) {
     var m = (c && Array.isArray(c.messages) ? c.messages : []).filter(function (x) { return x && typeof x.content === "string"; });
-    if (m.length < 2 || m[m.length - 1].role !== "assistant") return;
+    if (!m.length || m[m.length - 1].role !== "assistant") return;
     clearAll();
     convo = c.id;
-    m.forEach(function (x) { addTurn(x.role, x.content, true); });
+    // Long ones open on the newest SHOW_LAST messages, "Show earlier" for the rest.
+    var from = Math.max(0, m.length - SHOW_LAST);
+    function earlier() {
+      if (!from) return;
+      var li = el("li", "dr-earlier");
+      var b = el("button", null, "Show earlier (" + from + ")");
+      b.type = "button";
+      b.addEventListener("click", function () {
+        var h = thread.scrollHeight, top = thread.scrollTop;
+        var start = Math.max(0, from - SHOW_LAST), frag = document.createDocumentFragment();
+        li.remove();
+        m.slice(start, from).forEach(function (x) { frag.appendChild(makeTurn(x.role, x.content)); });
+        from = start;
+        thread.insertBefore(frag, thread.firstChild);
+        earlier();
+        thread.scrollTop = top + (thread.scrollHeight - h);
+      });
+      li.appendChild(b);
+      thread.insertBefore(li, thread.firstChild);
+    }
+    m.slice(from).forEach(function (x) { addTurn(x.role, x.content, true); });
+    earlier();
+    toBottom();
     talk = m.slice(-MAX_TALK);
     log = m.slice();
     save.hidden = false;
@@ -371,7 +438,7 @@
     if (!items.length) list.appendChild(el("li", "dr-hint", empty));
     items.forEach(function (f) {
       var li = el("li");
-      li.appendChild(el("span", "dr-fact", f.text + (label === "Hide" ? " (from " + f.by + ")" : "") + (f.hidden ? " (hidden)" : "")));
+      li.appendChild(el("span", "dr-fact", f.text + (label === "Hide" ? " (from " + f.by + ")" : "") + (f.hidden ? " (hidden)" : "") + (label === "Delete" && f.to ? (f.delivered ? " · Delivered ✓ " + new Date(f.delivered).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : " · Waiting for " + f.to) : "")));
       if (!f.hidden) {
         var b = el("button", "dr-copy", label);
         b.type = "button";
@@ -485,7 +552,14 @@
       showMemory(d);
       showInfluence(d);
       showStudying(d);
-      if (restore && !busy && !talk.length && d.last) showConvo(d.last);
+      document.getElementById("dr-show-online").checked = d.showOnline !== false;
+      sizeThread();
+      if (restore && !busy && !talk.length && d.last) {
+        showConvo(d.last);
+        showBox();
+        focusBox();
+      }
+      if (restore) beat();
     }).catch(function () {});
   }
 
@@ -493,7 +567,8 @@
     if (busy) return;
     getJson("/api/dream/convos?id=" + id).then(function (d) {
       showConvo(d.convo);
-      if (thread.lastChild) thread.lastChild.scrollIntoView({ behavior: "smooth", block: "start" });
+      showBox();
+      focusBox();
     }).catch(function (e) { say(e.message, true); });
   }
 
@@ -509,6 +584,7 @@
     e.preventDefault();
     acctForm.hidden = !acctForm.hidden;
     acctSay(acctForm.hidden ? "" : "Same login as Octane. A new name makes a new account.");
+    sizeThread();
     if (!acctForm.hidden) acctU.focus();
   });
   acctForm.addEventListener("submit", function (e) {
@@ -534,6 +610,7 @@
       convosList.innerHTML = "";
       memBox.textContent = "";
       sharedSeen = null;
+      showOnline({ online: [], recent: [] });
       acctSay("");
       clearAll();
       showAcct();
@@ -543,6 +620,67 @@
     if (!confirm("Clear everything Solo learned about you (the note, how it talks with you, what it can recall from past conversations, and anything you shared with others)? Your saved conversations stay so you can reopen them.")) return;
     getJson("/api/dream/memory", { method: "DELETE" }).then(function () { loadMine(false); }).catch(function (e) { say(e.message, true); });
   });
+  // Who's online, and Solo reaching out first (POST /api/dream/presence):
+  // a heartbeat every 45 s while the page is visible (every 2 minutes while
+  // hidden, just to pick up messages). Messages waiting for this account
+  // arrive as a Solo bubble; in a hidden tab the title shows "(n) Solo".
+  var baseTitle = document.title, unseen = 0, beatTimer = null;
+  function showOnline(d) {
+    var on = d.online || [], recent = d.recent || [];
+    document.getElementById("dr-online-n").textContent = on.length;
+    var list = document.getElementById("dr-online-list"), rl = document.getElementById("dr-recent-list");
+    list.innerHTML = "";
+    rl.innerHTML = "";
+    if (!on.length) list.appendChild(el("li", "dr-hint", "Nobody else right now."));
+    on.forEach(function (n) { var li = el("li"); li.appendChild(el("span", "dr-dot")); li.appendChild(document.createTextNode(n)); list.appendChild(li); });
+    recent.slice(0, 10).forEach(function (x) {
+      var li = el("li"), mins = Math.round((Date.now() - x.at) / 60000);
+      li.appendChild(el("span", "dr-dot away"));
+      li.appendChild(document.createTextNode(x.name + " "));
+      li.appendChild(el("span", "dr-dim", mins < 60 ? mins + "m ago" : Math.round(mins / 60) + "h ago"));
+      rl.appendChild(li);
+    });
+    document.getElementById("dr-recent-h").hidden = !recent.length;
+    if (window.matchMedia && window.matchMedia("(min-width: 1240px)").matches) document.getElementById("dr-online").open = true;
+  }
+  function deliver(items) {
+    items.forEach(function (x) {
+      convo = x.convo || convo;
+      var body = addTurn("assistant", x.text);
+      body.parentNode.classList.add("dr-reachout");
+      talk.push({ role: "assistant", content: x.text });
+      talk = talk.slice(-MAX_TALK);
+      log.push({ role: "assistant", content: x.text });
+    });
+    if (!items.length) return;
+    save.hidden = false;
+    reset.hidden = false;
+    if (document.hidden) {
+      unseen += items.length;
+      document.title = "(" + unseen + ") Solo";
+    }
+    loadMine(false);
+  }
+  function beat() {
+    clearTimeout(beatTimer);
+    if (!me) return;
+    getJson("/api/dream/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ convo: convo, visible: !document.hidden, busy: busy }) })
+      .then(function (d) { showOnline(d); deliver(d.deliveries || []); })
+      .catch(function () {})
+      .then(function () { if (me) beatTimer = setTimeout(beat, document.hidden ? 120000 : 45000); });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    unseen = 0;
+    document.title = baseTitle;
+    beat();
+  });
+  document.getElementById("dr-show-online").addEventListener("change", function (e) {
+    var on = e.target.checked;
+    getJson("/api/dream/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ online: on }) })
+      .catch(function (err) { e.target.checked = !on; say(err.message, true); });
+  });
+  sizeThread();
   loadMine(true);
   // Solo's own study journal (GET /api/dream/journal).
   var journal = document.getElementById("dr-journal");

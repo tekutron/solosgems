@@ -124,7 +124,7 @@ return new Response("Method not allowed", { status: 405 });
 if (url.pathname === "/api/dream/journal") {
 return handleDreamJournal(request, env);
 }
-if (/^\/api\/dream\/(convos|memory|shared|growth|prefs)$/.test(url.pathname)) {
+if (/^\/api\/dream\/(convos|memory|shared|growth|prefs|presence)$/.test(url.pathname)) {
 return handleDreamMemory(request, env, url.pathname.slice("/api/dream/".length));
 }
 if (url.pathname === "/api/dream") {
@@ -2425,7 +2425,8 @@ r.shared = dreamSharedFor(shared, user, words);
 const me = user.name.toLowerCase();
 r.mine = shared.filter((f) => f.by === me).slice(-8);
 const names = [...new Set(r.mine.flatMap((f) => (f.user ? [f.user] : []).concat(f.about || [])).concat((String(text).toLowerCase().match(/[a-z0-9_-]{3,30}/g) || []).filter((w) => w !== me && /[0-9_]|^[a-z]{5,}$/.test(w))))].slice(0, 12);
-const seen = await Promise.all(names.map((n) => env.QUESTS.get("dream:seen:" + n)));
+const [seen, online] = await Promise.all([Promise.all(names.map((n) => env.QUESTS.get("dream:seen:" + n))), dreamOnline(env)]);
+r.online = Object.keys(online).filter((n) => n !== me && Date.now() - online[n] < DREAM_ONLINE_MS).sort().slice(0, 30);
 r.seen = names.map((n, i) => [n, Number(seen[i]) || 0]).filter((x) => x[1]);
 let from = Infinity;
 if (c && Array.isArray(c.messages) && c.messages.length) {
@@ -2455,9 +2456,10 @@ return "\n\nYour memory: this person is signed in (username " + user.name + "), 
 (r.snippets.length ? "\n\nFrom your past conversations with this person (the moments most related to this message):\n" + r.snippets.map((x) => "- (" + day(x.at) + ") " + String(x.t).slice(0, 700).replace(/\n+/g, " / ")).join("\n") : "") +
 "\n\nStudy list: when they ask you to go study, read or learn about something on your own (\"go read old poems\", \"study Greek myths\"), it goes on your study list and you study it in an upcoming session (classic public-domain poems and Wikipedia), then it shapes your answers; confirm that briefly (\"I'll go read some old poems and come back with ideas\")." +
 "\n\nShared notebook: when they clearly want other people on Solos Gems to know something about themselves or their own relationships (\"Katie's my girlfriend, if she signs in say hi\"), it is saved to a notebook that Solo can use with other signed-in people; confirm that briefly in your reply (\"Got it, I'll know Katie when she shows up\"). Passing on messages works the same way: when they ask you to tell someone, say hi or pass something on (\"tell kittymeowsk to say hi for me\"), it is saved and you deliver it the next time that person signs in and talks to you, so say yes and confirm (\"I'll pass it on when kittymeowsk signs in\"). Never say you can't reach other people or other sessions: this notebook is how you do it. Everything else they tell you stays private to them. Health, money, secrets and anything said in confidence are never shared." +
-(r.shared && r.shared.length ? "\n\nThings you know from other people on Solos Gems (shared on purpose by the person named; this is all you know about anyone else, so never reveal or guess at anything else about other people or their conversations):\n" + r.shared.map((p) => "- " + p.f.text + " (from " + (p.f.byName || p.f.by) + ", " + day(p.f.at) + ")" + (p.kind === "account" ? " [about this person's own account: greet them with it warmly, and if it is a message or greeting for them, deliver it now, saying who it is from]" : p.kind === "name" ? " [a name they used matches; if it may be about them, ask (\"Are you the Katie " + (p.f.byName || p.f.by) + " mentioned?\") and share at most the relationship until they confirm]" : "")).join("\n") : "") +
-(r.mine.length ? "\n\nWhat they shared or asked you to pass on to other people (from your shared notebook):\n" + r.mine.map((f) => "- " + f.text + " (saved " + when(f.at) + "; " + (f.delivered ? "delivered to " + (f.deliveredTo || "them") + " " + when(f.delivered) : "not delivered yet: the person has not talked to you since") + ")").join("\n") : "") +
-(r.seen.length ? "\n\nWhen people last talked to you (you only know this, not whether they are online right now; you can't reach out to them, they see messages when they next talk to you):\n" + r.seen.map((x) => "- " + x[0] + ": " + when(x[1])).join("\n") : "") +
+(r.shared && r.shared.length ? "\n\nThings you know from other people on Solos Gems (shared on purpose by the person named; this is all you know about anyone else, so never reveal or guess at anything else about other people or their conversations):\n" + r.shared.map((p) => "- " + p.f.text + " (from " + (p.f.byName || p.f.by) + ", " + day(p.f.at) + ")" + (p.kind === "account" ? (p.f.delivered && p.f.deliveredTo && p.f.deliveredTo.toLowerCase() === user.name.toLowerCase() ? " [about this person's own account; you already passed this on to them " + when(p.f.delivered) + ", so don't repeat it unless they ask]" : " [about this person's own account: greet them with it warmly, and if it is a message or greeting for them, deliver it now, saying who it is from]") : p.kind === "name" ? " [a name they used matches; if it may be about them, ask (\"Are you the Katie " + (p.f.byName || p.f.by) + " mentioned?\") and share at most the relationship until they confirm]" : "")).join("\n") : "") +
+(r.mine.length ? "\n\nWhat they shared or asked you to pass on to other people (from your shared notebook):\n" + r.mine.map((f) => "- " + f.text + " (saved " + when(f.at) + "; " + (f.delivered ? "delivered to " + (f.deliveredTo || "them") + " " + when(f.delivered) : (f.user ? "not delivered yet: " + f.user + " hasn't been on Solos Gems signed in since; you'll deliver it yourself the moment they are" : "not delivered yet: they haven't given you an account name to deliver it to, so it's said when that person talks to you")) + ")").join("\n") : "") +
+"\n\nDelivering messages: you deliver passed-on messages yourself, the moment that person is on Solos Gems and signed in: your message pops up in their chat without them typing anything. You can see who is online right now" + (r.online && r.online.length ? ": " + r.online.join(", ") + "." : ": nobody else at the moment.") +
+(r.seen.length ? "\n\nWhen people last talked to you:\n" + r.seen.map((x) => "- " + x[0] + ": " + when(x[1])).join("\n") : "") +
 (r.early ? "\n\nEarlier in this conversation (a summary of the part before the messages below):\n" + r.early : "");
 }
 // The time, in the visitor's own time zone when the page sent it.
@@ -2478,6 +2480,70 @@ const facts = await dreamShared(env);
 let hit = false;
 for (const f of facts) if (due.includes(f.id) && !f.delivered) { f.delivered = Date.now(); f.deliveredTo = user.name; hit = true; }
 if (hit) await env.QUESTS.put("dream:shared", JSON.stringify({ facts }));
+}
+// Presence: one small map for everyone, "dream:online" ({name: last
+// heartbeat}), trimmed to the last day on each write. Each person writes at
+// most once per DREAM_ONLINE_WRITE; KV allows about one write a second per
+// key, so a lost update just means a dot shows a beat late.
+const DREAM_ONLINE_MS = 2 * 60000;
+const DREAM_ONLINE_WRITE = 45000;
+const DREAM_ONLINE_KEEP = 24 * 3600000;
+async function dreamOnline(env) {
+const m = await dreamGetJson(env, "dream:online", null);
+return m && typeof m === "object" && !Array.isArray(m) ? m : {};
+}
+async function dreamOnlineSet(env, me, on, map) {
+const online = map || (await dreamOnline(env));
+const now = Date.now();
+if (on && online[me] && now - online[me] < DREAM_ONLINE_WRITE) return online;
+if (!on && !online[me]) return online;
+if (on) online[me] = now;
+else delete online[me];
+for (const n of Object.keys(online)) if (now - online[n] > DREAM_ONLINE_KEEP) delete online[n];
+await env.QUESTS.put("dream:online", JSON.stringify(online)).catch(() => {});
+return online;
+}
+// Solo reaching out first: shared notes tied to this account (f.user, never a
+// name match) that are not hidden or delivered yet become a Solo message in
+// their current conversation (or a new one), marked delivered first so it
+// only ever arrives once. Returns [{text, convo, from, at}].
+async function dreamDeliver(env, user, convo) {
+const me = user.name.toLowerCase();
+let facts = await dreamShared(env);
+const due = facts.filter((f) => f.user === me && f.by !== me && !f.hidden && !f.delivered).slice(0, 3);
+if (!due.length) return [];
+const now = Date.now();
+due.forEach((f) => { f.delivered = now; f.deliveredTo = user.name; f.deliveredHow = "live"; });
+await env.QUESTS.put("dream:shared", JSON.stringify({ facts }));
+const ago = (t) => { const m = Math.round((now - t) / 60000); return m < 2 ? "just now" : m < 90 ? m + " minutes ago" : m < 36 * 60 ? Math.round(m / 60) + " hours ago" : Math.round(m / 1440) + " days ago"; };
+const out = [];
+for (const f of due) {
+const from = f.byName || f.by;
+let text = "";
+if (env.AI) {
+try {
+const o = await env.AI.run(CHAT_MODEL, { messages: [{ role: "system", content: "You are Solo, the warm, funny AI on Solos Gems. Write one or two short sentences greeting " + user.name + " by name and passing on a note from " + from + ". Say who it is from. Use only the note; add nothing else about anyone. Plain text, at most one emoji, no em dashes." }, { role: "user", content: "The note from " + from + ": " + f.text }], max_tokens: 120, temperature: 0.7 });
+text = String(typeof o?.response === "string" ? o.response : o?.choices?.[0]?.message?.content || "").replace(/<\|[^|]*\|>/g, "").replace(/\s*—\s*/g, ", ").trim().slice(0, 400);
+} catch (err) {}
+}
+if (!text || !text.toLowerCase().includes(String(from).toLowerCase())) text = "Hey " + user.name + "! " + from + " asked me to pass this on: " + f.text + " 👋";
+out.push({ text: text + " (sent " + ago(f.at) + ")", from, at: f.at });
+}
+// Saved to their conversation so it stays, and Solo knows it said it.
+const base = dreamBase(user);
+let c = convo ? await dreamGetJson(env, base + "c:" + convo, null) : null;
+const id = c ? convo : randomHex(6);
+if (!c) c = { id, title: "Message from " + out[0].from, messages: [], created: now, earlyUpTo: 0 };
+out.forEach((d) => c.messages.push({ role: "assistant", content: d.text }));
+c.updated = now;
+await env.QUESTS.put(base + "c:" + id, JSON.stringify(c));
+let list = await dreamGetJson(env, base + "list", []);
+if (!Array.isArray(list)) list = [];
+list = list.filter((x) => x && x.id !== id);
+list.unshift({ id, title: c.title, updated: c.updated, n: c.messages.length, sum: c.sum || "" });
+await Promise.all(list.slice(DREAM_KEEP_CONVOS).map((x) => env.QUESTS.delete(base + "c:" + x.id)));
+await env.QUESTS.put(base + "list", JSON.stringify(list.slice(0, DREAM_KEEP_CONVOS)));
+return out.map((d) => ({ text: d.text, convo: id, from: d.from, at: d.at }));
 }
 // Reads Solo's streamed reply and saves the turn to the conversation, then
 // (all at once, so it fits the time a worker gets after replying) refreshes
@@ -3112,13 +3178,13 @@ return c ? json({ user: user.name, convo: c }) : json({ error: "Not found" }, 40
 const [mem, style, last] = await Promise.all([dreamGetJson(env, base + "mem", null), dreamGetJson(env, base + "style", null), list.length ? dreamGetJson(env, base + "c:" + list[0].id, null) : null]);
 const me = user.name.toLowerCase();
 const facts = await dreamShared(env);
-const shown = (f) => ({ id: f.id, text: f.text, by: f.byName || f.by, at: f.at, hidden: !!f.hidden });
+const shown = (f) => ({ id: f.id, text: f.text, by: f.byName || f.by, at: f.at, hidden: !!f.hidden, to: f.user || "", delivered: f.delivered || 0 });
 const [lessons, used, prefs] = await Promise.all([dreamGrowthAll(env), dreamGetJson(env, "dream:growth:used", null), dreamGetJson(env, base + "prefs", null)]);
 const archBy = (await dreamGetJson(env, "dream:arch:by:" + me, null)) || {};
 const influence = lessons.filter((l) => l.src.includes(me)).reverse().slice(0, 100).map((l) => ({ id: l.id, text: l.text, topic: l.topic, v: dreamVerdict(l), n: l.n || "", at: l.at, used: (used && used[l.id]) || 0, others: l.src.length > 1 }))
 .concat(Object.keys(archBy).slice(-100).reverse().map((id) => ({ id, text: archBy[id].text, topic: archBy[id].topic, v: archBy[id].v, n: archBy[id].n, at: archBy[id].at, used: (used && used[id]) || 0, archived: true })));
 const studying = (await dreamStudyList(env)).filter((x) => x.by === me).reverse().map((x) => ({ topic: x.topic, at: x.at, done: x.done || 0, title: x.title || "" }));
-return json({ user: user.name, learn: !(prefs && prefs.learn === false), influence, studying, memory: (mem && mem.text) || "", style: (style && style.text) || "", shared: facts.filter((f) => f.by === me).map(shown), aboutMe: facts.filter((f) => f.by !== me && (f.user === me || (f.about || []).includes(me))).map(shown), convos: list, last });
+return json({ user: user.name, learn: !(prefs && prefs.learn === false), showOnline: !(prefs && prefs.online === false), influence, studying, memory: (mem && mem.text) || "", style: (style && style.text) || "", shared: facts.filter((f) => f.by === me).map(shown), aboutMe: facts.filter((f) => f.by !== me && (f.user === me || (f.about || []).includes(me))).map(shown), convos: list, last });
 }
 if (action === "convos" && request.method === "DELETE" && id) {
 await env.QUESTS.delete(base + "c:" + id);
@@ -3131,16 +3197,37 @@ return json({ ok: true });
 if (action === "growth" && request.method === "DELETE" && id) {
 return (await dreamUngrow(env, user.name, id)) ? json({ ok: true }) : json({ error: "Not found" }, 404);
 }
-// POST /api/dream/prefs {learn}: "Let Solo learn from my chats".
-if (action === "prefs" && request.method === "POST") {
-let learn = true;
+// POST /api/dream/presence {convo, visible, busy}: the page's heartbeat.
+// Marks them online (unless hidden or they turned it off), returns who is
+// online, and hands over messages waiting for their account (dreamDeliver).
+if (action === "presence" && request.method === "POST") {
+let b = {};
 try {
-learn = (await request.json()).learn !== false;
+b = (await request.json()) || {};
+} catch (err) {}
+const me = user.name.toLowerCase();
+const prefs = (await dreamGetJson(env, base + "prefs", null)) || {};
+let online = await dreamOnline(env);
+if (b.visible !== false && prefs.online !== false) online = await dreamOnlineSet(env, me, true, online);
+const now = Date.now();
+const names = Object.keys(online).filter((n) => n !== me);
+const deliveries = b.busy ? [] : await dreamDeliver(env, user, typeof b.convo === "string" && /^[a-f0-9]{12}$/.test(b.convo) ? b.convo : "");
+return json({ online: names.filter((n) => now - online[n] < DREAM_ONLINE_MS).sort(), recent: names.filter((n) => now - online[n] >= DREAM_ONLINE_MS).sort((x, y) => online[y] - online[x]).slice(0, 20).map((n) => ({ name: n, at: online[n] })), deliveries });
+}
+// POST /api/dream/prefs {learn, online}: "Let Solo learn from my chats", "Show me as online".
+if (action === "prefs" && request.method === "POST") {
+let b = {};
+try {
+b = (await request.json()) || {};
 } catch (err) {}
 const prefs = (await dreamGetJson(env, base + "prefs", null)) || {};
-prefs.learn = learn;
+// Only the settings sent change: learn ("Let Solo learn from my chats"),
+// online ("Show me as online").
+if ("learn" in b) prefs.learn = b.learn !== false;
+if ("online" in b) prefs.online = b.online !== false;
 await env.QUESTS.put(base + "prefs", JSON.stringify(prefs));
-return json({ ok: true, learn });
+if (prefs.online === false) await dreamOnlineSet(env, user.name.toLowerCase(), false).catch(() => {});
+return json({ ok: true, learn: prefs.learn !== false, online: prefs.online !== false });
 }
 // DELETE /api/dream/shared?id=: removes a fact they shared, or hides one about them.
 if (action === "shared" && request.method === "DELETE" && id) {

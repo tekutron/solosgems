@@ -75,10 +75,10 @@
 .dr-convos span { font-size: 0.75rem; color: var(--ink-soft); white-space: nowrap; }
 #dr-mem { white-space: pre-wrap; font-size: 0.88rem; }
 
-/* one chat: messages stack above a single box pinned to the bottom of the screen */
+/* one chat: messages stack above a single box under them (dream.js sizes the thread to the screen) */
 .dr .dr-thread:empty { margin: 0; }
 .dr-thread .ak-herald-msg { max-width: 100%; }
-.dr-compose { position: sticky; bottom: 0; z-index: 2; margin: 8px -14px -14px; padding: 10px 14px 14px; background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.dr-compose { position: relative; z-index: 2; margin: 8px -14px -14px; padding: 10px 14px 14px; background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
 .dr .herald-head .herald-clear + .herald-clear { margin-left: 6px; }
 .dr-sub-h { margin: 10px 0 4px; font-weight: 600; color: var(--ink); }
 .dr-dim { font-weight: 400; color: var(--ink-soft); }
@@ -95,3 +95,25 @@
 .dr-badge.wrong { color: #e98b82; }
 .dr-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .dr-filter .dr-copy.on { border-color: #a99bff; color: #a99bff; }
+
+/* the conversation scrolls in its own area, the reply box pinned under it */
+.dr-threadwrap { position: relative; }
+.dr .dr-thread { max-height: max(240px, calc(100vh - 300px)); max-height: max(240px, calc(100dvh - 300px)); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.dr-latest { position: absolute; right: 12px; bottom: 10px; z-index: 3; font: inherit; font-size: 0.8rem; font-weight: 700; color: #101010; background: #a99bff; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+.dr-earlier { align-self: center; }
+.dr-earlier button { font: inherit; font-size: 0.8rem; background: transparent; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.dr-reachout { border-left-color: #5ce8a0 !important; }
+/* who's online: a chip on phones, a panel beside the chat on wide screens */
+.dr-online { margin: 4px 0 6px; font-size: 0.85rem; }
+.dr-online summary { cursor: pointer; display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--ink); }
+.dr-online-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; }
+.dr-online-list li { display: flex; align-items: center; gap: 6px; }
+.dr-dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 6px #3ddc84; flex: none; }
+.dr-dot.away { background: #666; box-shadow: none; }
+.dr-online-sub { margin: 6px 0 0; }
+@media (min-width: 1240px) {
+  .dr-online { position: fixed; top: 110px; right: max(16px, calc((100vw - 760px) / 2 - 236px)); width: 200px; max-height: calc(100vh - 140px); overflow-y: auto; background: var(--panel); border: 2px solid #6b5bd6; border-radius: 10px; padding: 10px 12px; margin: 0; }
+  .dr-online summary { border: 0; padding: 0; font-weight: 700; pointer-events: none; }
+  .dr-online summary::marker, .dr-online summary::-webkit-details-marker { display: none; content: ""; }
+}
+.dr [hidden], .dr-acct-form[hidden], .dr-latest[hidden] { display: none !important; }
