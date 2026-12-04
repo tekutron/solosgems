@@ -2510,7 +2510,7 @@ return online;
 async function dreamDeliver(env, user, convo) {
 const me = user.name.toLowerCase();
 let facts = await dreamShared(env);
-const due = facts.filter((f) => f.user === me && f.by !== me && !f.hidden && !f.delivered).slice(0, 3);
+const due = facts.filter((f) => f.user === me && f.by !== me && !f.hidden && !f.delivered && f.msg !== false).slice(0, 3);
 if (!due.length) return [];
 const now = Date.now();
 due.forEach((f) => { f.delivered = now; f.deliveredTo = user.name; f.deliveredHow = "live"; });
@@ -2519,13 +2519,8 @@ const ago = (t) => { const m = Math.round((now - t) / 60000); return m < 2 ? "ju
 const out = [];
 for (const f of due) {
 const from = f.byName || f.by;
+// The note word for word: a model rewrite once added details nobody wrote.
 let text = "";
-if (env.AI) {
-try {
-const o = await env.AI.run(CHAT_MODEL, { messages: [{ role: "system", content: "You are Solo, the warm, funny AI on Solos Gems. Write one or two short sentences greeting " + user.name + " by name and passing on a note from " + from + ". Say who it is from. Use only the note; add nothing else about anyone. Plain text, at most one emoji, no em dashes." }, { role: "user", content: "The note from " + from + ": " + f.text }], max_tokens: 120, temperature: 0.7 });
-text = String(typeof o?.response === "string" ? o.response : o?.choices?.[0]?.message?.content || "").replace(/<\|[^|]*\|>/g, "").replace(/\s*—\s*/g, ", ").trim().slice(0, 400);
-} catch (err) {}
-}
 if (!text || !text.toLowerCase().includes(String(from).toLowerCase())) text = "Hey " + user.name + "! " + from + " asked me to pass this on: " + f.text + " 👋";
 out.push({ text: text + " (sent " + ago(f.at) + ")", from, at: f.at });
 }
@@ -2613,7 +2608,7 @@ const sum = m ? m[1].replace(/\s+/g, " ").trim().slice(0, 240) : "";
 const cut = raw.search(/^\s*\**(SUMMARY|SHARE|STUDY)\b/im);
 const text = (cut >= 0 ? raw.slice(0, cut) : raw).replace(/^\s*\**NOTE\**:?\**\s*/i, "").trim().slice(0, DREAM_MEMORY_CHARS);
 const shares = [...raw.matchAll(/^\s*\**SHARE\**:?\**\s*(.+)$/gim)].map((x) => x[1]).filter((x) => !/^\(?\s*(none|zero|n\/a)\b/i.test(x));
-if (shares.length) await dreamShare(env, user, shares).catch(() => {});
+if (shares.length) await dreamShare(env, user, shares, said).catch(() => {});
 const studies = [...raw.matchAll(/^\s*\**STUDY\**:?\**\s*(.+)$/gim)].map((x) => x[1]).filter((x) => !/^\(?\s*(none|zero|n\/a)\b/i.test(x));
 if (studies.length) await dreamStudyAdd(env, user, studies).catch(() => {});
 // Cleared while the model was writing: start over from this exchange next time.
@@ -2648,8 +2643,15 @@ async function dreamShared(env) {
 const d = await dreamGetJson(env, "dream:shared", null);
 return d && Array.isArray(d.facts) ? d.facts : [];
 }
-async function dreamShare(env, user, lines) {
+async function dreamShare(env, user, lines, said) {
 const me = user.name.toLowerCase();
+// A shared fact must come from the person's own message, not from Solo's
+// reply or the note: most of its real words have to be in what they said.
+// (Added 2026-12-04 after a note nobody wrote was delivered as theirs.)
+const own = String(said || "").toLowerCase();
+const ownWords = new Set((own.match(/[a-z0-9_']{3,}/g) || []).map((w) => w.replace(/'s$/, "")));
+const stop = new Set("the and for that this with his her their they them she him from about asked solo said says say tell told pass know let have has had are was were will would just like your you our its it's who what when where also hi hey hello please".split(" "));
+const asks = /\b(tell|say|pass|let\s+\S+\s+know|message|send|give)\b/i.test(own);
 let facts = await dreamShared(env);
 for (const line of lines.slice(0, 3)) {
 const [t, ...rest] = line.split("|").map((x) => x.trim());
@@ -2661,7 +2663,12 @@ const u = field("username").replace(/^@/, "");
 const tied = /^[A-Za-z0-9_-]{3,20}$/.test(u) ? u.toLowerCase() : "";
 if (tied && !about.includes(tied)) about.push(tied);
 if (facts.some((f) => f.by === me && f.text.toLowerCase() === text.toLowerCase())) continue;
-facts.push({ id: randomHex(6), by: me, byName: user.name, about, user: tied, text, at: Date.now() });
+const real = (text.toLowerCase().match(/[a-z0-9_']{3,}/g) || []).map((w) => w.replace(/'s$/, "")).filter((w) => w.length > 2 && !stop.has(w) && w !== me && !about.includes(w));
+const stem = (w) => w.slice(0, 4), ownStems = new Set([...ownWords].map(stem));
+if (real.length && real.filter((w) => ownWords.has(w) || ownStems.has(stem(w))).length / real.length < 0.6) continue;
+// Only something they asked Solo to pass on is a message Solo delivers by
+// itself; other facts are just things Solo knows.
+facts.push({ id: randomHex(6), by: me, byName: user.name, about, user: tied, text, at: Date.now(), msg: !!(tied && asks) });
 }
 // Each person keeps their newest few; the notebook keeps the newest overall.
 const mine = facts.filter((f) => f.by === me);
