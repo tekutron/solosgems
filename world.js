@@ -7746,7 +7746,7 @@ const TRL_VO = [
 [43.5, "Gamble your rent. Blast terrible radio."],
 [45.8, "And I'll be here, roasting every decision you make."],
 [48.9, "Reach the frontier. Wake the gremlin."],
-[52.6, "Tap to move. Hold to run. Follow the tracker."],
+[52.6, "Tap to move. Drag to look. Follow the tracker."],
 ];
 let TRL_LEN = 60; // set from the shot list below (32 bars = 60 s)
 // world tile -> scene position
