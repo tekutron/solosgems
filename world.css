@@ -795,6 +795,7 @@ button, input { font: inherit; }
 .w-ch-btns button small { font-weight: 600; font-size: 10px; color: #a99fc7; }
 .w-ch-btns button:disabled { opacity: .6; cursor: default; border-color: #555; }
 #w-ch-hide { color: #3dffb4; border-color: #3dffb4; }
+#w-ch-hide.watched { color: #ffb0b0; border-color: #ff6b6b; }
 #w-chase-vig { position: absolute; inset: 0; pointer-events: none; z-index: 2; animation: w-vig .6s steps(2) infinite; }
 @keyframes w-vig { 0% { box-shadow: inset 0 0 90px rgba(255, 40, 60, .42); } 50% { box-shadow: inset 0 0 90px rgba(40, 100, 255, .42); } }
 .w-tag .wanted { color: #ffd23f; margin-right: 4px; text-shadow: 0 0 6px #ff3b3b, 1px 1px 0 #000; letter-spacing: 1px; }

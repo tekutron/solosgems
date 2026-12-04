@@ -4067,7 +4067,7 @@ const spr = e.obj.userData.spr;
 if (!spr) return;
 let x = e.obj.userData.xray;
 if (!x) {
-x = new THREE.Sprite(sharpen(new THREE.SpriteMaterial({ map: spr.material.map, color: 0x9ff4ff, transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth, alphaTest: 0.5 })));
+x = new THREE.Sprite(sharpen(new THREE.SpriteMaterial({ map: spr.material.map, color: 0x9ff4ff, transparent: true, opacity: 0.72, depthWrite: false, depthFunc: THREE.GreaterDepth, alphaTest: 0.5 })));
 x.renderOrder = 60;
 e.obj.add(x);
 e.obj.userData.xray = x;
@@ -5314,7 +5314,7 @@ bt.onclick = () => send({ t: "ai", op: "call", pick: o.id });
 row.appendChild(bt);
 }
 cd.appendChild(row);
-cd.appendChild(el("small", "w-prec-tip", `Training waits for you. In ${left} s the safe call (${(C.opts.find((o) => o.id === C.def) || {}).name || "default"}) gets made for you.`));
+cd.appendChild(el("small", "w-prec-tip", `Training waits for you. In ${left} s it goes with "${(C.opts.find((o) => o.id === C.def) || {}).name || "the default"}".`));
 run.appendChild(cd);
 }
 if (L.rl && !L.call && (L.rl.pair || L.rl.last)) {
@@ -7650,9 +7650,14 @@ else { e.obj.visible = !hid; e.tag.classList.toggle("hidp", hid); }
 // the hide button tracks the nearest dumpster / culvert
 if (chase && (chaseHideT -= dt) <= 0) {
 chaseHideT = 0.25;
-const o = chaseHideNear(), b = $("#w-ch-hide");
+// it agrees with the tracker: the tracker's safe pick when there is one (if it's close),
+// and an honest "watched" when every spot near you is in their sight
+const hb = chaseHideBest(), safe = hb && !hb.wp && hb.id ? MAP.objects.find((q) => q.id === hb.id && q.type === "hide") : null;
+const nearH = chaseHideNear(), me2 = players.get(myId);
+const o = safe && me2 && Math.max(Math.abs(safe.x - me2.tx), Math.abs(safe.y - me2.ty)) < 10 ? safe : nearH, b = $("#w-ch-hide");
+const watched = !!(o && hb && hb.wp);
 chaseHideSpot = o;
-if (b) { b.hidden = !o || !!chase.hide; if (o) b.textContent = `🗑 Hide: ${o.name}`; }
+if (b) { b.hidden = !o || !!chase.hide; if (o) b.textContent = `🗑 Hide: ${o.name}${watched ? " (they'll see you)" : ""}`; b.classList.toggle("watched", watched); }
 }
 // pursuers: light bars wash the street red and blue; the chopper's searchlight sweeps
 const near = [];
