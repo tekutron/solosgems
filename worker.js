@@ -2615,7 +2615,7 @@ const DREAM_VERDICTS = ["solid", "plausible", "doubtful", "wrong"];
 // remembering to push back on, so they outlast doubtful ones).
 const DREAM_VERDICT_PICK = { solid: 1.5, plausible: 1, doubtful: 0.8, wrong: 0.8 };
 const DREAM_VERDICT_KEEP = { solid: 1.3, plausible: 1, doubtful: 0.7, wrong: 0.9 };
-const DREAM_GROW_SYSTEM = "You help Solo, an AI dreamer and builder, grow from its conversations by taking in as much as it can. From the latest messages, extract up to 6 general, impersonal items: ideas, facts, claims, opinions, techniques, better ways to explain something, tastes and style discoveries, corrections, open questions, and ideas worth building on. Take them in even when you think they are wrong, and judge each one honestly: verdict solid (well established), plausible (reasonable, not proven), doubtful (probably not right) or wrong (false), a confidence from 0 to 1, and a one-line note on why. Phrase a claim as the claim itself (\"Microwaved water is radioactive\"), not who said it. Only the idea, never the person: no names or usernames, no relationships, health, money, places, events of their life, secrets, quotes of their words, or anything that could identify them or was said in confidence; personal things are handled elsewhere, so leave them out entirely. Each item must make sense to a stranger. If an item is the same idea as one of the existing items listed, output SAME: <its id> instead of repeating it. Output only lines like these:\nITEM: <one sentence, under 200 characters> | topic: <one or two lowercase words> | verdict: <solid, plausible, doubtful or wrong> | confidence: <0 to 1> | note: <why, under 120 characters>\nSAME: <id>\nor the single word NONE if there is truly nothing.";
+const DREAM_GROW_SYSTEM = "You help Solo, an AI dreamer and builder, grow from its conversations by taking in as much as it can. From the latest messages, extract up to 6 general, impersonal items: ideas, facts, claims, opinions, techniques, better ways to explain something, tastes and style discoveries, corrections, open questions, and ideas worth building on. Take them in even when you think they are wrong, and judge each one honestly: verdict solid (well established), plausible (reasonable, not proven), doubtful (probably not right) or wrong (false), a confidence from 0 to 1, and a one-line note on why. Phrase a claim as the claim itself (\"Microwaved water is radioactive\"), not who said it. Only the idea, never the person: no names or usernames, no relationships, health, money, places, events of their life, secrets, quotes of their words, or anything that could identify them or was said in confidence; personal things are handled elsewhere, so leave them out entirely. Each item must make sense to a stranger. Make every item specific and useful: one concrete, self-contained statement someone could act on, with the what plus the how or why, about 12 to 30 words, naming the actual object, technique, number or mechanism. Never a vague platitude (\"X matters\", \"quality is important\", \"distilled info is more valuable\"), and never claims about Solo's own memory (Solo does remember signed-in people). Good:\nITEM: Short poems land harder when a mundane object meets a cosmic image, e.g. a teaspoon holding the moon | topic: poetry | verdict: solid | confidence: 0.7 | note: concrete detail against vast scale creates surprise\nITEM: Explain recursion with nesting dolls: each doll opens to a smaller copy until the solid one, which is the base case | topic: teaching | verdict: solid | confidence: 0.8 | note: maps the call stack onto a physical object\nBad (never write these): \"Briefing quality matters\" (a platitude, nothing to act on); \"Saved conversations are not memories\" (about Solo's memory, and false here). If an item is the same idea as one of the existing items listed, output SAME: <its id> instead of repeating it. Output only lines like these:\nITEM: <one sentence, 12 to 30 words> | topic: <one or two lowercase words> | verdict: <solid, plausible, doubtful or wrong> | confidence: <0 to 1> | note: <why, under 120 characters>\nSAME: <id>\nor the single word NONE if there is truly nothing.";
 let dreamGrowthCache = null;
 let dreamGrowthCacheAt = 0;
 let dreamGrowthLegacy = false;
@@ -2626,7 +2626,13 @@ if (!fresh && dreamGrowthCache && Date.now() - dreamGrowthCacheAt < 60000) retur
 const parts = await Promise.all(["dream:growth"].concat(Array.from({ length: DREAM_GROWTH_SHARDS }, (_, k) => "dream:growth:s" + k)).map((k) => dreamGetJson(env, k, null)));
 dreamGrowthLegacy = !!parts[0];
 const seen = new Set();
-const lessons = parts.flatMap((p) => (p && Array.isArray(p.lessons) ? p.lessons : [])).filter((l) => l && l.id && !seen.has(l.id) && seen.add(l.id)).sort((a, b) => a.at - b.at);
+let lessons = parts.flatMap((p) => (p && Array.isArray(p.lessons) ? p.lessons : [])).filter((l) => l && l.id && !seen.has(l.id) && seen.add(l.id)).sort((a, b) => a.at - b.at);
+// Items that deny Solo's memory are removed wherever they turn up.
+const denial = lessons.filter((l) => DREAM_MEMORY_DENIAL.test(l.text || ""));
+if (denial.length) {
+lessons = lessons.filter((l) => !denial.includes(l));
+await dreamGrowthSave(env, lessons, denial.map((l) => l.id)).catch(() => {});
+}
 dreamGrowthCache = lessons;
 dreamGrowthCacheAt = Date.now();
 return lessons;
@@ -2642,6 +2648,18 @@ dreamGrowthCache = lessons;
 dreamGrowthCacheAt = Date.now();
 }
 const dreamVerdict = (l) => (DREAM_VERDICTS.includes(l.v) ? l.v : "plausible");
+// Never kept: claims that Solo has no memory, is a blank slate, or that saved
+// conversations aren't memory (signed in, Solo does remember).
+const DREAM_MEMORY_DENIAL = /blank slate|stateless|\b(saved |stored |past )?(conversations?|chats?|transcripts?|logs?) (are|is) not (real |true )?memor|\b(ai|solo|assistant|model|it|you)s? (has|have) no (real |true |actual )?memory|\b(ai|solo|assistant|model)s? (can't|cannot|don't|do not|doesn't|does not) (really |truly |actually )?remember|only (replays?|rereads?|reads) (a |the )?(saved )?transcripts?|forgets? everything between/i;
+// Too vague to act on: few words, few concrete words, or a platitude.
+const DREAM_ABSTRACT = new Set("quality matter important valuable value efficient useful good better best thing stuff info information data idea concept feel alive key effective great".split(" "));
+function dreamVague(text) {
+const words = String(text).trim().split(/\s+/);
+if (words.length < 8) return true;
+// "X matters" / "X is more valuable" with no how or why.
+if (/\b(matters?|(is|are) (always |often |usually |really |very |more |most |so )*(important|valuable|essential|key|crucial|better|useful|efficient|good|helpful))\b/i.test(text) && !/\b(because|when|by|so that|e\.g\.|for example|such as|like|instead of|unless|if)\b|:/i.test(text)) return true;
+return dreamWords(text).filter((w) => !DREAM_ABSTRACT.has(w)).length < 4;
+}
 function dreamGrowthPick(lessons, text, max) {
 const words = new Set(dreamWords(text));
 const weight = (l) => (DREAM_VERDICT_PICK[dreamVerdict(l)] || 1) * (0.5 + (typeof l.c === "number" ? l.c : 0.6)) * (1 + Math.log(l.str || 1));
@@ -2702,8 +2720,10 @@ const lm = line.match(/^\s*\**(?:ITEM|LESSON)\**:?\**\s*(.+)$/i);
 if (!lm) continue;
 const [t, ...rest] = lm[1].split("|").map((x) => x.trim());
 const field = (k) => ((rest.find((x) => x.toLowerCase().startsWith(k + ":")) || "").slice(k.length + 1)).trim();
-const text = (t || "").replace(/^["']|["']$/g, "").slice(0, 200);
-// The server's own check that nothing personal slipped in.
+const text = (t || "").replace(/^["']|["']$/g, "").slice(0, 240);
+// The server's own checks: specific enough, nothing about Solo lacking
+// memory, and nothing personal.
+if (dreamVague(text) || DREAM_MEMORY_DENIAL.test(text)) continue;
 if (text.length < 15 || (me && text.toLowerCase().includes(me)) || /@|https?:|\d{5,}|\b(my|i'm|i am|his|her|girlfriend|boyfriend|wife|husband)\b/i.test(text)) continue;
 const v = field("verdict").toLowerCase().replace(/[^a-z]/g, "");
 const c = parseFloat(field("confidence"));
@@ -2847,6 +2867,7 @@ return Object.keys(by).length ? env.QUESTS.put(key, JSON.stringify(by)) : env.QU
 await dreamArchPutIdx(env, idx);
 }
 async function dreamArchiveAdd(env, items) {
+items = items.filter((l) => !DREAM_MEMORY_DENIAL.test(l.text || ""));
 if (!items.length) return;
 const idx = await dreamArchIdx(env, true);
 const shards = {}, add = {};
@@ -2883,7 +2904,7 @@ for (const { x } of shards) {
 const d = await dreamGetJson(env, "dream:arch:" + x.k, null);
 for (const l of (d && Array.isArray(d.items) ? d.items : [])) {
 const s = dreamWords(l.text + " " + (l.topic || "")).filter((w) => words.includes(w)).length;
-if (s > 0) found.push(Object.assign({ k: x.k, score: s * (DREAM_VERDICT_PICK[dreamVerdict(l)] || 1) }, l));
+if (s > 0 && !DREAM_MEMORY_DENIAL.test(l.text || "")) found.push(Object.assign({ k: x.k, score: s * (DREAM_VERDICT_PICK[dreamVerdict(l)] || 1) }, l));
 }
 }
 return found.sort((a, b) => b.score - a.score).slice(0, max);
@@ -2943,7 +2964,7 @@ return true;
 // by is private (for "Studying for you"); the cron study sessions take the
 // oldest open one first (dreamerLearn).
 const DREAM_STUDY_OPEN = 40;
-const DREAM_STUDY_LESSONS_SYSTEM = "From Solo's study-session journal entry, write up to 6 general lessons Solo should carry into future conversations: creative techniques, craft insights, facts, ideas to build on, and claims worth doubting. Judge each one honestly: verdict solid, plausible, doubtful or wrong, a confidence from 0 to 1, and a one-line note on why. No personal details and no long quotes. Output only lines like this:\nITEM: <one sentence, under 200 characters> | topic: <one or two lowercase words> | verdict: <solid, plausible, doubtful or wrong> | confidence: <0 to 1> | note: <why, under 120 characters>";
+const DREAM_STUDY_LESSONS_SYSTEM = "From Solo's study-session journal entry, write up to 6 general lessons Solo should carry into future conversations: creative techniques, craft insights, facts, ideas to build on, and claims worth doubting. Judge each one honestly: verdict solid, plausible, doubtful or wrong, a confidence from 0 to 1, and a one-line note on why. No personal details and no long quotes. Make every item specific and useful: one concrete, self-contained statement someone could act on, with the what plus the how or why, about 12 to 30 words, naming the actual object, technique, number or mechanism. Never a vague platitude (\"X matters\", \"quality is important\", \"distilled info is more valuable\"), and never claims about Solo's own memory (Solo does remember signed-in people). Good:\nITEM: Short poems land harder when a mundane object meets a cosmic image, e.g. a teaspoon holding the moon | topic: poetry | verdict: solid | confidence: 0.7 | note: concrete detail against vast scale creates surprise\nITEM: Explain recursion with nesting dolls: each doll opens to a smaller copy until the solid one, which is the base case | topic: teaching | verdict: solid | confidence: 0.8 | note: maps the call stack onto a physical object\nBad (never write these): \"Briefing quality matters\" (a platitude, nothing to act on); \"Saved conversations are not memories\" (about Solo's memory, and false here). Output only lines like this:\nITEM: <one sentence, 12 to 30 words> | topic: <one or two lowercase words> | verdict: <solid, plausible, doubtful or wrong> | confidence: <0 to 1> | note: <why, under 120 characters>";
 const DREAM_STUDY_DONE = 40;
 async function dreamStudyList(env) {
 const d = await dreamGetJson(env, "dream:studylist", null);
