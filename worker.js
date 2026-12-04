@@ -3933,6 +3933,10 @@ let out = "\n\nYour current state (a read-only look at your own storage, made fo
 "\n- Lessons: " + lessons.length + " active (" + DREAM_VERDICTS.map((v) => (counts[v] || 0) + " " + v).join(", ") + "), " + (arch.total || 0) + " archived; rules: " + rules.length + "; study list: " + study.filter((x) => !x.done).length + " open, " + study.filter((x) => x.done).length + " studied; journal entries: " + journal.length + "; requests: " + requests.filter((r) => r.status === "open").length + " open, " + requests.filter((r) => r.status === "approved").length + " approved, " + requests.filter((r) => r.status === "done").length + " done.";
 const pick = dreamGrowthPick(lessons, text, 6).filter((l) => dreamWords(l.text + " " + (l.topic || "")).some((w) => new Set(dreamWords(text)).has(w)));
 if (pick.length) out += "\nLessons matching this message:\n" + pick.map((l) => "- " + l.text + " (" + dreamVerdict(l) + ", confidence " + (typeof l.c === "number" ? l.c : 0.6) + (l.flag ? ", flagged: " + l.flag : "") + ")").join("\n");
+// Its own nightly session gets its own block, so it can tell what it wrote
+// there from study entries (Solo's request, 2026-12-04).
+const own = journal.find((j) => j.source === "Solo session");
+out += "\nYour latest own session (the nightly \"Solo session\"): " + (own ? new Date(own.at).toISOString().replace("T", " ").slice(0, 16) + " UTC, \"" + String(own.question || "").slice(0, 100) + "\": " + String(own.answer || "").replace(/\s+/g, " ").slice(0, 400) : "none yet; it hasn't run");
 out += "\nYour latest journal entries:\n" + (journal.slice(0, 3).map((j) => "- " + String(j.at).slice(0, 10) + " (" + j.source + "): " + j.question).join("\n") || "- none yet");
 const changes = log.filter((e) => e.act !== "look").slice(-5).reverse();
 out += "\nYour latest changes to yourself:\n" + (changes.map((e) => "- " + day(e.at) + ": " + (e.refused ? "refused: " : "") + e.pub + (e.undone ? " (undone by " + dreamOwner(env) + ")" : "")).join("\n") || "- none yet");
