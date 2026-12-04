@@ -191,7 +191,7 @@
   // Solo's tool block (<solo-tools> at the end of a reply) is for the server,
   // never shown, even half streamed.
   function hideTools(t) {
-    return t.replace(/<\|eot_id\|>[\s\S]*$/, "").replace(/<solo-tools>[\s\S]*$/i, "").replace(/<(s(o(l(o(-(t(o(o(l(s)?)?)?)?)?)?)?)?)?)?$/i, "").replace(/\n?```[a-z]*\s*$/i, "");
+    return t.replace(/<\|eot_id\|>[\s\S]*$/, "").replace(/\n?```[a-z]*\s*<solo-tools>[\s\S]*?<\/solo-tools>\s*(```)?|<solo-tools>[\s\S]*?<\/solo-tools>/gi, "").replace(/<solo-tools>[\s\S]*$/i, "").replace(/<(s(o(l(o(-(t(o(o(l(s)?)?)?)?)?)?)?)?)?)?$/i, "").replace(/\n?```[a-z]*\s*$/i, "");
   }
   function readStream(res, target) {
     var reader = res.body.getReader();
