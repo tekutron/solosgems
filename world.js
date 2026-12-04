@@ -4746,12 +4746,15 @@ let winMode = null;
 function openWin(title, mode, body) {
 if ($("#w-win").hidden && typeof snd !== "undefined") snd.fx("tabOpen", { gap: 150 });
 if ($("#w-win").hidden) closePanels("win", mode === "shop" || mode === "bank");
+const fresh = $("#w-win").hidden || winMode !== mode;
 winMode = mode;
 $("#w-win-title").textContent = title;
 const b = $("#w-win-body");
+const keepY = fresh ? 0 : b.scrollTop;
 b.textContent = "";
 b.appendChild(body);
 $("#w-win").hidden = false;
+b.scrollTop = keepY;
 if (mode === "shop" || mode === "bank") { if (activeTab !== "inv") setTab("inv"); }
 renderInvIfHero();
 }
