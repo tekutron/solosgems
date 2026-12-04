@@ -70,6 +70,12 @@
       <p class="dr-hint" id="dr-acct-msg" hidden></p>
       <div id="dr-acct-in" hidden>
         <p class="dr-hint">Signed in as <strong id="dr-acct-name"></strong>. <a href="#" id="dr-acct-logout">Log out</a></p>
+        <details class="dr-online" id="dr-online">
+          <summary>Online (<span id="dr-online-n">0</span>)</summary>
+          <ul class="dr-online-list" id="dr-online-list"></ul>
+          <p class="dr-hint dr-online-sub" id="dr-recent-h" hidden>Recently</p>
+          <ul class="dr-online-list" id="dr-recent-list"></ul>
+        </details>
         <details class="dr-entry" id="dr-inbox-box" hidden>
           <summary>Messages from Solo <span class="dr-badge dr-inbox-n" id="dr-inbox-n" hidden></span></summary>
           <p class="dr-hint">Solo writes when it has something worth telling you, even while you're away (at most a few a day).</p>
@@ -84,12 +90,6 @@
           <summary>Veto log</summary>
           <p class="dr-hint">Lines Solo chose not to say. From other people's chats only its reason is kept. "You should have said it" tells Solo those were fine; "Right call" approves holding back.</p>
           <ul class="dr-convos dr-facts" id="dr-vetos"></ul>
-        </details>
-        <details class="dr-online" id="dr-online">
-          <summary>Online (<span id="dr-online-n">0</span>)</summary>
-          <ul class="dr-online-list" id="dr-online-list"></ul>
-          <p class="dr-hint dr-online-sub" id="dr-recent-h" hidden>Recently</p>
-          <ul class="dr-online-list" id="dr-recent-list"></ul>
         </details>
         <details class="dr-entry" id="dr-past">
           <summary>Past conversations</summary>
