@@ -178,7 +178,7 @@
     return fetch("/api/dream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(Object.assign({ tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })() }, body)),
     }).then(function (res) {
       if (res.ok) return res;
       return res.json().catch(function () { return {}; }).then(function (d) {
