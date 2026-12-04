@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="canonical" href="https://solosgems.com/">
 <title>Solo AI: Solos Gems</title>
-<meta name="description" content="Solo AI dreams up ideas and then builds them: answers, plans, working code and little apps you can run right on the page and save. Free, no account.">
+<meta name="description" content="Solo AI dreams up ideas and then builds them: answers, plans, working code and little apps you can run right on the page and save. Free; sign in and Solo remembers you.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 <meta name="theme-color" content="#101010">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css?v=f457b3b5">
 <link rel="stylesheet" href="herald.css?v=f6b0abc7">
-<link rel="stylesheet" href="dream.css?v=dd492073">
+<link rel="stylesheet" href="dream.css?v=fb757f78">
 </head>
 <body>
 
@@ -54,7 +54,31 @@
       <div>
         <h1 class="herald-title">Solo</h1>
       </div>
-      <button type="button" class="herald-clear" id="dr-new" hidden>New dream</button>
+      <button type="button" class="herald-clear" id="dr-new" hidden>New conversation</button>
+    </div>
+
+    <div class="dr-acct" id="dr-acct">
+      <p class="dr-hint" id="dr-acct-out"><a href="#" id="dr-acct-show">Sign in</a> so Solo remembers you next time.</p>
+      <form id="dr-acct-form" class="dr-acct-form" hidden>
+        <label for="dr-acct-u" class="visually-hidden">Username</label>
+        <input id="dr-acct-u" type="text" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
+        <label for="dr-acct-p" class="visually-hidden">Password</label>
+        <input id="dr-acct-p" type="password" placeholder="Password" autocomplete="current-password" maxlength="128" required>
+        <button type="submit" class="herald-clear" id="dr-acct-go">Sign in</button>
+      </form>
+      <p class="dr-hint" id="dr-acct-msg" hidden></p>
+      <div id="dr-acct-in" hidden>
+        <p class="dr-hint">Signed in as <strong id="dr-acct-name"></strong>. <a href="#" id="dr-acct-logout">Log out</a></p>
+        <details class="dr-entry" id="dr-past">
+          <summary>Past conversations</summary>
+          <ul class="dr-convos" id="dr-convos"></ul>
+        </details>
+        <details class="dr-entry" id="dr-mem-box">
+          <summary>What Solo remembers</summary>
+          <div class="ak-body dr-out" id="dr-mem"></div>
+          <button type="button" class="herald-clear" id="dr-mem-clear">Clear memory</button>
+        </details>
+      </div>
     </div>
 
     <form id="dr-form" class="ak-form" autocomplete="off">
@@ -91,10 +115,10 @@
     <button type="button" class="herald-clear" id="dr-study">Study something now</button>
     <div id="dr-journal"></div>
   </section>
-  <p class="herald-note dr-note">Solo is an AI told to imagine, so it will be wrong in interesting ways. With great power comes great responsibility. Questions are not saved. <a href="privacy.html">Privacy</a></p>
+  <p class="herald-note dr-note">Solo is an AI told to imagine, so it will be wrong in interesting ways. With great power comes great responsibility. Signed out, nothing is saved. Signed in, your conversations and Solo's short note about you are kept on your account until you clear them. <a href="privacy.html">Privacy</a></p>
 </main>
 
-<script src="dream.js?v=2c114a8c" defer></script>
+<script src="dream.js?v=20163cf9" defer></script>
 <footer>
   <div class="wrap">
     <p>Solos Gems is an independent site. Some links may be affiliate links; we only recommend tools we'd use ourselves. See <a href="about.html">About</a>, <a href="privacy.html">Privacy</a>, and <a href="terms.html">Terms</a>.</p>

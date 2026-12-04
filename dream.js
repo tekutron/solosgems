@@ -1,7 +1,10 @@
 // Solo (dream.html). Step one posts the question to /api/dream
 // (mode "unfold") and shows the sparks it returns; step two posts the
 // question plus the sparks the visitor kept (mode "dream") and streams the
-// answer (server-sent events from Workers AI). Nothing is saved.
+// answer (server-sent events from Workers AI). Signed out, nothing is
+// saved. Signed in (the same accounts as Octane), the server keeps each
+// conversation and a short memory note under the account; the page restores
+// the newest conversation on load and passes its id back with each follow-up.
 (function () {
   "use strict";
   var form = document.getElementById("dr-form");
@@ -23,6 +26,9 @@
   // The conversation after a dream: the question, the dream, then follow-ups.
   var talk = [];
   var MAX_TALK = 16;
+  // The saved conversation this page is showing (signed in only).
+  var convo = "";
+  var me = null;
   var question = "";
   var sparks = [];
   var busy = false;
@@ -273,7 +279,7 @@
     render(out, "...");
     say("Dreaming. Solo thinks before it writes, so big answers take a minute or two.");
     post({ mode: "dream", question: question, sparks: kept })
-      .then(function (res) { return readStream(res, out); })
+      .then(function (res) { convo = res.headers.get("X-Dream-Convo") || ""; return readStream(res, out); })
       .then(function (full) {
         full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
         if (!full) throw new Error("Solo woke up with nothing. Try again.");
@@ -284,6 +290,7 @@
         thread.innerHTML = "";
         more.hidden = false;
         say("");
+        saved();
       })
       .catch(function (e) {
         render(out, "");
@@ -293,13 +300,13 @@
       .then(function () { setBusy(false); });
   }
 
-  function addTurn(role, text) {
+  function addTurn(role, text, quiet) {
     var li = el("li", "ak-msg " + (role === "user" ? "ak-user-msg" : "ak-herald-msg"));
     var body = el("div", "ak-body");
     render(body, text);
     li.appendChild(body);
     thread.appendChild(li);
-    if (role === "user") li.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (role === "user" && !quiet) li.scrollIntoView({ behavior: "smooth", block: "start" });
     return body;
   }
 
@@ -314,8 +321,8 @@
     setBusy(true);
     say("Thinking...");
     var body = addTurn("assistant", "...");
-    post({ mode: "talk", messages: talk })
-      .then(function (res) { return readStream(res, body); })
+    post({ mode: "talk", messages: talk, convo: convo })
+      .then(function (res) { convo = res.headers.get("X-Dream-Convo") || convo; return readStream(res, body); })
       .then(function (full) {
         full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
         if (!full) throw new Error("Solo went quiet. Try again.");
@@ -323,6 +330,7 @@
         talk.push({ role: "assistant", content: full });
         log.push({ role: "user", content: text }, { role: "assistant", content: full });
         say("");
+        saved();
       })
       .catch(function (e) {
         body.parentNode.classList.add("ak-error");
@@ -383,8 +391,7 @@
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
-  reset.addEventListener("click", function () {
-    if (busy) return;
+  function clearAll() {
     question = "";
     sparks = [];
     q.value = "";
@@ -397,9 +404,163 @@
     log = [];
     save.hidden = true;
     reset.hidden = true;
+    convo = "";
+    markConvos();
     say("");
+  }
+  reset.addEventListener("click", function () {
+    if (busy) return;
+    clearAll();
     q.focus();
   });
+
+  // Show a saved conversation: the first question in the box, the first
+  // answer as the dream, the rest as the thread, ready to keep talking.
+  function showConvo(c) {
+    var m = (c && Array.isArray(c.messages) ? c.messages : []).filter(function (x) { return x && typeof x.content === "string"; });
+    if (m.length < 2 || m[m.length - 1].role !== "assistant") return;
+    clearAll();
+    convo = c.id;
+    question = m[0].content;
+    q.value = question;
+    grow();
+    outBox.hidden = false;
+    render(out, m[1].content);
+    m.slice(2).forEach(function (x) { addTurn(x.role, x.content, true); });
+    talk = m.slice(-MAX_TALK);
+    log = m.slice();
+    more.hidden = false;
+    save.hidden = false;
+    reset.hidden = false;
+    markConvos();
+  }
+
+  // Sign-in (POST /api/account/enter, the same one-box sign-in as Octane:
+  // a new name makes the account, a known one logs in) and Solo's memory
+  // (GET /api/dream/convos; the server reads the session cookie).
+  var acctOut = document.getElementById("dr-acct-out");
+  var acctForm = document.getElementById("dr-acct-form");
+  var acctU = document.getElementById("dr-acct-u");
+  var acctP = document.getElementById("dr-acct-p");
+  var acctGo = document.getElementById("dr-acct-go");
+  var acctMsg = document.getElementById("dr-acct-msg");
+  var acctIn = document.getElementById("dr-acct-in");
+  var convosList = document.getElementById("dr-convos");
+  var memBox = document.getElementById("dr-mem");
+  var memClear = document.getElementById("dr-mem-clear");
+  var convos = [];
+
+  function acctSay(text) {
+    acctMsg.textContent = text || "";
+    acctMsg.hidden = !text;
+  }
+
+  function showAcct() {
+    acctOut.hidden = !!me;
+    acctIn.hidden = !me;
+    if (me) acctForm.hidden = true;
+    document.getElementById("dr-acct-name").textContent = me || "";
+  }
+
+  function markConvos() {
+    Array.prototype.forEach.call(convosList.children, function (li) { li.classList.toggle("on", li.dataset.id === convo); });
+  }
+
+  function showMemory(text) {
+    memBox.textContent = text || "Nothing yet. Talk with Solo and it will remember who you are and what you're building.";
+    memClear.hidden = !text;
+  }
+
+  function showConvos() {
+    convosList.innerHTML = "";
+    if (!convos.length) convosList.appendChild(el("li", "dr-hint", "None yet."));
+    convos.forEach(function (c) {
+      var li = el("li");
+      li.dataset.id = c.id;
+      var b = el("button", null, c.title || "A conversation");
+      b.type = "button";
+      b.addEventListener("click", function () { openConvo(c.id); });
+      li.appendChild(b);
+      li.appendChild(el("span", null, new Date(c.updated).toLocaleDateString()));
+      convosList.appendChild(li);
+    });
+    markConvos();
+  }
+
+  function getJson(url, opts) {
+    return fetch(url, Object.assign({ credentials: "same-origin" }, opts || {})).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || "That didn't work. Try again.");
+        return d;
+      });
+    });
+  }
+
+  // restore: show the newest conversation too (on load or after signing in).
+  function loadMine(restore) {
+    return getJson("/api/dream/convos").then(function (d) {
+      me = d.user || null;
+      showAcct();
+      if (!me) return;
+      convos = d.convos || [];
+      showConvos();
+      showMemory(d.memory);
+      if (restore && !busy && !talk.length && d.last) showConvo(d.last);
+    }).catch(function () {});
+  }
+
+  function openConvo(id) {
+    if (busy) return;
+    getJson("/api/dream/convos?id=" + id).then(function (d) {
+      showConvo(d.convo);
+      outBox.scrollIntoView({ behavior: "smooth", block: "start" });
+    }).catch(function (e) { say(e.message, true); });
+  }
+
+  // The server saves the turn and refreshes the memory note after the reply
+  // finishes; pick up the new list (and note) a little later.
+  function saved() {
+    if (me) setTimeout(function () { loadMine(false); }, 4000);
+  }
+
+  document.getElementById("dr-acct-show").addEventListener("click", function (e) {
+    e.preventDefault();
+    acctForm.hidden = !acctForm.hidden;
+    acctSay(acctForm.hidden ? "" : "Same login as Octane. A new name makes a new account.");
+    if (!acctForm.hidden) acctU.focus();
+  });
+  acctForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var u = acctU.value.trim(), pw = acctP.value;
+    if (!u || !pw) return;
+    acctGo.disabled = true;
+    getJson("/api/account/enter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: u, password: pw }) })
+      .then(function (j) {
+        acctP.value = "";
+        acctSay(j.created ? "Account made. Welcome, " + j.user + ". Solo will remember you from here on." : "");
+        return loadMine(true);
+      })
+      .catch(function (err) { acctSay(err.message && !/fetch|JSON/i.test(err.message) ? err.message : "Couldn't reach the server. Try again."); })
+      .then(function () { acctGo.disabled = false; });
+  });
+  document.getElementById("dr-acct-logout").addEventListener("click", function (e) {
+    e.preventDefault();
+    if (busy) return;
+    fetch("/api/account/logout", { method: "POST", credentials: "same-origin" }).catch(function () {}).then(function () {
+      me = null;
+      convos = [];
+      convosList.innerHTML = "";
+      memBox.textContent = "";
+      acctSay("");
+      clearAll();
+      showAcct();
+    });
+  });
+  memClear.addEventListener("click", function () {
+    if (!confirm("Clear everything Solo remembers about you? Your saved conversations stay.")) return;
+    getJson("/api/dream/memory", { method: "DELETE" }).then(function () { showMemory(""); }).catch(function (e) { say(e.message, true); });
+  });
+  loadMine(true);
   // Solo's own study journal (GET /api/dream/journal).
   var journal = document.getElementById("dr-journal");
   var study = document.getElementById("dr-study");
