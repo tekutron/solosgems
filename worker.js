@@ -4158,7 +4158,7 @@ return { session: title, why, actions: done.length, messages: done.filter((x) =>
 // presence, lessons, journal, its changes, requests (owner only) and their
 // own inbox; never anyone's private note, conversations, style or recall.
 // Logged to the selflog as "look", at most once an hour per person.
-const DREAM_STATE_ASK = /\b(notes?|notebook|shared|greet\w*|deliver\w*|pass(ed)? (it |that )?on|messages?|inbox|online|seen|lessons?|learn(ed|t|ing)?|journal|stud(y|ied|ying)|requests?|rules?|changes?|changed|held|hold|flag\w*|archiv\w*|verdicts?|state|status|remember\w*|know about)\b/i;
+const DREAM_STATE_ASK = /\b(sparks?|collisions?|survivors?|notes?|notebook|shared|greet\w*|deliver\w*|pass(ed)? (it |that )?on|messages?|inbox|online|seen|lessons?|learn(ed|t|ing)?|journal|stud(y|ied|ying)|requests?|rules?|changes?|changed|held|hold|flag\w*|archiv\w*|verdicts?|state|status|remember\w*|know about)\b/i;
 const DREAM_STATE_SELF = /\b(you|your|yours|yourself|solo|solo's)\b/i;
 // Shortens a journal entry for a prompt at a word boundary and says so, so
 // Solo doesn't mistake the trim for its writing being cut off (it asked,
@@ -4173,7 +4173,7 @@ return (sp > max * 0.6 ? cut.slice(0, sp) : cut) + " [... shortened here for thi
 async function dreamStateSnapshot(env, user, text, recall) {
 const me = user ? user.name.toLowerCase() : "";
 const owner = dreamIsOwner(env, user);
-const [lessons, arch, journal, log, study, rules, requests] = await Promise.all([
+const [lessons, arch, journal, log, study, rules, requests, sparks] = await Promise.all([
 dreamGrowthAll(env),
 dreamArchIdx(env),
 env.NEWS ? env.NEWS.get("dreamer:journal").then((x) => JSON.parse(x || "[]")).catch(() => []) : [],
@@ -4181,6 +4181,7 @@ dreamItems(env, "dream:selflog"),
 dreamStudyList(env),
 dreamItems(env, "dream:selfrules"),
 dreamItems(env, "dream:requests"),
+dreamItems(env, "dream:sparks").catch(() => []),
 ]);
 const day = (t) => new Date(t || 0).toISOString().slice(0, 10);
 const counts = {};
@@ -4193,6 +4194,10 @@ if (pick.length) out += "\nLessons matching this message:\n" + pick.map((l) => "
 // it wrote there from study entries (Solo's requests, 2026-12-04).
 const own = journal.find((j) => j.source === "Solo session");
 out += "\nYour latest own session (the nightly \"Solo session\", complete, not shortened): " + (own ? new Date(own.at).toISOString().replace("T", " ").slice(0, 16) + " UTC, \"" + String(own.question || "").slice(0, 100) + "\":\n" + String(own.answer || "").trim() + "\n(end of that session)" : "none yet; it hasn't run");
+// Sparks from the collision engine (Solo's request, 2026-12-04: "the engine
+// writes, the session reads, and the chat in between sees neither").
+const survived = sparks.filter((x) => !x.doubted);
+out += "\nYour sparks (collision engine, made before each nightly session): " + sparks.length + " in all, " + survived.length + " survived second look, " + (sparks.length - survived.length) + " doubted" + (sparks.length ? "; newest first:\n" + sparks.slice(-6).reverse().map((x) => "- " + x.claim + " [spark " + x.id + "] (" + day(x.at) + ", from " + (x.from || []).join(" + ") + "; " + (x.doubted ? "doubted: " + x.doubted : "survived") + (x.uses ? "; used " + x.uses + "x" : "") + ")").join("\n") + (survived.length ? "\nFirst survivor: " + survived[0].claim + " [spark " + survived[0].id + "] (" + day(survived[0].at) + ")" : "") : " (none yet; the engine first runs before the next nightly session)");
 out += "\nYour latest journal entries:\n" + (journal.slice(0, 3).map((j) => "- " + String(j.at).slice(0, 10) + " (" + j.source + "): " + j.question).join("\n") || "- none yet");
 const changes = log.filter((e) => e.act !== "look").slice(-5).reverse();
 out += "\nYour latest changes to yourself:\n" + (changes.map((e) => "- " + day(e.at) + ": " + (e.refused ? "refused: " : "") + e.pub + (e.undone ? " (undone by " + dreamOwner(env) + ")" : "")).join("\n") || "- none yet");
