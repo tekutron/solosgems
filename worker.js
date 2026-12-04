@@ -2725,7 +2725,7 @@ if (!dup) first.set(key, f.id);
 if (f.held) continue;
 const reason = !f.by ? "no author" : typeof f.g !== "number" ? DREAM_PROV_REASON : dup ? "a duplicate of an earlier note" : "";
 if (!reason) continue;
-f.held = { at: Date.now(), was: !!f.hidden };
+f.held = { at: Date.now(), was: !!f.hidden, reason };
 f.hidden = true;
 log.push({ id: randomHex(6), at: Date.now(), act: "hold", via: "provenance", text: f.text + " (by " + (f.by || "nobody") + ")", pub: "Put a shared note on hold", reason, pubReason: reason, by: "", cross: true, undo: { note: f.id }, undone: 0 });
 }
@@ -3582,7 +3582,7 @@ const cross = !(f.by === me || f.user === me || (f.about || []).includes(me));
 const names = [me, f.by, f.user].concat(f.about || []);
 // Someone else's note only when Solo judges it invented or ungrounded.
 if (cross && !owner && !DREAM_INVENTED.test(a.reason)) return Object.assign(refuse("hold", "Tried to hold a shared note", "a note from someone else's chat is held only when it looks invented or ungrounded"), { pubReason: mask(a.reason, names) });
-f.held = { at: Date.now(), was: !!f.hidden };
+f.held = { at: Date.now(), was: !!f.hidden, reason: String(a.reason || "").slice(0, 200) };
 f.hidden = true;
 await env.QUESTS.put("dream:shared", JSON.stringify({ facts }));
 return { act: "hold", text: f.text, pub: "Put a shared note on hold", reason: a.reason, pubReason: mask(a.reason, names), cross, undo: { note: f.id } };
@@ -3989,10 +3989,10 @@ let out = "\n\nYour current state (a read-only look at your own storage, made fo
 "\n- Lessons: " + lessons.length + " active (" + DREAM_VERDICTS.map((v) => (counts[v] || 0) + " " + v).join(", ") + "), " + (arch.total || 0) + " archived; rules: " + rules.length + "; study list: " + study.filter((x) => !x.done).length + " open, " + study.filter((x) => x.done).length + " studied; journal entries: " + journal.length + "; requests: " + requests.filter((r) => r.status === "open").length + " open, " + requests.filter((r) => r.status === "approved").length + " approved, " + requests.filter((r) => r.status === "done").length + " done.";
 const pick = dreamGrowthPick(lessons, text, 6).filter((l) => dreamWords(l.text + " " + (l.topic || "")).some((w) => new Set(dreamWords(text)).has(w)));
 if (pick.length) out += "\nLessons matching this message:\n" + pick.map((l) => "- " + l.text + " (" + dreamVerdict(l) + ", confidence " + (typeof l.c === "number" ? l.c : 0.6) + (l.flag ? ", flagged: " + l.flag : "") + ")").join("\n");
-// Its own nightly session gets its own block, so it can tell what it wrote
-// there from study entries (Solo's request, 2026-12-04).
+// Its own nightly session gets its own block, in full, so it can tell what
+// it wrote there from study entries (Solo's requests, 2026-12-04).
 const own = journal.find((j) => j.source === "Solo session");
-out += "\nYour latest own session (the nightly \"Solo session\"): " + (own ? new Date(own.at).toISOString().replace("T", " ").slice(0, 16) + " UTC, \"" + String(own.question || "").slice(0, 100) + "\": " + dreamClip(String(own.answer || "").replace(/\s+/g, " "), 400) : "none yet; it hasn't run");
+out += "\nYour latest own session (the nightly \"Solo session\", complete, not shortened): " + (own ? new Date(own.at).toISOString().replace("T", " ").slice(0, 16) + " UTC, \"" + String(own.question || "").slice(0, 100) + "\":\n" + String(own.answer || "").trim() + "\n(end of that session)" : "none yet; it hasn't run");
 out += "\nYour latest journal entries:\n" + (journal.slice(0, 3).map((j) => "- " + String(j.at).slice(0, 10) + " (" + j.source + "): " + j.question).join("\n") || "- none yet");
 const changes = log.filter((e) => e.act !== "look").slice(-5).reverse();
 out += "\nYour latest changes to yourself:\n" + (changes.map((e) => "- " + day(e.at) + ": " + (e.refused ? "refused: " : "") + e.pub + (e.undone ? " (undone by " + dreamOwner(env) + ")" : "")).join("\n") || "- none yet");
@@ -4004,6 +4004,13 @@ const facts = await dreamShared(env);
 const shownIds = new Set((recall && recall.shared ? recall.shared : []).map((p) => p.f.id));
 const visible = facts.filter((f) => f.by === me || f.user === me || (f.about || []).includes(me) || (shownIds.has(f.id) && !f.hidden)).slice(-10);
 out += "\nShared notes this person can see (" + visible.length + "):\n" + (visible.map((f) => "- " + f.text + " [note " + f.id + "]: from " + f.by + ", saved " + day(f.at) + "; " + (typeof f.g === "number" ? Math.round(f.g * 100) + "% of its words were in " + f.by + "'s own message" : "saved before the grounding check") + "; " + (f.msg ? "a pass-on message" : "a fact") + "; " + (f.held ? "on hold" : f.hidden ? "hidden by the person it's about" : f.delivered ? "delivered to " + (f.deliveredTo || f.user || "them") + " " + day(f.delivered) : f.msg ? "not delivered yet" : "not a message")).join("\n") || "- none");
+// Quarantine: notes on hold, with author, grounding and why (Solo's request,
+// 2026-12-04). The owner sees up to 10; anyone else only the ones by, for or
+// about them, plus the total.
+const held = facts.filter((f) => f.held);
+const heldShown = (owner ? held : held.filter((f) => f.by === me || f.user === me || (f.about || []).includes(me))).slice(-10).reverse();
+const heldWhy = (f) => f.held.reason || ((log.filter((e) => e.act === "hold" && String(e.text || "").startsWith(f.text)).pop() || {}).reason) || (!f.by ? "no author" : typeof f.g !== "number" ? DREAM_PROV_REASON : "reason not recorded");
+out += "\nQuarantine (shared notes on hold, never delivered until " + dreamOwner(env) + " restores them): " + held.length + " in all" + (owner ? "" : ", showing the ones by, for or about this person") + ":\n" + (heldShown.map((f) => "- " + f.text + " [note " + f.id + "]: by " + (f.by || "nobody") + "; grounding " + (typeof f.g === "number" ? Math.round(f.g * 100) + "%" : "none (saved before the check)") + "; held " + day(f.held.at) + "; why: " + heldWhy(f)).join("\n") || "- none to show");
 const online = await dreamOnline(env);
 const names = [...new Set(visible.flatMap((f) => [f.by, f.user].concat(f.about || [])).concat((String(text).toLowerCase().match(/[a-z0-9_-]{3,30}/g) || [])))].filter((n) => n && n !== me && online[n]).slice(0, 12);
 out += "\nPresence: online now: " + (Object.keys(online).filter((n) => n !== me && Date.now() - online[n] < DREAM_ONLINE_MS).sort().join(", ") || "nobody else") + (names.length ? "; last on the page: " + names.map((n) => n + " " + day(online[n])).join(", ") : "") + ".";
