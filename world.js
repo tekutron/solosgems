@@ -4059,6 +4059,25 @@ if (!clash) taken.push(b);
 t.el.style.opacity = clash ? 0 : (t.big ? 0.55 : 0.92) * Math.max(0, k);
 }
 }
+// X-ray: a tinted copy of your own hero drawn only where something stands in front of
+// you (GreaterDepth), so a roof or a wall never hides you. Shares the sprite's texture,
+// so it animates and re-dresses with it.
+function syncXray(e) {
+const spr = e.obj.userData.spr;
+if (!spr) return;
+let x = e.obj.userData.xray;
+if (!x) {
+x = new THREE.Sprite(sharpen(new THREE.SpriteMaterial({ map: spr.material.map, color: 0x9ff4ff, transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth, alphaTest: 0.5 })));
+x.renderOrder = 60;
+e.obj.add(x);
+e.obj.userData.xray = x;
+}
+if (x.material.map !== spr.material.map) { x.material.map = spr.material.map; x.material.needsUpdate = true; }
+x.position.copy(spr.position);
+x.scale.copy(spr.scale);
+x.center.copy(spr.center);
+x.visible = spr.visible;
+}
 function stepEnt(e, now, t, real) {
 // glide a touch longer than a tick, so a late packet doesn't freeze you mid-stride
 // (each update restarts from where you are, so the lag never builds up)
@@ -4067,6 +4086,7 @@ if (e.way && k < 1) wayAt(e, k); else e.pos.lerpVectors(e.from, e.to, k);
 e.moving = k < 1 && e.from.distanceToSquared(e.to) > 0.001;
 e.obj.position.copy(e.pos);
 animEnt(e, t, real, e.moving);
+if (e.info && e.info.id === myId) syncXray(e);
 if (e.pet) {
 const off = new THREE.Vector3(-Math.sin(e.obj.rotation.y) * 0.8, 0, -Math.cos(e.obj.rotation.y) * 0.8);
 const target = e.pos.clone().add(off);
@@ -7091,10 +7111,11 @@ if (lab.vram >= need && nd && hero.gold >= (nx.dataset.cash || 0)) return { x: n
 if (lab.vram < need && need <= 200 && ready.length) return { x: null, text: `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}).${jobsTxt}`, side: false, phone: "ai", sub: "jobs" };
 }
 if (ready.length && !lab.cur && !(nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length))) return { x: null, text: `${ready.length} contract${ready.length > 1 ? "s" : ""} ready: tap to open them`, side: false, phone: "ai", sub: "jobs" };
-if (nx && side[0] && lab.vram < labNeedGb(nx)) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 if (nx && !nx.finale && lab.vram < labNeedGb(nx) && labNeedGb(nx) > 200 && !((b.sites || []).length)) { const mg = npcs.get("mags"); return { x: mg ? Math.floor(mg.obj.position.x) : null, y: mg ? Math.floor(mg.obj.position.z) : null, text: `${nx.name} needs ${labNeedGb(nx)} GB VRAM. Your garage can't. Lease the warehouse from Mags (Rust Flats)`, side: false, npc: mg ? "mags" : "" }; }
 // you own the warehouse and the GPUs are sitting in your stash: the next step is building, not shopping
 if (nx && !nx.finale && lab.vram < labNeedGb(nx) && (b.sites || []).some((s) => s && !s.lock) && partsHave("gpu") >= 8) { const st = MAP.objects.find((o) => o.type === "site"); return { x: st ? st.x : null, y: st ? st.y : null, text: `Build 8-GPU servers in the warehouse: ${partsHave("gpu")} GPUs are waiting in your stash (${nx.name} needs ${labNeedGb(nx).toLocaleString()} GB)`, side: false, obj: st ? st.id : "" }; }
+// a phone errand fills the wait while you save up for GPUs, but never hides the warehouse steps above
+if (nx && side[0] && lab.vram < labNeedGb(nx)) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
 if (nx) { const need = labNeedGb(nx); const nd = nx.dataset && !(lab.data || []).includes(nx.id); return { x: null, text: lab.vram < need ? `Next: ${nx.name} needs ${need} GB VRAM (you have ${lab.vram}). The Freed Intern sells GPUs.` : nd ? `Next: get ${nx.dataset.name} to train ${nx.name} (Phone > AI)` : `Next: train ${nx.name} (${nx.year}) in Phone > AI Lab`, side: false, phone: "ai", sub: "lab" }; }
 }
 if (side[0]) return { x: side[0].mark[0], y: side[0].mark[1], text: side[0].title, side: true };
