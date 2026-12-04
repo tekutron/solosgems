@@ -1037,8 +1037,12 @@ body.trl #w-bar, body.trl #w-strip, body.trl #w-track, body.trl #w-edge, body.tr
   #w-root #w-strip-toggle { width: 44px; font-size: 14px; }
   #w-root .w-set-row button { min-height: 44px; font-size: 13px !important; }
   #w-settings select { min-height: 40px; font-size: 14px; }
-  #w-root .w-g-tog, #w-root .w-g-x { min-height: 44px; font-size: 13px; padding: 6px 12px; }
+  #w-root .w-g-tog, #w-root .w-g-x { min-height: 44px; min-width: 44px; font-size: 13px; padding: 6px 10px; white-space: nowrap; flex: none; }
+  .w-g-head { gap: 6px; }
+  .w-g-head b { white-space: nowrap; }
+  .w-g-head span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
   .w-q-drop { min-height: 36px; min-width: 44px; }
+  @media (max-width: 420px) { .w-g-lbl { display: none; } }
   /* readable text */
   .w-note, .w-q, .w-q-head { font-size: 13px; }
   .w-shop-row div { font-size: 14px; }
@@ -1047,8 +1051,8 @@ body.trl #w-bar, body.trl #w-strip, body.trl #w-track, body.trl #w-edge, body.tr
   #w-root #w-log { font-size: 13px; }
   #w-dlg-text { font-size: 15px; }
   #w-root .w-tabs button small, #w-root .w-morebtn small { font-size: 10px; letter-spacing: 0; }
-  #w-root .w-hud-sys button { width: 46px; }
-  #w-root .w-hud-sys button small { font-size: 9px; letter-spacing: -.2px; }
+  #w-root .w-hud-sys button { width: 42px; }
+  #w-root .w-hud-sys button small { font-size: 8.5px; letter-spacing: -.4px; }
   .w-set-vol input { min-height: 32px; }
   #w-root #w-biz .hc > small { font-size: 9.5px; color: #c4bce0; }
   /* pawn: the buttons sit in a row under the item instead of a tall stack */
