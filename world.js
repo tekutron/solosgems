@@ -5270,6 +5270,18 @@ eggLoss(cv, g, W, H, L);
 function labJob(id) { return ((ECON && ECON.lab && ECON.lab.jobs) || []).find((j) => j.id === id) || null; }
 function labModelOf(id) { return ((ECON && ECON.lab && ECON.lab.models) || []).find((m) => m.id === id) || null; }
 // Every tick: nudge the progress bar in place (a full re-render would eat what you're typing).
+// New Game+ asks twice in the game's own style (a native confirm() freezes the page, and some
+// in-app phone browsers silently swallow it). The armed state survives a phone redraw.
+let ngArmT = 0;
+function ngArm(btn, go) {
+const label = btn.textContent;
+const paint = () => { const on = performance.now() - ngArmT < 5000; btn.textContent = on ? "Sure? Cash, parts, sites and models reset. Tap again" : label; btn.classList.toggle("warn", on); };
+paint();
+btn.onclick = () => {
+if (performance.now() - ngArmT < 5000) { ngArmT = 0; go(); return; }
+ngArmT = performance.now(); paint(); setTimeout(paint, 5100);
+};
+}
 // after you press Train, the run card (and its label card) comes into view once the run starts
 let runScroll = 0;
 function labTick(changed) {
@@ -5526,7 +5538,7 @@ const ngc = el("div", "w-lab-m next");
 ngc.appendChild(el("p", "w-prec-tip", `You beat it. Start over in Mom's garage with a Legacy star: ${(bizOf() && bizOf().ai) || "your AI"} keeps its name, and rigs rent and train ${Math.round(((ECON.prestige || {}).bonus || 0) * 100)}% faster per star.`));
 const ngb = el("button", "w-btn", `New Game+ ★${(lg.n || 0) + 1}`);
 ngb.type = "button";
-ngb.onclick = () => { if (confirm("Start over from Mom's garage? Your cash, parts, sites and models reset. Your AI's name and your Legacy stars stay.")) send({ t: "ai", op: "prestige" }); };
+ngArm(ngb, () => send({ t: "ai", op: "prestige" }));
 ngc.appendChild(ngb);
 box.appendChild(ngc);
 }
@@ -5906,7 +5918,7 @@ const row = el("div", "w-fin-acts");
 const ng = el("button", "w-btn", `New Game+ ★${(m.stars || 0) + 1}`);
 ng.type = "button";
 ng.title = `Start over in Mom's garage. ${m.ai} keeps its name and memory; you get a Legacy star: rigs rent and train ${Math.round(((ECON.prestige || {}).bonus || 0) * 100)}% faster per star.`;
-ng.onclick = () => { if (confirm("Start over from Mom's garage? Your cash, parts, sites and models reset. Your AI's name and your Legacy stars stay.")) { send({ t: "ai", op: "prestige" }); box.hidden = true; } };
+ngArm(ng, () => { send({ t: "ai", op: "prestige" }); box.hidden = true; });
 const keep = el("button", "w-btn ghost", "Keep playing");
 keep.type = "button";
 keep.onclick = () => { box.hidden = true; };
