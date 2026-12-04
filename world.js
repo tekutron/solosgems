@@ -6134,7 +6134,7 @@ if (CAS.raceShow && !busy) { const b = el("button", "w-btn sm", "Next race"); b.
 pane.appendChild(el("p", "w-note", `Odds come from the specs, like a tiny scaling law: more parameters, cleaner data and less quantization win more often, plus luck on the day.${R.mine >= 0 ? " Train a bigger model and yours gets better odds." : " Train a model and your AI can race too."} Paid as shown (stake included) with a 10% house margin; the cents are paid by a fair weighted coin.`));
 }
 const E2 = st.edges;
-box.appendChild(el("p", "w-note w-cas-edge", `House edge, posted: Token Slots ${E2.slots}% · Context 21 ≈${E2.bj}% · Hot Wheel ${E2.roulette}% · Benchmark ${E2.race}%+. The house wins on average. Wins are dirty money (+Heat). Daily cap on net winnings: ${money(st.cap)}.${st.nextLim ? ` Train your next model to raise the limit to ${money(st.nextLim)}.` : ""} In-game cash only.`));
+box.appendChild(el("p", "w-note w-cas-edge", `House edge, posted: Token Slots ${E2.slots}% · Context 21 ≈${E2.bj}% · Hot Wheel ${E2.roulette}% · Benchmark ${E2.race}%+. The house wins on average. Wins are dirty money (+Heat). Daily cap on net winnings: ${money(st.cap)}.${st.nextLim ? ` Train your next model to raise the limit to ${money(st.nextLim * (st.lim ? st.max / st.lim : 1))}${st.vip ? " (high-roller)" : ""}.` : ""} In-game cash only.`));
 openWin("The Overfit Casino", "casino", box);
 }
 function casResult(html, cls) { CAS.last = { html, cls }; const r = $("#w-cas-res"); if (r) { r.innerHTML = html; r.className = "w-cas-res " + cls; } }
