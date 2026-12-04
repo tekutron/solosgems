@@ -563,6 +563,7 @@
       document.getElementById("dr-req-box").hidden = !owner;
       if (d.penpal) loadInbox(restore);
       if (owner) loadRequests();
+      document.getElementById("dr-session").hidden = !owner;
       if (restore) loadSelflog();
       sizeThread();
       if (restore && !busy && !talk.length && d.last) {
@@ -620,6 +621,7 @@
       owner = false;
       document.getElementById("dr-inbox-box").hidden = true;
       document.getElementById("dr-req-box").hidden = true;
+      document.getElementById("dr-session").hidden = true;
       loadSelflog();
       convos = [];
       convosList.innerHTML = "";
@@ -812,7 +814,7 @@
       if (!d.items || !d.items.length) journal.appendChild(el("p", "dr-hint", "Nothing yet. The first study session runs soon."));
       (d.items || []).forEach(function (it) {
         var box = el("details", "dr-entry");
-        box.appendChild(el("summary", null, it.question + " (" + String(it.at).slice(0, 10) + ", from " + it.source + ")"));
+        box.appendChild(el("summary", null, it.question + " (" + String(it.at).slice(0, 10) + (it.source === "Solo session" ? ", Solo's own session" : ", from " + it.source) + ")"));
         var body = el("div", "ak-body dr-out");
         render(body, it.answer + (it.lessons && it.lessons.length ? "\n\n**Lessons saved**\n" + it.lessons.map(function (l) { return "- " + l; }).join("\n") : ""));
         box.appendChild(body);
@@ -836,6 +838,18 @@
     }).catch(function () { study.textContent = "Study something now"; }).then(function () { study.disabled = false; });
   });
   loadJournal();
+  // Owner only: Solo's own session now (POST /api/dream/session, once an hour).
+  var sessionBtn = document.getElementById("dr-session");
+  sessionBtn.addEventListener("click", function () {
+    sessionBtn.disabled = true;
+    sessionBtn.textContent = "Solo is thinking on its own... (1 to 3 minutes)";
+    getJson("/api/dream/session", { method: "POST" }).then(function (d) {
+      sessionBtn.textContent = "Done: " + (d.session || "a new entry") + (d.actions ? " (" + d.actions + " changes)" : "");
+      loadJournal();
+      loadSelflog();
+      if (me) loadMine(false);
+    }).catch(function (e) { sessionBtn.textContent = e.message; }).then(function () { sessionBtn.disabled = false; });
+  });
   // What Solo has learned from people (GET /api/dream/growth): no names.
   var grownV = "";
   function loadGrown() {
