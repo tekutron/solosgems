@@ -419,14 +419,14 @@ px += w + r() * 6;
 }
 return nearestTex(c, true);
 }
-// A Hollywood-style sign on a dark ridge just past the northwest edge of the map,
-// above the garage and the bar: "I ♥ KATIE" in thin turquoise neon. Quiet on purpose.
+// A Hollywood-style sign on a dark ridge just past the west edge of the map,
+// behind your garage: "I ♥ KATIE" in thin turquoise neon. Quiet on purpose.
 function buildKatieSign() {
 const cx = MAP.w / 2, cz = MAP.h / 2;
-const hx = -15, hz = 30; // the ridge's middle, off the map
+const hx = -11, hz = 38; // the ridge's middle, off the map
 const out = Math.atan2(hz - cz, hx - cx), tx = -Math.sin(out), tz = Math.cos(out); // tangent along the ridge
 const ridgeMat = new THREE.MeshBasicMaterial({ color: 0x150b26 });
-[[-26, 13, 15], [-13, 16, 19], [0, 15, 22], [13, 16, 19], [26, 12, 14], [-38, 10, 10], [38, 10, 11]].forEach(([o, r, h]) => {
+[[-22, 9, 9], [-11, 11, 12], [0, 12, 14], [11, 11, 12], [22, 9, 10], [-32, 7, 7], [32, 8, 8]].forEach(([o, r, h]) => {
 const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), ridgeMat);
 c.position.set(hx + tx * o + Math.cos(out) * 4, h / 2 - 0.5, hz + tz * o + Math.sin(out) * 4);
 c.rotation.y = o * 0.7;
@@ -454,8 +454,8 @@ const tex = new THREE.CanvasTexture(c);
 // repaint once the comic font has loaded
 if (document.fonts) document.fonts.load("150px Bangers").then(() => { draw(); tex.needsUpdate = true; }).catch(() => {});
 const sign = new THREE.Mesh(new THREE.PlaneGeometry(30, 30 * H / W), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.72, depthWrite: false, fog: false, side: THREE.DoubleSide }));
-sign.position.set(hx - Math.cos(out) * 3, 10.5, hz - Math.sin(out) * 3);
-sign.lookAt(cx, 6, cz);
+sign.position.set(-4, 6, 37);
+sign.lookAt(cx, 4, cz);
 sign.rotateX(-0.18); // leaning back into the hillside
 sign.renderOrder = 2;
 scene.add(sign);
