@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css?v=f457b3b5">
 <link rel="stylesheet" href="herald.css?v=f6b0abc7">
-<link rel="stylesheet" href="dream.css?v=1e54b24d">
+<link rel="stylesheet" href="dream.css?v=2b60de24">
 </head>
 <body>
 
@@ -70,6 +70,16 @@
       <p class="dr-hint" id="dr-acct-msg" hidden></p>
       <div id="dr-acct-in" hidden>
         <p class="dr-hint">Signed in as <strong id="dr-acct-name"></strong>. <a href="#" id="dr-acct-logout">Log out</a></p>
+        <details class="dr-entry" id="dr-inbox-box" hidden>
+          <summary>Messages from Solo <span class="dr-badge dr-inbox-n" id="dr-inbox-n" hidden></span></summary>
+          <p class="dr-hint">Solo writes when it has something worth telling you, even while you're away (at most a few a day).</p>
+          <ul class="dr-convos dr-facts" id="dr-inbox"></ul>
+        </details>
+        <details class="dr-entry" id="dr-req-box" hidden>
+          <summary>Solo's requests</summary>
+          <p class="dr-hint">Things Solo asked to have built. Approve, Reject or mark Done; Solo sees the status and your notes, and only Done counts as live.</p>
+          <ul class="dr-convos dr-facts" id="dr-requests"></ul>
+        </details>
         <details class="dr-online" id="dr-online">
           <summary>Online (<span id="dr-online-n">0</span>)</summary>
           <ul class="dr-online-list" id="dr-online-list"></ul>
@@ -122,6 +132,9 @@
     <p class="dr-hint"><span id="dr-learned"></span></p>
     <button type="button" class="herald-clear" id="dr-study">Study something now</button>
     <div id="dr-journal"></div>
+    <h2 class="dr-label">Solo's changes to himself</h2>
+    <p class="dr-hint">Signed in, Solo can put a shared note on hold, set or drop its own rules, flag or archive a lesson, add a study topic and file a request for new code. Every change is listed here, with no names.</p>
+    <ul class="dr-grown" id="dr-selflog"></ul>
     <h2 class="dr-label">What Solo has learned from people</h2>
     <p class="dr-hint" id="dr-grown-count">General ideas Solo picked up in conversations and now uses with everyone, each with its own verdict. No names, nothing personal.</p>
     <div class="dr-filter" id="dr-grown-filter">
@@ -140,7 +153,7 @@
   <p class="herald-note dr-note">Solo is an AI told to imagine, so it will be wrong in interesting ways. With great power comes great responsibility. Signed out, nothing is saved. Signed in, your conversations and what Solo learns about you are kept on your account until you clear them; only facts you ask Solo to tell others are shared. <a href="privacy.html">Privacy</a></p>
 </main>
 
-<script src="dream.js?v=8712d065" defer></script>
+<script src="dream.js?v=963dce6e" defer></script>
 <footer>
   <div class="wrap">
     <p>Solos Gems is an independent site. Some links may be affiliate links; we only recommend tools we'd use ourselves. See <a href="about.html">About</a>, <a href="privacy.html">Privacy</a>, and <a href="terms.html">Terms</a>.</p>

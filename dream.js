@@ -188,6 +188,11 @@
     });
   }
 
+  // Solo's tool block (<solo-tools> at the end of a reply) is for the server,
+  // never shown, even half streamed.
+  function hideTools(t) {
+    return t.replace(/<\|eot_id\|>[\s\S]*$/, "").replace(/<solo-tools>[\s\S]*$/i, "").replace(/<(s(o(l(o(-(t(o(o(l(s)?)?)?)?)?)?)?)?)?)?$/i, "").replace(/\n?```[a-z]*\s*$/i, "");
+  }
   function readStream(res, target) {
     var reader = res.body.getReader();
     var decoder = new TextDecoder();
@@ -212,7 +217,7 @@
             if (!text && !piece && delta && (delta.reasoning_content || delta.reasoning)) render(target, "Thinking it through...");
             if (piece) {
               text += piece;
-              follow(function () { render(target, text.replace(/<\|eot_id\|>[\s\S]*$/, "")); });
+              follow(function () { render(target, hideTools(text)); });
             }
           } catch (e) { /* partial line; ignore */ }
         });
@@ -296,7 +301,7 @@
     post(req)
       .then(function (res) { convo = res.headers.get("X-Dream-Convo") || convo; return readStream(res, body); })
       .then(function (full) {
-        full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
+        full = hideTools(full).trim();
         if (!full) throw new Error(first ? "Solo woke up with nothing. Try again." : "Solo went quiet. Try again.");
         render(body, full);
         talk.push({ role: "assistant", content: full });
@@ -553,6 +558,12 @@
       showInfluence(d);
       showStudying(d);
       document.getElementById("dr-show-online").checked = d.showOnline !== false;
+      owner = !!d.owner;
+      document.getElementById("dr-inbox-box").hidden = !d.penpal;
+      document.getElementById("dr-req-box").hidden = !owner;
+      if (d.penpal) loadInbox(restore);
+      if (owner) loadRequests();
+      if (restore) loadSelflog();
       sizeThread();
       if (restore && !busy && !talk.length && d.last) {
         showConvo(d.last);
@@ -606,6 +617,10 @@
     if (busy) return;
     fetch("/api/account/logout", { method: "POST", credentials: "same-origin" }).catch(function () {}).then(function () {
       me = null;
+      owner = false;
+      document.getElementById("dr-inbox-box").hidden = true;
+      document.getElementById("dr-req-box").hidden = true;
+      loadSelflog();
       convos = [];
       convosList.innerHTML = "";
       memBox.textContent = "";
@@ -665,7 +680,7 @@
     clearTimeout(beatTimer);
     if (!me) return;
     getJson("/api/dream/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ convo: convo, visible: !document.hidden, busy: busy }) })
-      .then(function (d) { showOnline(d); deliver(d.deliveries || []); })
+      .then(function (d) { showOnline(d); deliver(d.deliveries || []); if (d.inbox && d.inbox !== inboxUnread) loadInbox(true); })
       .catch(function () {})
       .then(function () { if (me) beatTimer = setTimeout(beat, document.hidden ? 120000 : 45000); });
   }
@@ -673,6 +688,7 @@
     if (document.hidden) return;
     unseen = 0;
     document.title = baseTitle;
+    if (inboxUnread) loadInbox(true);
     beat();
   });
   document.getElementById("dr-show-online").addEventListener("change", function (e) {
@@ -680,8 +696,112 @@
     getJson("/api/dream/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ online: on }) })
       .catch(function (err) { e.target.checked = !on; say(err.message, true); });
   });
+  // Messages from Solo (GET/POST /api/dream/inbox): what Solo wrote to this
+  // person on its own, for the few people it writes to. New ones show as Solo
+  // bubbles once the page is visible, then count as read; all stay listed.
+  var inboxUnread = 0, inboxBox = document.getElementById("dr-inbox-box");
+  function loadInbox(show) {
+    getJson("/api/dream/inbox").then(function (d) {
+      var items = d.items || [], list = document.getElementById("dr-inbox"), n = document.getElementById("dr-inbox-n");
+      inboxUnread = d.unread || 0;
+      n.textContent = inboxUnread;
+      n.hidden = !inboxUnread;
+      list.innerHTML = "";
+      if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing yet. Solo writes when it has something worth telling you."));
+      items.forEach(function (m) {
+        var li = el("li", m.read ? null : "dr-unread");
+        li.appendChild(el("span", "dr-fact", m.text));
+        li.appendChild(el("span", "dr-dim", new Date(m.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (m.read ? "" : " · new")));
+        list.appendChild(li);
+      });
+      if (document.hidden && inboxUnread) document.title = "(" + (inboxUnread + unseen) + ") Solo";
+      if (!show || document.hidden || busy || !inboxUnread) return;
+      var fresh = items.filter(function (m) { return !m.read; }).slice(0, 3).reverse();
+      fresh.forEach(function (m) {
+        var body = addTurn("assistant", m.text);
+        body.parentNode.classList.add("dr-reachout");
+      });
+      getJson("/api/dream/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ read: fresh.map(function (m) { return m.id; }) }) })
+        .then(function () { loadInbox(false); }).catch(function () {});
+    }).catch(function () {});
+  }
+  inboxBox.addEventListener("toggle", function () {
+    if (!inboxBox.open || !inboxUnread) return;
+    getJson("/api/dream/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ read: "all" }) })
+      .then(function () { loadInbox(false); }).catch(function () {});
+  });
+  // Solo's requests (owner only, /api/dream/requests): what Solo asked to have
+  // built. Approve, Reject or Done, with notes Solo sees in its prompt.
+  var owner = false;
+  function loadRequests() {
+    getJson("/api/dream/requests").then(function (d) {
+      var list = document.getElementById("dr-requests");
+      list.innerHTML = "";
+      var items = d.items || [];
+      if (!items.length) list.appendChild(el("li", "dr-hint", "No requests yet."));
+      items.forEach(function (r) {
+        var li = el("li", "dr-req");
+        var head = el("span", "dr-fact");
+        head.appendChild(el("span", "dr-badge " + ({ open: "plausible", approved: "doubtful", rejected: "wrong", done: "solid" }[r.status] || "plausible"), r.status));
+        head.appendChild(el("strong", null, r.title));
+        head.appendChild(el("span", "dr-dim", " " + new Date(r.at).toLocaleDateString() + (r.by ? " · from a chat with " + r.by : " · on its own")));
+        li.appendChild(head);
+        if (r.why) li.appendChild(el("p", "dr-req-p", "Why: " + r.why));
+        if (r.sketch) li.appendChild(el("p", "dr-req-p", "Sketch: " + r.sketch));
+        var notes = el("textarea", "dr-req-notes");
+        notes.rows = 2;
+        notes.maxLength = 1000;
+        notes.placeholder = "Notes for Solo (it sees these)";
+        notes.value = r.notes || "";
+        li.appendChild(notes);
+        var row = el("div", "dr-filter");
+        [["approved", "Approve"], ["rejected", "Reject"], ["done", "Done"], ["open", "Reopen"], ["", "Save notes"]].forEach(function (x) {
+          if (x[0] && x[0] === r.status) return;
+          var b = el("button", "dr-copy", x[1]);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            var body = { id: r.id, notes: notes.value };
+            if (x[0]) body.status = x[0];
+            getJson("/api/dream/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+              .then(loadRequests).catch(function (e) { say(e.message, true); });
+          });
+          row.appendChild(b);
+        });
+        li.appendChild(row);
+        list.appendChild(li);
+      });
+    }).catch(function () {});
+  }
+  // Solo's changes to himself (GET /api/dream/selflog, public, no names but
+  // the owner's); the owner gets Undo (POST {id}).
+  function loadSelflog() {
+    getJson("/api/dream/selflog").then(function (d) {
+      var list = document.getElementById("dr-selflog");
+      list.innerHTML = "";
+      var items = d.items || [];
+      if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing yet. When Solo changes something about itself, it shows up here."));
+      items.forEach(function (e) {
+        var li = el("li");
+        li.appendChild(document.createTextNode((e.refused ? "Refused: " : "") + e.text + " "));
+        li.appendChild(el("span", "dr-dim", "(" + new Date(e.at).toLocaleDateString() + (e.reason ? "; " + e.reason : "") + (e.by ? "; with " + e.by : "") + (e.refused ? "; " + e.refused : "") + (e.undone ? "; undone" : "") + ")"));
+        if (d.owner && (e.detail || e.from)) li.appendChild(el("span", "dr-dim", " [" + [e.detail && e.detail !== e.text ? e.detail : "", e.from ? "from " + e.from : "", e.cross ? "someone else's note" : ""].filter(Boolean).join("; ") + "]"));
+        if (d.owner && e.undoable) {
+          var b = el("button", "dr-copy", "Undo");
+          b.type = "button";
+          b.addEventListener("click", function () {
+            getJson("/api/dream/selflog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: e.id }) })
+              .then(function () { loadSelflog(); loadGrown(); }).catch(function (err) { say(err.message, true); });
+          });
+          li.appendChild(document.createTextNode(" "));
+          li.appendChild(b);
+        }
+        list.appendChild(li);
+      });
+    }).catch(function () {});
+  }
   sizeThread();
   loadMine(true);
+  loadSelflog();
   // Solo's own study journal (GET /api/dream/journal).
   var journal = document.getElementById("dr-journal");
   var study = document.getElementById("dr-study");

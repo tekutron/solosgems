@@ -117,3 +117,11 @@
   .dr-online summary::marker, .dr-online summary::-webkit-details-marker { display: none; content: ""; }
 }
 .dr [hidden], .dr-acct-form[hidden], .dr-latest[hidden] { display: none !important; }
+.dr-inbox-n { color: #5ce8a0; margin-left: 4px; text-transform: none; }
+.dr-unread .dr-fact { font-weight: 600; }
+.dr-req { flex-wrap: wrap; }
+.dr-req .dr-fact { flex-basis: 100%; }
+.dr-req-p { margin: 4px 0; font-size: 0.82rem; flex-basis: 100%; white-space: pre-wrap; }
+.dr-req-notes { flex-basis: 100%; width: 100%; box-sizing: border-box; font: inherit; font-size: 0.82rem; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; margin: 4px 0; }
+.dr-convos .dr-req .dr-copy { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; flex: none; text-align: center; }
+.dr-convos .dr-req .dr-copy:hover { border-color: var(--rust-dark); color: var(--rust-dark); }
