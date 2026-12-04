@@ -5274,7 +5274,7 @@ function labModelOf(id) { return ((ECON && ECON.lab && ECON.lab.models) || []).f
 let runScroll = 0;
 function labTick(changed) {
 if (activeTab !== "phone" || phTab !== "ai") return;
-if (changed) { renderPhone(); if (runScroll && performance.now() - runScroll < 5000) { const rc = document.querySelector(".w-lab-run:not(.w-job-run)"); if (rc) { runScroll = 0; rc.scrollIntoView({ block: "start" }); } } return; }
+if (changed) return renderPhone();
 const L = bizOf() && bizOf().lab, bar = document.querySelector(".w-lab-run:not(.w-job-run) .w-lab-bar");
 const jb = document.querySelector(".w-job-run .w-lab-bar");
 if (L && L.job && jb) { const pc = Math.round((L.job.frac || 0) * 100); jb.querySelector("i").style.width = pc + "%"; jb.querySelector("span").textContent = pc + "%"; const et = document.querySelector(".w-job-run .w-lab-eta"); if (et && !L.job.why) et.textContent = `About ${fmtDur((L.job.secs || 0) * (1 - (L.job.frac || 0)))} left.`; }
@@ -5298,6 +5298,7 @@ const m = M.find((x) => x.id === L.cur);
 if (m) {
 const secs = labSecs(m, L) * (L.ft ? (ECON.lab.ftFrac || 0.2) : 1) / lrOf(L.lr).speed, left = secs * (1 - (L.frac || 0));
 const run = el("div", "w-lab-run" + (L.spike ? " spiked" : ""));
+if (runScroll && performance.now() - runScroll < 6000) { runScroll = 0; requestAnimationFrame(() => run.scrollIntoView({ block: "start" })); }
 const lrTxt = !L.ft && lrOn(m) ? ` · LR ${esc(lrOf(L.lr).val || "")} (${esc(lrOf(L.lr).name)})` : "";
 run.innerHTML = `<b>${L.ft ? "Fine-tuning" : "Training"} ${esc(m.name)} (${m.year})</b><canvas class="w-loss" width="300" height="64" aria-label="Training loss curve"></canvas><div class="w-lab-bar"><i style="width:${Math.round((L.frac || 0) * 100)}%"></i><span>${Math.round((L.frac || 0) * 100)}%</span></div><small>${L.why ? `<span class="bad">${L.spike ? "" : "Paused: "}${esc(L.why)}</span>` : `<span class="w-lab-eta">About ${fmtDur(left)} ${rateTxt(m, L)}.</span>`} ${L.ft ? "Clean, licensed data this time." : `Data: ${esc(m.data)}${lrTxt}.`}</small>`;
 if (L.call) {
@@ -7131,7 +7132,7 @@ e.stopPropagation();
 const ob = objective();
 if (!ob || !connected) return;
 activity();
-if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); requestAnimationFrame(() => { const nx = ".w-lab-m.next:not(.w-job)"; const t = ob.sub === "lab" && (document.querySelector(".w-lab-run:not(.w-job-run) .w-call") || document.querySelector(".w-lab-run.spiked button") || document.querySelector(".w-lab-run:not(.w-job-run)") || (/recipe/i.test(ob.text) && document.querySelector(`${nx} .w-recipe`)) || (/^Next: get /.test(ob.text) && document.querySelector(`${nx} .w-lab-data`)) || [...document.querySelectorAll(`${nx} button`)].find((x) => /^Train/.test(x.textContent)) || document.querySelector(nx)) || (ob.sub === "jobs" && (document.querySelector(".w-job-run") || document.querySelector(".w-job.next .w-job-modes") || document.querySelector(".w-job.next"))); if (t) t.scrollIntoView({ block: t.classList.contains("w-lab-m") ? "start" : "center" }); }); return; } // what the tracker named is in view, not wherever you'd scrolled
+if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); requestAnimationFrame(() => { const nx = ".w-lab-m.next:not(.w-job)"; const t = ob.sub === "lab" && (document.querySelector(".w-lab-run:not(.w-job-run) .w-call") || document.querySelector(".w-lab-run.spiked button") || document.querySelector(".w-lab-run:not(.w-job-run)") || (/recipe/i.test(ob.text) && document.querySelector(`${nx} .w-recipe`)) || (/^Next: get /.test(ob.text) && document.querySelector(`${nx} .w-lab-data`)) || [...document.querySelectorAll(`${nx} button`)].find((x) => /^Train|Lease \d/.test(x.textContent)) || document.querySelector(nx)) || (ob.sub === "jobs" && (document.querySelector(".w-job-run") || document.querySelector(".w-job.next .w-job-modes") || document.querySelector(".w-job.next"))); if (t) t.scrollIntoView({ block: t.classList.contains("w-lab-m") ? "start" : "center" }); }); return; } // what the tracker named is in view, not wherever you'd scrolled
 if (ob.npc && npcs.get(ob.npc)) { const e2 = npcs.get(ob.npc); send({ t: "act", k: "npc", id: ob.npc }); showMarker(Math.floor(e2.obj.position.x), Math.floor(e2.obj.position.z), true); return; }
 if (ob.chase) { chaseAuto = true; chaseSent = ob.obj || ob.wpKey || ""; }
 if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); return; }
