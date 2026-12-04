@@ -1050,11 +1050,15 @@ body.trl #w-bar, body.trl #w-strip, body.trl #w-track, body.trl #w-edge, body.tr
   .w-pc { font-size: 11.5px; }
   #w-root #w-log { font-size: 13px; }
   #w-dlg-text { font-size: 15px; }
-  #w-root .w-tabs button small, #w-root .w-morebtn small { font-size: 10px; letter-spacing: 0; }
+  #w-root .w-tabs button small, #w-root .w-morebtn small { font-size: 11px; letter-spacing: 0; }
   #w-root .w-hud-sys button { width: 42px; }
   #w-root .w-hud-sys button small { font-size: 8.5px; letter-spacing: -.4px; }
   .w-set-vol input { min-height: 32px; }
-  #w-root #w-biz .hc > small { font-size: 9.5px; color: #c4bce0; }
+  #w-root #w-biz .hc > small { font-size: 11px; line-height: 1.05; letter-spacing: 0; color: #ddd7f3; }
+  #w-root #w-biz .hc { padding: 1px 2px; }
+  /* the joystick sits above the tracker on the left, and the Herald box moves to the top, so nothing covers the chat */
+  body.w-joy-on #w-root #w-joy { left: 10px; bottom: calc(var(--bar) + 142px + env(safe-area-inset-bottom)); width: 96px; height: 96px; }
+  body.w-joy-on #w-root #w-narr { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
   /* pawn: the buttons sit in a row under the item instead of a tall stack */
   .w-shop-row.w-pawn-row { flex-wrap: wrap; }
   .w-shop-row .w-pawn-btns { flex: 1 1 100%; flex-direction: row; gap: 6px; padding-left: 48px; }

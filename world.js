@@ -4300,22 +4300,26 @@ x.imageSmoothingEnabled = false;
 x.drawImage(miniBase, 0, 0, fullC.width, fullC.height);
 const S = MS * k;
 x.textAlign = "center";
-x.font = `400 ${Math.round(15 * dpr)}px Bangers, Impact, sans-serif`;
+x.font = `400 ${Math.round((size < 420 ? 13 : 15) * dpr)}px Bangers, Impact, sans-serif`;
+// keep every label inside the map: slide its centre in from the edges by half its width
+const fitX = (t, cx) => { const hw = x.measureText(t).width / 2 + 3 * dpr; return Math.max(hw, Math.min(fullC.width - hw, cx)); };
 const step = world.step;
 for (const d of MAP.districts || []) {
 let sx = 0, sy = 0, n = 0;
 for (let y = 0; y < MAP.h; y += 3) for (let xx = 0; xx < MAP.w; xx += 3) if (MAP.dmap[y][xx] === d.c && !legend(xx, y).water) { sx += xx; sy += y; n++; }
 if (!n) continue;
-const name = d.after && step >= d.after.step ? d.after.name : d.name;
-x.lineWidth = 4 * dpr; x.strokeStyle = "#000"; x.strokeText(name.toUpperCase(), (sx / n) * S, (sy / n) * S);
-x.fillStyle = "#fff"; x.fillText(name.toUpperCase(), (sx / n) * S, (sy / n) * S);
+const name = (d.after && step >= d.after.step ? d.after.name : d.name).toUpperCase();
+const nx = fitX(name, (sx / n) * S);
+x.lineWidth = 4 * dpr; x.strokeStyle = "#000"; x.strokeText(name, nx, (sy / n) * S);
+x.fillStyle = "#fff"; x.fillText(name, nx, (sy / n) * S);
 }
 x.font = `600 ${Math.round(10 * dpr)}px Inter, sans-serif`;
 for (const L of MAP.landmarks || []) {
 const lab = L.kind === "tower" ? "OmniGuild Tower" : L.kind === "spire" ? "The Spire" : "Crashed Airship";
 const ly = (L.kind === "spire" ? L.y - 0.8 : L.y + L.h + 1.6) * S;
-x.lineWidth = 3 * dpr; x.strokeStyle = "#000"; x.strokeText(lab, (L.x + L.w / 2) * S, ly);
-x.fillStyle = "#ffe6a0"; x.fillText(lab, (L.x + L.w / 2) * S, ly);
+const lx = fitX(lab, (L.x + L.w / 2) * S);
+x.lineWidth = 3 * dpr; x.strokeStyle = "#000"; x.strokeText(lab, lx, ly);
+x.fillStyle = "#ffe6a0"; x.fillText(lab, lx, ly);
 }
 // Octane markers: garage, scavenge piles, dead drops, buyers and suppliers
 const icon = (t, px, py, sz) => { x.font = `${Math.round(sz * dpr)}px sans-serif`; x.fillText(t, px, py); };
@@ -4325,7 +4329,7 @@ if (o.type === "site") icon("🏭", (o.x + 0.5) * S, (o.y + 0.5) * S, 15);
 else if (o.type === "scav") icon("⚙️", (o.x + 0.5) * S, (o.y + 0.8) * S, 11);
 else if (o.type === "drop") icon("📦", (o.x + 0.5) * S, (o.y + 0.8) * S, 10);
 }
-const tagAt = (t, px, py) => { x.font = `600 ${Math.round(10 * dpr)}px Inter, sans-serif`; x.lineWidth = 3 * dpr; x.strokeStyle = "#000"; x.strokeText(t, px, py); x.fillStyle = "#ffe6a0"; x.fillText(t, px, py); };
+const tagAt = (t, px, py) => { x.font = `600 ${Math.round(10 * dpr)}px Inter, sans-serif`; px = fitX(t, px); x.lineWidth = 3 * dpr; x.strokeStyle = "#000"; x.strokeText(t, px, py); x.fillStyle = "#ffe6a0"; x.fillText(t, px, py); };
 for (const o of MAP.objects) if (o.type === "site") tagAt("Warehouse (Mags)", (o.x + 0.5) * S, (o.y + 2) * S);
 for (const n of MAP.npcs || []) { if (n.pawn) { icon("💰", (n.x + 0.5) * S, (n.y + 0.8) * S, 14); tagAt("Pawn", (n.x + 0.5) * S, (n.y + 2) * S); } else if (n.casino === "host") { icon("🎰", (n.x + 0.5) * S, (n.y + 0.8) * S, 15); tagAt("Casino", (n.x + 0.5) * S, (n.y + 2) * S); } }
 for (const e of npcs.values()) if (WANTS[e.n.id] || e.n.supplier) { x.fillStyle = e.n.supplier ? "#ff2ec4" : "#3dff8a"; x.strokeStyle = "#000"; x.lineWidth = 1.5 * dpr; x.beginPath(); x.arc(e.obj.position.x * S, e.obj.position.z * S, 4 * dpr, 0, 7); x.fill(); x.stroke(); }
@@ -7343,7 +7347,7 @@ activity();
 const JOYKEY = "herald-world-joy";
 const touchy = window.matchMedia("(pointer: coarse)").matches;
 let joyOn = store.get(JOYKEY) ? store.get(JOYKEY) === "1" : touchy;
-function paintJoy() { $("#w-joy").hidden = !joyOn || !connected; $("#w-joybtn").classList.toggle("on", joyOn); }
+function paintJoy() { $("#w-joy").hidden = !joyOn || !connected; $("#w-joybtn").classList.toggle("on", joyOn); document.body.classList.toggle("w-joy-on", !$("#w-joy").hidden); }
 $("#w-joybtn").addEventListener("click", () => { joyOn = !joyOn; store.set(JOYKEY, joyOn ? "1" : "0"); paintJoy(); });
 (() => {
 const pad = $("#w-joy"), knob = $("#w-joy-knob");
@@ -7385,7 +7389,23 @@ const any = on("#w-win") || on("#w-dlg") || on("#w-pop") || on("#w-settings");
 scrim.hidden = !any;
 scrim.classList.toggle("dim", on("#w-win"));
 document.body.classList.toggle("w-modal", any || on("#w-fullmap") || on("#w-garage"));
+backSync(any || on("#w-fullmap") || on("#w-garage"));
 }
+// Android Back (and the iOS back swipe): an open panel or the garage gets a history entry,
+// so Back closes it instead of leaving the game. Closing it any other way pops that entry quietly.
+let backArmed = false, backSkip = false;
+function backSync(open) {
+if (backSkip) return; // a quiet pop is still in flight; popstate re-syncs
+if (open && !backArmed) { try { history.pushState({ octPanel: 1 }, ""); backArmed = true; } catch (e) { /* sandboxed frame */ } }
+else if (!open && backArmed) { backArmed = false; backSkip = true; history.back(); }
+}
+addEventListener("popstate", () => {
+if (backSkip) { backSkip = false; syncScrim(); return; }
+if (!backArmed) return;
+backArmed = false;
+closePanels();
+if (garageOpen) closeGarage(true);
+});
 { const mo = new MutationObserver(syncScrim); for (const s of ["#w-win", "#w-dlg", "#w-pop", "#w-settings", "#w-fullmap", "#w-garage"]) mo.observe($(s), { attributes: true, attributeFilter: ["hidden"] }); }
 // the tap lands on the scrim, never on the world, so it can't walk you somewhere by accident
 scrim.addEventListener("pointerdown", (e) => e.preventDefault());
