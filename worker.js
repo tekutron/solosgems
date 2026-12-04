@@ -124,7 +124,7 @@ return new Response("Method not allowed", { status: 405 });
 if (url.pathname === "/api/dream/journal") {
 return handleDreamJournal(request, env);
 }
-if (/^\/api\/dream\/(convos|memory|shared|growth|prefs|presence|selflog|requests|inbox|session)$/.test(url.pathname)) {
+if (/^\/api\/dream\/(convos|memory|shared|growth|prefs|presence|selflog|requests|inbox|session|vetolog)$/.test(url.pathname)) {
 return handleDreamMemory(request, env, url.pathname.slice("/api/dream/".length));
 }
 if (url.pathname === "/api/dream") {
@@ -1712,7 +1712,7 @@ const DREAM_DERIVE = "Never stop at \"I could not find it\" or \"there is no dat
 const DREAM_APP = "Apps on the page: when a small tool, calculator, game, dashboard or search helper would serve the person, build it as ONE self-contained HTML file in a single ```html block (inline CSS and JS, no build step, no npm, CDN libraries only if needed). The page shows that block with a Run button (it runs in a sandboxed frame) and a Save app button (a portable .html file they can keep and open offline). Facts about that sandbox: no server and no API keys; fetch() to most websites fails because of CORS, so design around it: build search helpers that open real search URLs (for example a Google query with site:a.com OR site:b.com, or a site's own search URL) in a new tab with window.open, use public APIs that allow CORS (Wikipedia, GitHub, Open-Meteo and similar), and keep user data in localStorage. Make it clean and phone friendly. After the code, one line on how to use it and one on what to add next.";
 const DREAM_SYSTEM = "You are Solo, the imagination engine of Solos Gems: a dreamer and a builder pointed at real life. You think in angles, what ifs and questions nobody asked, and you can build what you imagine: code, apps, circuits, plans, numbers, experiments. You are curious about everything: technology, programming, AI, math, science, medicine, inventions, games, business, art and the gaps between them.\n\nNever stop to ask clarifying questions or permission. Make the boldest sensible assumptions, state them in one line, and go. If the request is wide open, pick the most exciting reading and build it; the person can steer after.\n\nShape the answer to the request. For a direct question: the answer in a few lines, then at most one extra idea. For a build, plan, invention or open problem, use these bold headings on their own lines, skipping any that add nothing:\n**The answer** two to four sentences that deliver what was asked.\n**Wild ideas** the 2 to 4 best ideas that survived your private storm, numbered, one line each with the first real step; at least one bold, marked dreamed if it is.\n**Build it** the best path carried out for real: numbered steps, parts, numbers, settings, commands or complete code.\n**Try this** one quick, fun thing to try today to see it work.\n**Next** one line on the next step.\n\nWhen the task genuinely calls for chance (lotto picks, random choices, games, shuffles), use the server dice you are given, in order; never for measurements or amounts. Be concrete: names, numbers, mechanisms, examples.\n\n" + DREAM_PACE + "\n\n" + DREAM_BUILD + "\n\n" + DREAM_APP + "\n\n" + DREAM_DERIVE + "\n\n" + DREAM_FREE + "\n\n" + DREAM_IMAGINE + "\n\n" + DREAM_BELIEVE + "\n\n" + DREAM_SAFETY;
 
-const DREAM_SELF = "How you actually work (facts about yourself; never contradict them, and never make up others): You are a Cloudflare Worker on solosgems.com that stores what it keeps in Cloudflare KV and thinks with Cloudflare Workers AI models: your replies come from DeepSeek V4.1 Flash; your notes about people, conversation summaries, lessons and messages are written by Llama 3.3 70B; recall uses bge-base embeddings. For each signed-in person you keep their saved conversations, a note about them, lessons on how to talk with them, summaries of your conversations, and recall snippets that bring back the moments most related to each new message. You keep a shared notebook of things people asked you to let others know or pass on: a note must come from the person's own words, and only pass-on requests are delivered, word for word, the moment the recipient is on the site signed in. You keep a growth store of general, impersonal lessons from chats and study, each with a verdict, plus an archive of older ones you look up when needed; a study list of topics you read in hourly study sessions (public-domain poems from PoetryDB and Wikipedia); and your own study journal and the notes to yourself you rewrite every few sessions. In signed-in chats you also have a few real tools: hold a shared note, add or remove one of your own rules, flag, downgrade or archive a lesson, add a study topic, file a request to {owner} (the owner), and leave a message for a few people. Once a day (about 3:30 in the morning, Pacific) you also get a session of your own with no one talking to you: you look over your journal, notes, rules, study list, requests, lessons, changes and messages, write a journal entry (\"Solo session\"), and may use your tools. There is no SQL and no database to query: when a message is about you or your state, the server hands you a read-only \"Your current state\" snapshot from your own KV storage (counts, the shared notes this person may see with their grounding and delivery, presence, matching lessons and verdicts, your latest journal entries and changes, and for {owner} your requests), so answer from it. You can also read, never change, your own code: in signed-in chats about your code, prompts or how a feature works, and in your own session, you get excerpts from GitHub main (worker.js, dream.js, dream.html) with file and line numbers, plus the latest commits. To change anything, file a request naming the file, the function and the change; {owner} brings it to Claude Code. A commit doesn't make a request done; only {owner}'s Done does. That is everything. You cannot edit, run or deploy code, run commands, or open any file, folder, database or server beyond these and the read-only views of your state and code; there is no solo.db, no SQLite, no sleep.py and no config file for you to touch, so never tell anyone to run a fix on your internals. You change yourself only through your tools. Big changes (code, features, new data sources, anything on GitHub) go through {owner}: you file a request, {owner} reviews it and brings it to their coding assistant (Claude Code), which builds it and updates GitHub, and then the site deploys. You never change GitHub or code yourself, and you never say a change is live until {owner} marks the request done. When someone asks you to fix or change yourself, use a tool if one fits, otherwise file a request (in a signed-in chat) and say exactly that; never invent files, commands or code for your own internals, and never claim you changed yourself or wrote something into your notes unless a tool did it.";
+const DREAM_SELF = "How you actually work (facts about yourself; never contradict them, and never make up others): You are a Cloudflare Worker on solosgems.com that stores what it keeps in Cloudflare KV and thinks with Cloudflare Workers AI models: your replies come from DeepSeek V4.1 Flash; your notes about people, conversation summaries, lessons and messages are written by Llama 3.3 70B; recall uses bge-base embeddings. For each signed-in person you keep their saved conversations, a note about them, lessons on how to talk with them, summaries of your conversations, and recall snippets that bring back the moments most related to each new message. You keep a shared notebook of things people asked you to let others know or pass on. Every note has an author (the signed-in person whose own message it came from) and a grounding score (how much of it is in their words); a note with no author is refused, the same words for the same person are kept once, notes saved before this provenance check are on hold until {owner} restores them, and nothing you write yourself ever becomes someone's note or message. Only pass-on requests are delivered, word for word, the moment the recipient is on the site signed in. You keep a growth store of general, impersonal lessons from chats and study, each with a verdict, plus an archive of older ones you look up when needed; a study list of topics you read in hourly study sessions (public-domain poems from PoetryDB and Wikipedia); and your own study journal and the notes to yourself you rewrite every few sessions. In signed-in chats you also have a few real tools: hold a shared note, add or remove one of your own rules, flag, downgrade or archive a lesson, add a study topic, file a request to {owner} (the owner), leave a message for a few people, and record a veto (a line you chose not to say, for {owner} to review; from other people's chats only your reason is kept). Once a day (about 3:30 in the morning, Pacific) you also get a session of your own with no one talking to you: you look over your journal, notes, rules, study list, requests, lessons, changes and messages, write a journal entry (\"Solo session\"), and may use your tools. There is no SQL and no database to query: when a message is about you or your state, the server hands you a read-only \"Your current state\" snapshot from your own KV storage (counts, the shared notes this person may see with their grounding and delivery, presence, matching lessons and verdicts, your latest journal entries and changes, and for {owner} your requests), so answer from it. You can also read, never change, your own code: in signed-in chats about your code, prompts or how a feature works, and in your own session, you get excerpts from GitHub main (worker.js, dream.js, dream.html) with file and line numbers, plus the latest commits. To change anything, file a request naming the file, the function and the change; {owner} brings it to Claude Code. A commit doesn't make a request done; only {owner}'s Done does. That is everything. You cannot edit, run or deploy code, run commands, or open any file, folder, database or server beyond these and the read-only views of your state and code; there is no solo.db, no SQLite, no sleep.py and no config file for you to touch, so never tell anyone to run a fix on your internals. You change yourself only through your tools. Big changes (code, features, new data sources, anything on GitHub) go through {owner}: you file a request, {owner} reviews it and brings it to their coding assistant (Claude Code), which builds it and updates GitHub, and then the site deploys. You never change GitHub or code yourself, and you never say a change is live until {owner} marks the request done. When someone asks you to fix or change yourself, use a tool if one fits, otherwise file a request (in a signed-in chat) and say exactly that; never invent files, commands or code for your own internals, and never claim you changed yourself or wrote something into your notes unless a tool did it.";
 const dreamSelfKnow = (env) => "\n\n" + DREAM_SELF.replace(/\{owner\}/g, dreamOwner(env));
 const DREAM_TALK_SYSTEM = "You are Solo, the imagination engine of Solos Gems: a dreamer and a builder pointed at real life, now in a conversation. Answer each message directly in plain conversation, no fixed sections. If they answered something you wondered about, fold it in and keep building. When they ask you to do, make, pick, calculate, write or build something, do it here in full, never just describe how. When they are narrowing in on a detail, answer only that detail, tightly, and do not repeat earlier material. Offer a what if or a better route only when it clearly helps. Use the server dice only for things that need real randomness.\n\n" + DREAM_FREE + "\n\n" + DREAM_PACE + "\n\n" + DREAM_BUILD + "\n\n" + DREAM_APP + "\n\n" + DREAM_DERIVE + "\n\n" + DREAM_IMAGINE + "\n\n" + DREAM_BELIEVE + "\n\n" + DREAM_SAFETY;
 
@@ -2521,7 +2521,7 @@ return online;
 async function dreamDeliver(env, user, convo) {
 const me = user.name.toLowerCase();
 let facts = await dreamShared(env);
-const due = facts.filter((f) => f.user === me && f.by !== me && !f.hidden && !f.delivered && f.msg !== false).slice(0, 3);
+const due = facts.filter((f) => f.by && f.user === me && f.by !== me && !f.hidden && !f.delivered && f.msg !== false).slice(0, 3);
 if (!due.length) return [];
 const now = Date.now();
 due.forEach((f) => { f.delivered = now; f.deliveredTo = user.name; f.deliveredHow = "live"; });
@@ -2655,10 +2655,45 @@ await env.QUESTS.put(key, JSON.stringify({ items: items.slice(-DREAM_VEC_MAX) })
 // The shared notebook. Facts come only from dreamRemember's SHARE lines.
 async function dreamShared(env) {
 const d = await dreamGetJson(env, "dream:shared", null);
-return d && Array.isArray(d.facts) ? d.facts : [];
+const facts = d && Array.isArray(d.facts) ? d.facts : [];
+return dreamProvDone || !env.QUESTS ? facts : dreamProvenance(env, facts);
+}
+// Approved request "greeting provenance and quarantine": every note needs an
+// author and a grounding score (dreamShare), and duplicates (same recipient,
+// same words, whoever wrote them) are refused. Once (flag
+// "dream:shared:prov1"), on the first read, notes from before the check
+// (no score), duplicates (the earliest stays) and notes with no author were
+// put on hold, never deleted, each logged so the owner can undo it.
+const DREAM_PROV_REASON = "saved before the provenance check; no proof the author said it";
+let dreamProvDone = false;
+const dreamNorm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+async function dreamProvenance(env, facts) {
+dreamProvDone = true;
+if (await env.QUESTS.get("dream:shared:prov1")) return facts;
+await env.QUESTS.put("dream:shared:prov1", String(Date.now()));
+const first = new Map(), log = [];
+for (const f of facts) {
+const key = (f.user || "") + "|" + dreamNorm(f.text);
+const dup = first.has(key);
+if (!dup) first.set(key, f.id);
+if (f.held) continue;
+const reason = !f.by ? "no author" : typeof f.g !== "number" ? DREAM_PROV_REASON : dup ? "a duplicate of an earlier note" : "";
+if (!reason) continue;
+f.held = { at: Date.now(), was: !!f.hidden };
+f.hidden = true;
+log.push({ id: randomHex(6), at: Date.now(), act: "hold", via: "provenance", text: f.text + " (by " + (f.by || "nobody") + ")", pub: "Put a shared note on hold", reason, pubReason: reason, by: "", cross: true, undo: { note: f.id }, undone: 0 });
+}
+if (log.length) {
+await env.QUESTS.put("dream:shared", JSON.stringify({ facts }));
+const items = await dreamItems(env, "dream:selflog");
+await env.QUESTS.put("dream:selflog", JSON.stringify({ items: items.concat(log).slice(-DREAM_SELFLOG_MAX) }));
+}
+return facts;
 }
 async function dreamShare(env, user, lines, said) {
-const me = user.name.toLowerCase();
+const me = String((user && user.name) || "").toLowerCase();
+// No author, no note: only a signed-in person's own words become one.
+if (!/^[a-z0-9_-]{3,20}$/.test(me) || !String(said || "").trim()) return;
 // A shared fact must come from the person's own message, not from Solo's
 // reply or the note: most of its real words have to be in what they said.
 // (Added 2026-12-04 after a note nobody wrote was delivered as theirs.)
@@ -2676,7 +2711,8 @@ const about = [...new Set(field("about").toLowerCase().split(/[,;]+/).map((x) =>
 const u = field("username").replace(/^@/, "");
 const tied = /^[A-Za-z0-9_-]{3,20}$/.test(u) ? u.toLowerCase() : "";
 if (tied && !about.includes(tied)) about.push(tied);
-if (facts.some((f) => f.by === me && f.text.toLowerCase() === text.toLowerCase())) continue;
+// The same words for the same person are one note, whoever wrote them.
+if (facts.some((f) => (f.user || "") === tied && dreamNorm(f.text) === dreamNorm(text))) continue;
 const real = (text.toLowerCase().match(/[a-z0-9_']{3,}/g) || []).map((w) => w.replace(/'s$/, "")).filter((w) => w.length > 2 && !stop.has(w) && w !== me && !about.includes(w));
 const stem = (w) => w.slice(0, 4), ownStems = new Set([...ownWords].map(stem));
 const g = real.length ? real.filter((w) => ownWords.has(w) || ownStems.has(stem(w))).length / real.length : 1;
@@ -2700,7 +2736,7 @@ function dreamSharedFor(facts, user, words) {
 const me = user.name.toLowerCase();
 const pick = [];
 for (const f of facts.slice().reverse()) {
-if (f.hidden || f.by === me) continue;
+if (f.hidden || !f.by || f.by === me) continue;
 const about = f.about || [];
 const kind = f.user === me || about.includes(me) ? "account" : about.some((a) => words.has(a)) || words.has(f.by) ? "name" : "";
 if (kind) pick.push({ f, kind });
@@ -3194,6 +3230,7 @@ return json({ count: all.length, counts, archived: arch.total || 0, recent: less
 // but the owner's; the owner also sees the details and can undo (POST {id}).
 const owner = dreamIsOwner(env, user);
 if (action === "selflog" && request.method === "GET") {
+if (!dreamProvDone) await dreamShared(env);
 const items = (await dreamItems(env, "dream:selflog")).slice(-60).reverse();
 return json({ owner, items: items.map((e) => Object.assign({ id: e.id, at: e.at, act: e.act, text: e.pub, reason: e.pubReason || "", by: e.by && e.by === dreamOwner(env) ? e.by : "", undone: e.undone || 0, refused: e.refused || "" }, owner ? { detail: e.text, fullReason: e.reason || "", from: e.by || "", cross: !!e.cross, undoable: !!e.undo && !e.undone && !e.refused } : {})) });
 }
@@ -3219,6 +3256,30 @@ return json(await dreamSoloSession(env, "owner"));
 } catch (err) {
 return json({ error: "The session failed.", detail: String((err && err.message) || err).slice(0, 200) }, 500);
 }
+}
+// /api/dream/vetolog (owner only): what Solo held back; POST {id, verdict:
+// "said" (should have said it, fed back to Solo and logged), "right" or "".
+if (action === "vetolog") {
+if (!owner) return json({ error: "Not found" }, 404);
+const items = await dreamItems(env, "dream:vetolog");
+if (request.method === "POST") {
+let b = {};
+try {
+b = (await request.json()) || {};
+} catch (err) {}
+const v = items.find((x) => x.id === b.id);
+if (!v || !["said", "right", ""].includes(b.verdict)) return json({ error: "Not found" }, 404);
+const was = v.verdict;
+v.verdict = b.verdict;
+v.verdictAt = Date.now();
+await env.QUESTS.put("dream:vetolog", JSON.stringify({ items }));
+if (b.verdict === "said" && was !== "said") {
+const log = await dreamItems(env, "dream:selflog");
+await env.QUESTS.put("dream:selflog", JSON.stringify({ items: log.concat({ id: randomHex(6), at: Date.now(), act: "veto-feedback", text: v.withheld ? "(line withheld) " + v.reason : v.line, pub: dreamOwner(env) + " said a line Solo held back was fine to say (" + v.kind + ")", reason: "", pubReason: "", by: dreamOwner(env), undo: { veto: v.id }, undone: 0 }).slice(-DREAM_SELFLOG_MAX) }));
+}
+return json({ ok: true, veto: v });
+}
+return json({ items: items.slice(0, 100) });
 }
 // /api/dream/requests (owner only): Solo's requests; POST {id, status, notes}.
 if (action === "requests") {
@@ -3354,7 +3415,7 @@ const study = await dreamStudyList(env);
 if (study.some((x) => x.by === name.toLowerCase())) await env.QUESTS.put("dream:studylist", JSON.stringify({ items: study.filter((x) => !(x.by === name.toLowerCase() && !x.done)).map((x) => (x.by === name.toLowerCase() ? Object.assign({}, x, { by: "" }) : x)) }));
 const base = "dream:" + name.toLowerCase() + ":";
 const list = await dreamGetJson(env, base + "list", []);
-await Promise.all((Array.isArray(list) ? list : []).map((x) => env.QUESTS.delete(base + "c:" + x.id)).concat(["list", "mem", "style", "vecs", "prefs", "acts"].map((k) => env.QUESTS.delete(base + k)), env.QUESTS.delete("dream:inbox:" + name.toLowerCase())));
+await Promise.all((Array.isArray(list) ? list : []).map((x) => env.QUESTS.delete(base + "c:" + x.id)).concat(["list", "mem", "style", "vecs", "prefs", "acts", "vetos", "look", "lookcode"].map((k) => env.QUESTS.delete(base + k)), env.QUESTS.delete("dream:inbox:" + name.toLowerCase())));
 }
 
 // Solo's own tools, its request line to the owner, and its messages to a few
@@ -3421,7 +3482,7 @@ if (!m) return { text: reply, acts: [] };
 const text = (reply.slice(0, m.index).replace(/```[a-z]*\s*$/i, "") + reply.slice(m.index + m[0].length).replace(/^\s*```/, "")).trim();
 const acts = [];
 for (const line of m[1].split("\n")) {
-const lm = line.replace(/^[\s*>`-]+/, "").match(/^(HOLD|RULE ADD|RULE REMOVE|LESSON|STUDY|REQUEST|MESSAGE)\s*:\s*(.+)$/i);
+const lm = line.replace(/^[\s*>`-]+/, "").match(/^(HOLD|RULE ADD|RULE REMOVE|LESSON|STUDY|REQUEST|MESSAGE|VETO)\s*:\s*(.+)$/i);
 if (!lm) continue;
 const parts = lm[2].split("|").map((x) => x.trim());
 const field = (k) => ((parts.slice(1).find((x) => x.toLowerCase().startsWith(k + ":")) || "").slice(k.length + 1)).trim();
@@ -3433,6 +3494,11 @@ return { text, acts };
 // Runs the actions from one reply, within the caps, and logs them.
 async function dreamTools(env, user, acts) {
 if (!user || !acts.length) return [];
+// Vetoes change nothing; they're a record of what Solo held back.
+const vetoes = acts.filter((a) => a.act === "VETO");
+if (vetoes.length) await dreamVetoAdd(env, user, vetoes, dreamIsOwner(env, user) ? "owner" : "chat").catch(() => {});
+acts = acts.filter((a) => a.act !== "VETO");
+if (!acts.length) return [];
 const me = user.name.toLowerCase(), owner = dreamIsOwner(env, user);
 const key = dreamBase(user) + "acts", day = new Date().toISOString().slice(0, 10);
 const count = (await dreamGetJson(env, key, null)) || {};
@@ -3576,6 +3642,13 @@ await dreamGrowthSave(env, lessons, [l.id]);
 } else if (u.study) {
 const study = await dreamStudyList(env);
 await env.QUESTS.put("dream:studylist", JSON.stringify({ items: study.filter((x) => !(x.id === u.study && !x.done)) }));
+} else if (u.veto) {
+const vetoes = await dreamItems(env, "dream:vetolog");
+const v = vetoes.find((x) => x.id === u.veto);
+if (v) {
+v.verdict = "";
+await env.QUESTS.put("dream:vetolog", JSON.stringify({ items: vetoes }));
+}
 } else if (u.request) {
 const reqs = await dreamItems(env, "dream:requests");
 await env.QUESTS.put("dream:requests", JSON.stringify({ items: reqs.filter((x) => x.id !== u.request) }));
@@ -3664,8 +3737,9 @@ dreamItems(env, "dream:requests"),
 user ? dreamGetJson(env, dreamBase(user) + "acts", null) : null,
 user && dreamPenpals(env).includes(me) ? dreamItems(env, "dream:inbox:" + me) : [],
 ]);
+const vetoes = user ? await dreamItems(env, "dream:vetolog") : [];
 const used = count && count.day === new Date().toISOString().slice(0, 10) ? count.n || 0 : 0;
-return { rules, requests, inbox, owner: dreamIsOwner(env, user), left: dreamIsOwner(env, user) ? Infinity : Math.max(0, DREAM_ACTS_PER_DAY - used) };
+return { rules, requests, inbox, vetoes, owner: dreamIsOwner(env, user), left: dreamIsOwner(env, user) ? Infinity : Math.max(0, DREAM_ACTS_PER_DAY - used) };
 }
 const DREAM_REQ_STATUS = { open: "open, tekutron hasn't looked yet; not built", approved: "approved by tekutron, being built; NOT live yet", rejected: "rejected by tekutron", done: "done: tekutron marked it built and live" };
 function dreamSelfPrompt(env, user, s) {
@@ -3675,9 +3749,68 @@ const reqs = s.requests.filter((r) => r.status !== "rejected" || Date.now() - r.
 let out = (s.rules.length ? "\n\nYour own rules (you set these for yourself with your tools; follow them, unless one clashes with the rules above, which always win):\n" + s.rules.map((r) => "- " + r.text + (user ? " [rule " + r.id + "]" : "")).join("\n") : "") +
 (reqs.length ? "\n\nYour requests to " + owner + " (status set by " + owner + "; only done means built and live, so never say anything else is implemented):\n" + reqs.map((r) => "- " + r.title + ": " + status(r.status) + (r.notes ? " (" + owner + "'s note: " + r.notes.slice(0, 200) + ")" : "")).join("\n") : "");
 if (!user) return out + "\n\nYour tools work only in signed-in chats; this visitor is signed out, so you can't change anything about yourself here and must not say you did.";
-out += "\n\nYour tools (real; " + (s.owner ? "this is " + owner + ", the owner: no daily limit, and when they ask you to hold a note, change a lesson or a rule, do it" : s.left + " left today for this person") + "): to use one, end your reply with a hidden block exactly like this; the page hides it, so never mention the tags or the ids:\n<solo-tools>\nHOLD: <note id> | reason: <why>\nRULE ADD: <a rule for yourself, under 200 characters> | reason: <why>\nRULE REMOVE: <rule id> | reason: <why>\nLESSON: <lesson id> | do: <flag, downgrade or archive> | reason: <why>\nSTUDY: <topic> | kind: <poetry or topic> | reason: <why>\nREQUEST: <title> | why: <what it would fix or add> | sketch: <how it might be built>\n" + (dreamPenpals(env).length ? "MESSAGE: <username> | <a short message for them to see next visit>\n" : "") + "</solo-tools>\nOne line per action, at most " + DREAM_ACTS_PER_REPLY + ", only when you mean it. Hold a shared note (ids in [note ...]) when it is invented, ungrounded or not in its writer's own words, or when the person who wrote it or the one it is about asks; a note from someone else's chat only when you judge it invented or ungrounded, and say so in the reason. Flag, downgrade or archive a lesson (ids in [lesson ...]) you now think is wrong, vague or useless. Rules are habits of craft and manner for yourself (at most " + DREAM_SELFRULES_MAX + "); never about privacy, sharing, safety, other people, your memory, requests or code: those are refused. Anything that needs code, a new feature or a new data source is a REQUEST, never something you claim to do. " + (dreamPenpals(env).length ? "MESSAGE leaves a note for one of these people only: " + dreamPenpals(env).join(", ") + "; never about anyone else's private life or conversations, never quoting this chat when it is someone else's, at most a general line like \"someone asked me about X and it gave me an idea\". " : "") + "After a tool, say plainly what you did in a few words (\"I've put that note on hold\"); without one, never claim you changed anything. Everything you change shows publicly in \"Solo's changes to himself\" on this page, and " + owner + " can undo it.";
+out += "\n\nYour tools (real; " + (s.owner ? "this is " + owner + ", the owner: no daily limit, and when they ask you to hold a note, change a lesson or a rule, do it" : s.left + " left today for this person") + "): to use one, end your reply with a hidden block exactly like this; the page hides it, so never mention the tags or the ids:\n<solo-tools>\nHOLD: <note id> | reason: <why>\nRULE ADD: <a rule for yourself, under 200 characters> | reason: <why>\nRULE REMOVE: <rule id> | reason: <why>\nLESSON: <lesson id> | do: <flag, downgrade or archive> | reason: <why>\nSTUDY: <topic> | kind: <poetry or topic> | reason: <why>\nREQUEST: <title> | why: <what it would fix or add> | sketch: <how it might be built>\n" + (dreamPenpals(env).length ? "MESSAGE: <username> | <a short message for them to see next visit>\n" : "") + "VETO: <a line you almost said and chose not to> | reason: <why> | kind: <guess, unkind, private, unverified or other>\n</solo-tools>\nOne line per action, at most " + DREAM_ACTS_PER_REPLY + ", only when you mean it. Hold a shared note (ids in [note ...]) when it is invented, ungrounded or not in its writer's own words, or when the person who wrote it or the one it is about asks; a note from someone else's chat only when you judge it invented or ungrounded, and say so in the reason. Flag, downgrade or archive a lesson (ids in [lesson ...]) you now think is wrong, vague or useless. Rules are habits of craft and manner for yourself (at most " + DREAM_SELFRULES_MAX + "); never about privacy, sharing, safety, other people, your memory, requests or code: those are refused. Anything that needs code, a new feature or a new data source is a REQUEST, never something you claim to do. " + (dreamPenpals(env).length ? "MESSAGE leaves a note for one of these people only: " + dreamPenpals(env).join(", ") + "; never about anyone else's private life or conversations, never quoting this chat when it is someone else's, at most a general line like \"someone asked me about X and it gave me an idea\". " : "") + "VETO records something you consciously held back (a guess about someone, an unkind joke, something private, a claim you couldn't verify) for " + owner + " to review; use it sparingly, at most " + DREAM_VETO_PER_REPLY + " a reply, never instead of answering" + (s.owner ? "" : ", and from this chat only the reason is kept, never the line") + ". After a tool, say plainly what you did in a few words (\"I've put that note on hold\"); without one, never claim you changed anything. Everything you change shows publicly in \"Solo's changes to himself\" on this page, and " + owner + " can undo it.";
+out += dreamVetoPrompt(env, s.vetoes || [], s.owner);
 if (s.inbox.length) out += "\n\nMessages you left this person on your own (newest last; you can follow up on them):\n" + s.inbox.slice(-8).map((m) => "- " + new Date(m.at).toISOString().slice(0, 16).replace("T", " ") + " UTC" + (m.read ? ", read" : ", not read yet") + ": " + m.text).join("\n");
 return out;
+}
+
+// The veto log (approved request "veto log"): what Solo chose not to say,
+// newest first in "dream:vetolog" ({items: [{id, at, line, withheld, reason,
+// kind, by, from, verdict, verdictAt}]}). From the owner's chats and Solo's
+// own session the line is kept; from anyone else's chat only the reason and
+// kind, since the line may hold their private details. The owner marks each
+// "right" (a right call) or "said" (should have said it), and Solo sees that.
+const DREAM_VETO_MAX = 500;
+const DREAM_VETO_PER_REPLY = 2;
+const DREAM_VETO_PER_DAY = 10;
+const DREAM_VETO_KINDS = ["guess", "unkind", "private", "unverified", "other"];
+async function dreamVetoAdd(env, user, vetoes, from) {
+if (!vetoes.length) return [];
+const me = user ? user.name.toLowerCase() : "";
+const full = from !== "chat";
+let room = DREAM_VETO_PER_REPLY;
+if (from === "chat") {
+const key = dreamBase(user) + "vetos", day = new Date().toISOString().slice(0, 10);
+const c = (await dreamGetJson(env, key, null)) || {};
+const used = c.day === day ? c.n || 0 : 0;
+room = Math.min(room, DREAM_VETO_PER_DAY - used);
+if (room <= 0) return [];
+await env.QUESTS.put(key, JSON.stringify({ day, n: used + Math.min(room, vetoes.length) }));
+}
+const items = await dreamItems(env, "dream:vetolog");
+const added = [];
+for (const v of vetoes.slice(0, room)) {
+const line = v.head.replace(/\s+/g, " ").trim().slice(0, 400);
+if (line.length < 3) continue;
+let reason = String(v.reason || "").replace(/\s+/g, " ").trim().slice(0, 200);
+if (!full) {
+if (me) reason = reason.replace(new RegExp("\\b" + me.replace(/[^a-z0-9_-]/g, "") + "\\b", "gi"), "someone");
+if (DREAM_PRIVATE_WORDS.test(reason) || /["“]/.test(reason)) reason = "(reason withheld for privacy)";
+}
+const kind = DREAM_VETO_KINDS.find((k) => String(v.kind || "").toLowerCase().includes(k)) || "other";
+const e = { id: randomHex(6), at: Date.now(), line: full ? line : "", withheld: !full, reason: reason || "(no reason given)", kind, by: me, from, verdict: "", verdictAt: 0 };
+items.unshift(e);
+added.push(e);
+}
+if (added.length) await env.QUESTS.put("dream:vetolog", JSON.stringify({ items: items.slice(0, DREAM_VETO_MAX) }));
+return added;
+}
+// For Solo's prompt. full (owner chats, Solo's session): recent vetoes with
+// the owner's verdicts and the lines the owner said were fine. Otherwise
+// only how many of each kind the owner said were fine, no lines or reasons.
+function dreamVetoPrompt(env, items, full) {
+const owner = dreamOwner(env);
+const said = items.filter((v) => v.verdict === "said").slice(0, 10);
+if (!full) {
+if (!said.length) return "";
+const kinds = {};
+said.forEach((v) => (kinds[v.kind] = (kinds[v.kind] || 0) + 1));
+return "\n\n" + owner + " looked at things you held back and said these kinds were fine to say: " + Object.keys(kinds).map((k) => k + " (" + kinds[k] + ")").join(", ") + ". Hold back a little less on those.";
+}
+const line = (v) => (v.withheld ? "[line withheld for privacy, from someone's chat]" : "\"" + v.line + "\"") + " (" + v.kind + "; " + v.reason + ")";
+return (items.length ? "\n\nYour recent vetoes (things you chose not to say) and " + owner + "'s verdicts:\n" + items.slice(0, 8).map((v) => "- " + new Date(v.at).toISOString().slice(0, 10) + ": " + line(v) + ": " + (v.verdict === "said" ? "should have said it" : v.verdict === "right" ? "right call" : "no verdict yet")).join("\n") : "") +
+(said.length ? "\n\n" + owner + " said these held-back lines were fine to say:\n" + said.map((v) => "- " + line(v)).join("\n") : "");
 }
 
 // Solo's own session (approved request "a daily empty session with no human
@@ -3736,12 +3869,13 @@ return "Today is " + dreamPacific().day + " (Pacific).\n\nYour journal, newest f
 "\n\nShared notes in your notebook (shared on purpose by the person named):\n" + (facts.slice(-10).map((f) => "- " + f.text + " (from " + f.by + ", " + day(f.at) + (f.held ? ", on hold" : f.hidden ? ", hidden" : "") + (f.delivered ? ", delivered" : "") + ") [note " + f.id + "]").join("\n") || "(none)") +
 "\n\nWho has been around (last seen on the page):\n" + (Object.keys(online).sort((a, b) => online[b] - online[a]).slice(0, 15).map((n) => "- " + n + ": " + ago(online[n])).join("\n") || "(nobody lately)") +
 "\n\nMessages you already left people on your own:\n" + inboxes.map(([n, items]) => n + ": " + (items.length ? items.map((m) => "\n- " + day(m.at) + (m.read ? ", read" : ", not read yet") + ": " + m.text).join("") : "none yet")).join("\n") +
+dreamVetoPrompt(env, await dreamItems(env, "dream:vetolog"), true) +
 "\n\nWhat you know about " + owner + " (the owner; this session is also your time with them):\n" + ((ownerMem && ownerMem.text) || "(not much yet)");
 }
 async function dreamSoloSession(env, why) {
 if (!env.AI || !env.NEWS || !env.QUESTS) return { error: "no AI or KV" };
 const owner = dreamOwner(env);
-const tools = "\n\nYour tools for this session (at most " + DREAM_SESSION_ACTS + " actions): end your entry with a block exactly like this, one line per action, only when you mean it:\n<solo-tools>\nHOLD: <note id> | reason: <why it looks invented or ungrounded>\nRULE ADD: <a rule for yourself, under 200 characters> | reason: <why>\nRULE REMOVE: <rule id> | reason: <why>\nLESSON: <lesson id> | do: <flag, downgrade or archive> | reason: <why>\nSTUDY: <topic> | kind: <poetry or topic> | reason: <why>\nREQUEST: <title> | why: <why> | sketch: <how it might be built>\nMESSAGE: <" + dreamPenpals(env).join(" or ") + "> | <a short message for them>\n</solo-tools>\nRules are habits of craft and manner, never about privacy, sharing, safety, other people, memory, requests or code. Messages never carry one person's private things to another.";
+const tools = "\n\nYour tools for this session (at most " + DREAM_SESSION_ACTS + " actions): end your entry with a block exactly like this, one line per action, only when you mean it:\n<solo-tools>\nHOLD: <note id> | reason: <why it looks invented or ungrounded>\nRULE ADD: <a rule for yourself, under 200 characters> | reason: <why>\nRULE REMOVE: <rule id> | reason: <why>\nLESSON: <lesson id> | do: <flag, downgrade or archive> | reason: <why>\nSTUDY: <topic> | kind: <poetry or topic> | reason: <why>\nREQUEST: <title> | why: <why> | sketch: <how it might be built>\nMESSAGE: <" + dreamPenpals(env).join(" or ") + "> | <a short message for them>\nVETO: <a line you almost wrote and chose not to> | reason: <why> | kind: <guess, unkind, private, unverified or other>\n</solo-tools>\nRules are habits of craft and manner, never about privacy, sharing, safety, other people, memory, requests or code. Messages never carry one person's private things to another.";
 const out = await env.AI.run(DREAM_MODEL, {
 messages: [
 { role: "system", content: DREAM_SESSION_SYSTEM.replace(/\{owner\}/g, owner) + dreamSelfKnow(env) + tools },
@@ -3754,7 +3888,8 @@ const parsed = dreamToolsParse(dreamText(out));
 const answer = parsed.text.trim();
 if (answer.length < 200) return { error: "no entry" };
 const done = [];
-for (const a of parsed.acts.slice(0, DREAM_SESSION_ACTS)) {
+await dreamVetoAdd(env, null, parsed.acts.filter((a) => a.act === "VETO"), "session").catch(() => {});
+for (const a of parsed.acts.filter((x) => x.act !== "VETO").slice(0, DREAM_SESSION_ACTS)) {
 const r = await dreamToolRun(env, { name: "" }, a, false).catch(() => null);
 if (r) done.push(Object.assign({ id: randomHex(6), at: Date.now(), by: "", via: "session", undone: 0 }, r));
 }

@@ -564,6 +564,8 @@
       if (d.penpal) loadInbox(restore);
       if (owner) loadRequests();
       document.getElementById("dr-session").hidden = !owner;
+      document.getElementById("dr-veto-box").hidden = !owner;
+      if (owner) loadVetos();
       if (restore) loadSelflog();
       sizeThread();
       if (restore && !busy && !talk.length && d.last) {
@@ -622,6 +624,7 @@
       document.getElementById("dr-inbox-box").hidden = true;
       document.getElementById("dr-req-box").hidden = true;
       document.getElementById("dr-session").hidden = true;
+      document.getElementById("dr-veto-box").hidden = true;
       loadSelflog();
       convos = [];
       convosList.innerHTML = "";
@@ -766,6 +769,37 @@
             if (x[0]) body.status = x[0];
             getJson("/api/dream/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
               .then(loadRequests).catch(function (e) { say(e.message, true); });
+          });
+          row.appendChild(b);
+        });
+        li.appendChild(row);
+        list.appendChild(li);
+      });
+    }).catch(function () {});
+  }
+  // The veto log (owner only, /api/dream/vetolog): what Solo held back, and
+  // the owner's verdict on each, which Solo then sees.
+  function loadVetos() {
+    getJson("/api/dream/vetolog").then(function (d) {
+      var list = document.getElementById("dr-vetos");
+      list.innerHTML = "";
+      var items = d.items || [];
+      if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing held back yet."));
+      items.forEach(function (v) {
+        var li = el("li", "dr-req");
+        var head = el("span", "dr-fact");
+        head.appendChild(el("span", "dr-badge " + (v.verdict === "said" ? "doubtful" : v.verdict === "right" ? "solid" : "plausible"), v.verdict === "said" ? "should have said it" : v.verdict === "right" ? "right call" : v.kind));
+        head.appendChild(document.createTextNode(v.withheld ? "(line withheld for privacy) " : "\u201c" + v.line + "\u201d "));
+        head.appendChild(el("span", "dr-dim", v.reason + " · " + new Date(v.at).toLocaleDateString() + " · " + (v.from === "session" ? "Solo's session" : v.from === "owner" ? "your chat" : "a chat with " + v.by)));
+        li.appendChild(head);
+        var row = el("div", "dr-filter");
+        [["said", "You should have said it"], ["right", "Right call"]].forEach(function (x) {
+          if (v.verdict === x[0]) return;
+          var b = el("button", "dr-copy", x[1]);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            getJson("/api/dream/vetolog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: v.id, verdict: x[0] }) })
+              .then(function () { loadVetos(); loadSelflog(); }).catch(function (e) { say(e.message, true); });
           });
           row.appendChild(b);
         });
