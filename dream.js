@@ -1,36 +1,26 @@
-// Solo (dream.html). Step one posts the question to /api/dream
-// (mode "unfold") and shows the sparks it returns; step two posts the
-// question plus the sparks the visitor kept (mode "dream") and streams the
-// answer (server-sent events from Workers AI). Signed out, nothing is
-// saved. Signed in (the same accounts as Octane), the server keeps each
-// conversation and a short memory note under the account; the page restores
-// the newest conversation on load and passes its id back with each follow-up.
+// Solo (dream.html): one chat. The first message goes to /api/dream as
+// mode "dream" (Solo's full answer shape); every later one as mode "talk"
+// with the conversation so far. Replies stream back as server-sent events
+// from Workers AI. Signed out, nothing is saved. Signed in (the same accounts
+// as Octane), the server keeps each conversation and a short memory note
+// under the account; the page restores the newest conversation on load and
+// passes its id back with each message.
 (function () {
   "use strict";
   var form = document.getElementById("dr-form");
   var q = document.getElementById("dr-q");
   var go = document.getElementById("dr-go");
   var reset = document.getElementById("dr-new");
-  var sparksBox = document.getElementById("dr-sparks-box");
-  var sparksList = document.getElementById("dr-sparks");
-  var dreamBtn = document.getElementById("dr-dream");
-  var outBox = document.getElementById("dr-out-box");
-  var out = document.getElementById("dr-out");
   var status = document.getElementById("dr-status");
   var thread = document.getElementById("dr-thread");
-  var more = document.getElementById("dr-more");
-  var moreQ = document.getElementById("dr-more-q");
-  var moreGo = document.getElementById("dr-more-go");
   var save = document.getElementById("dr-save");
+  // Everything shown (for Save conversation), and the recent turns sent to Solo.
   var log = [];
-  // The conversation after a dream: the question, the dream, then follow-ups.
   var talk = [];
   var MAX_TALK = 16;
   // The saved conversation this page is showing (signed in only).
   var convo = "";
   var me = null;
-  var question = "";
-  var sparks = [];
   var busy = false;
 
   function el(tag, cls, text) {
@@ -180,8 +170,6 @@
   function setBusy(on) {
     busy = on;
     go.disabled = on;
-    dreamBtn.disabled = on;
-    moreGo.disabled = on;
     // The moon rocks and glows while Solo is thinking.
     document.querySelector(".dr").classList.toggle("thinking", on);
   }
@@ -197,39 +185,6 @@
         throw new Error(d.error || "Solo could not answer. Try again in a moment.");
       });
     });
-  }
-
-  function showSparks() {
-    sparksList.innerHTML = "";
-    // Tap a spark to drop it (tap again to bring it back).
-    sparks.forEach(function (s) {
-      var li = el("li", "dr-spark", s.text);
-      li.tabIndex = 0;
-      li.setAttribute("role", "button");
-      li.setAttribute("aria-pressed", "true");
-      function toggle() {
-        s.on = !s.on;
-        li.classList.toggle("off", !s.on);
-        li.setAttribute("aria-pressed", String(s.on));
-      }
-      li.addEventListener("click", toggle);
-      li.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
-      });
-      sparksList.appendChild(li);
-    });
-    sparksBox.hidden = false;
-  }
-
-  // Straight to the answer; Solo asks its own questions when it needs clarity.
-  function ask(text) {
-    text = text.trim();
-    if (!text || busy) return;
-    question = text;
-    sparks = [];
-    sparksBox.hidden = true;
-    reset.hidden = false;
-    dream();
   }
 
   function readStream(res, target) {
@@ -266,43 +221,9 @@
     return pump();
   }
 
-  function dream() {
-    if (busy || !question) return;
-    var kept = sparks.filter(function (s) { return s.on; }).map(function (s) { return { kind: s.kind, text: s.text }; });
-    setBusy(true);
-    outBox.hidden = false;
-    thread.innerHTML = "";
-    more.hidden = true;
-    talk = [];
-    log = [];
-    save.hidden = true;
-    render(out, "...");
-    say("Dreaming. Solo thinks before it writes, so big answers take a minute or two.");
-    post({ mode: "dream", question: question, sparks: kept })
-      .then(function (res) { convo = res.headers.get("X-Dream-Convo") || ""; return readStream(res, out); })
-      .then(function (full) {
-        full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
-        if (!full) throw new Error("Solo woke up with nothing. Try again.");
-        render(out, full);
-        talk = [{ role: "user", content: question }, { role: "assistant", content: full }];
-        log = talk.slice();
-        save.hidden = false;
-        thread.innerHTML = "";
-        more.hidden = false;
-        say("");
-        saved();
-      })
-      .catch(function (e) {
-        render(out, "");
-        outBox.hidden = true;
-        say(e.message, true);
-      })
-      .then(function () { setBusy(false); });
-  }
-
   function addTurn(role, text, quiet) {
     var li = el("li", "ak-msg " + (role === "user" ? "ak-user-msg" : "ak-herald-msg"));
-    var body = el("div", "ak-body");
+    var body = el("div", "ak-body dr-md");
     render(body, text);
     li.appendChild(body);
     thread.appendChild(li);
@@ -310,25 +231,32 @@
     return body;
   }
 
-  function followUp(text) {
+  // One box for everything: the first message gets Solo's full dream, the
+  // rest are conversation.
+  function send(text) {
     text = text.trim();
-    if (!text || busy || !talk.length) return;
+    if (!text || busy) return;
+    var first = !talk.length;
     addTurn("user", text);
     talk.push({ role: "user", content: text });
     talk = talk.slice(-MAX_TALK);
-    moreQ.value = "";
-    growMore();
+    q.value = "";
+    grow();
+    reset.hidden = false;
     setBusy(true);
-    say("Thinking...");
+    say(first ? "Dreaming. Solo thinks before it writes, so big answers take a minute or two." : "Thinking...");
     var body = addTurn("assistant", "...");
-    post({ mode: "talk", messages: talk, convo: convo })
+    // The dream mode takes a question up to 1200 characters; longer goes as talk.
+    var req = first && text.length <= 1200 ? { mode: "dream", question: text, sparks: [] } : { mode: "talk", messages: talk, convo: convo };
+    post(req)
       .then(function (res) { convo = res.headers.get("X-Dream-Convo") || convo; return readStream(res, body); })
       .then(function (full) {
         full = full.replace(/<\|eot_id\|>[\s\S]*$/, "").trim();
-        if (!full) throw new Error("Solo went quiet. Try again.");
+        if (!full) throw new Error(first ? "Solo woke up with nothing. Try again." : "Solo went quiet. Try again.");
         render(body, full);
         talk.push({ role: "assistant", content: full });
         log.push({ role: "user", content: text }, { role: "assistant", content: full });
+        save.hidden = false;
         say("");
         saved();
       })
@@ -340,27 +268,9 @@
       })
       .then(function () {
         setBusy(false);
-        moreQ.focus();
+        q.focus();
       });
   }
-
-  function growMore() {
-    moreQ.style.height = "auto";
-    moreQ.style.height = Math.min(moreQ.scrollHeight, 140) + "px";
-    moreQ.style.overflowY = moreQ.scrollHeight > 140 ? "auto" : "hidden";
-  }
-
-  more.addEventListener("submit", function (e) {
-    e.preventDefault();
-    followUp(moreQ.value);
-  });
-  moreQ.addEventListener("input", growMore);
-  moreQ.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      followUp(moreQ.value);
-    }
-  });
 
   // Grow the box with its text, up to a few lines.
   function grow() {
@@ -371,16 +281,15 @@
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    ask(q.value);
+    send(q.value);
   });
   q.addEventListener("input", grow);
   q.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      ask(q.value);
+      send(q.value);
     }
   });
-  dreamBtn.addEventListener("click", dream);
   save.addEventListener("click", function () {
     var md = "# Solo AI conversation\n" + new Date().toLocaleString() + "\n\n" + log.map(function (m) {
       return (m.role === "user" ? "## You\n\n" : "## Solo\n\n") + m.content;
@@ -392,14 +301,9 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
   function clearAll() {
-    question = "";
-    sparks = [];
     q.value = "";
     grow();
-    sparksBox.hidden = true;
-    outBox.hidden = true;
     thread.innerHTML = "";
-    more.hidden = true;
     talk = [];
     log = [];
     save.hidden = true;
@@ -414,22 +318,15 @@
     q.focus();
   });
 
-  // Show a saved conversation: the first question in the box, the first
-  // answer as the dream, the rest as the thread, ready to keep talking.
+  // Show a saved conversation in the chat, ready to keep talking.
   function showConvo(c) {
     var m = (c && Array.isArray(c.messages) ? c.messages : []).filter(function (x) { return x && typeof x.content === "string"; });
     if (m.length < 2 || m[m.length - 1].role !== "assistant") return;
     clearAll();
     convo = c.id;
-    question = m[0].content;
-    q.value = question;
-    grow();
-    outBox.hidden = false;
-    render(out, m[1].content);
-    m.slice(2).forEach(function (x) { addTurn(x.role, x.content, true); });
+    m.forEach(function (x) { addTurn(x.role, x.content, true); });
     talk = m.slice(-MAX_TALK);
     log = m.slice();
-    more.hidden = false;
     save.hidden = false;
     reset.hidden = false;
     markConvos();
@@ -466,9 +363,44 @@
     Array.prototype.forEach.call(convosList.children, function (li) { li.classList.toggle("on", li.dataset.id === convo); });
   }
 
-  function showMemory(text) {
-    memBox.textContent = text || "Nothing yet. Talk with Solo and it will remember who you are and what you're building.";
-    memClear.hidden = !text;
+  // What Solo remembers: the note, the lessons, facts this person shared with
+  // others (Delete) and facts others shared about them (Hide).
+  var sharedSeen = null;
+  function factList(list, items, label, empty) {
+    list.innerHTML = "";
+    if (!items.length) list.appendChild(el("li", "dr-hint", empty));
+    items.forEach(function (f) {
+      var li = el("li");
+      li.appendChild(el("span", "dr-fact", f.text + (label === "Hide" ? " (from " + f.by + ")" : "") + (f.hidden ? " (hidden)" : "")));
+      if (!f.hidden) {
+        var b = el("button", "dr-copy", label);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          getJson("/api/dream/shared?id=" + f.id, { method: "DELETE" }).then(function () { loadMine(false); }).catch(function (e) { say(e.message, true); });
+        });
+        li.appendChild(b);
+      }
+      list.appendChild(li);
+    });
+  }
+  function showMemory(d) {
+    d = d || {};
+    var shared = d.shared || [], about = d.aboutMe || [];
+    memBox.textContent = d.memory || "Nothing yet. Talk with Solo and it will remember who you are and what you're building.";
+    document.getElementById("dr-style-h").hidden = !d.style;
+    var style = document.getElementById("dr-style");
+    style.hidden = !d.style;
+    style.textContent = d.style || "";
+    factList(document.getElementById("dr-shared"), shared, "Delete", "Nothing shared. Tell Solo something like \"Katie's my girlfriend, say hi if she signs in\" and it will know her.");
+    document.getElementById("dr-about-box").hidden = !about.length;
+    factList(document.getElementById("dr-about"), about, "Hide", "");
+    memClear.hidden = !(d.memory || d.style || shared.length);
+    // Solo just saved something to the shared notebook: say so.
+    if (sharedSeen && shared.length) {
+      var fresh = shared.filter(function (f) { return sharedSeen.indexOf(f.id) < 0; });
+      if (fresh.length) say("Shared with others: " + fresh.map(function (f) { return f.text; }).join("; "));
+    }
+    sharedSeen = shared.map(function (f) { return f.id; });
   }
 
   function showConvos() {
@@ -504,7 +436,7 @@
       if (!me) return;
       convos = d.convos || [];
       showConvos();
-      showMemory(d.memory);
+      showMemory(d);
       if (restore && !busy && !talk.length && d.last) showConvo(d.last);
     }).catch(function () {});
   }
@@ -513,14 +445,16 @@
     if (busy) return;
     getJson("/api/dream/convos?id=" + id).then(function (d) {
       showConvo(d.convo);
-      outBox.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (thread.lastChild) thread.lastChild.scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function (e) { say(e.message, true); });
   }
 
-  // The server saves the turn and refreshes the memory note after the reply
-  // finishes; pick up the new list (and note) a little later.
+  // The server saves the turn and then updates Solo's memory (a few model
+  // calls) after the reply finishes; pick up the list and memory later.
   function saved() {
-    if (me) setTimeout(function () { loadMine(false); }, 4000);
+    if (!me) return;
+    setTimeout(function () { loadMine(false); }, 4000);
+    setTimeout(function () { if (me) loadMine(false); }, 15000);
   }
 
   document.getElementById("dr-acct-show").addEventListener("click", function (e) {
@@ -551,14 +485,15 @@
       convos = [];
       convosList.innerHTML = "";
       memBox.textContent = "";
+      sharedSeen = null;
       acctSay("");
       clearAll();
       showAcct();
     });
   });
   memClear.addEventListener("click", function () {
-    if (!confirm("Clear everything Solo remembers about you? Your saved conversations stay.")) return;
-    getJson("/api/dream/memory", { method: "DELETE" }).then(function () { showMemory(""); }).catch(function (e) { say(e.message, true); });
+    if (!confirm("Clear everything Solo learned about you (the note, how it talks with you, what it can recall from past conversations, and anything you shared with others)? Your saved conversations stay so you can reopen them.")) return;
+    getJson("/api/dream/memory", { method: "DELETE" }).then(function () { loadMine(false); }).catch(function (e) { say(e.message, true); });
   });
   loadMine(true);
   // Solo's own study journal (GET /api/dream/journal).
