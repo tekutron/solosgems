@@ -3974,7 +3974,6 @@ for (const e of mons.values()) {
 // NPC name tags: nearest first, and a tag that would sit on top of a nearer one hides
 // (no more "MoxJunkCarCourier" pileups); the hovered or tracked one always shows.
 const hudTop = (window.innerHeight - (document.getElementById("w-bar").offsetHeight || 66)) - (window.innerWidth <= 760 ? 150 : 0);
-stepPlaceTags(hudTop);
 const tagList = [];
 for (const e of npcs.values()) tagList.push([Math.hypot(e.obj.position.x - cam.x, e.obj.position.z - cam.z), e]);
 tagList.sort((u, v) => u[0] - v[0]);
@@ -3992,6 +3991,7 @@ if (bs && bs.y > hudTop - 30) e.bubble.style.display = "none";
 e.bubble.classList.toggle("out", real > e.bubbleUntil - 600);
 }
 }
+stepPlaceTags(hudTop, tagBoxes);
 $("#w-compass").style.transform = `rotate(${cam.yaw}rad)`;
 drawMini();
 if (hoverPt && real - lastHover > 80) {
@@ -4029,9 +4029,18 @@ labels.prepend(e);
 placeTags.push({ el: e, x, z, v: new THREE.Vector3(x, 9, z), far: 70, near: 9, big: true });
 }
 }
-function stepPlaceTags(hudTop) {
+// screen boxes a shop sign mustn't sit on: the minimap, the chat/tracker panel and NPC name tags
+let uiBoxT = 0, uiBoxes = [];
+window.addEventListener("resize", () => { for (const t of placeTags) t.w = 0; uiBoxT = 0; });
+function stepPlaceTags(hudTop, tagBoxes) {
 if (!MAP) return;
 if (!placeTags.length) initPlaceTags();
+const now = performance.now();
+if (now - uiBoxT > 500) { uiBoxT = now; uiBoxes = ["#w-mapbox", "#w-strip", "#w-track"].map((q) => { const n = document.querySelector(q); if (!n || n.hidden || !n.offsetWidth) return null; const r = n.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }).filter(Boolean); }
+const taken = [];
+const hits = (b) => uiBoxes.concat(taken).some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) || (tagBoxes || []).some((q) => b[0] < q[0] + q[2] / 2 && b[2] > q[0] - q[2] / 2 && b[1] < q[1] && b[3] > q[1] - 16);
+// nearest first, so the sign you're walking toward wins a pileup
+placeTags.sort((u, v) => Math.hypot(u.x - cam.x, u.z - cam.z) - Math.hypot(v.x - cam.x, v.z - cam.z));
 for (const t of placeTags) {
 const d = Math.hypot(t.x - cam.x, t.z - cam.z);
 if (d > t.far || d < t.near * 0.5) { t.el.style.display = "none"; continue; }
@@ -4040,11 +4049,20 @@ if (!s) continue;
 if (s.y > hudTop - 10 || s.y < 40) { t.el.style.display = "none"; continue; }
 // strongest at mid range; fades out far away and when it's right over your head
 const k = Math.min(1, (t.far - d) / (t.far * 0.35)) * Math.min(1, (d - t.near * 0.5) / (t.near * 0.8));
-t.el.style.opacity = (t.big ? 0.55 : 0.92) * Math.max(0, k);
+let clash = false;
+if (!t.big) {
+if (!t.w) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+const b = [s.x - t.w / 2, s.y - t.h, s.x + t.w / 2, s.y];
+clash = hits(b);
+if (!clash) taken.push(b);
+}
+t.el.style.opacity = clash ? 0 : (t.big ? 0.55 : 0.92) * Math.max(0, k);
 }
 }
 function stepEnt(e, now, t, real) {
-const k = e.t0 ? Math.min(1, (now - e.t0) / tickMs) : 1;
+// glide a touch longer than a tick, so a late packet doesn't freeze you mid-stride
+// (each update restarts from where you are, so the lag never builds up)
+const k = e.t0 ? Math.min(1, (now - e.t0) / (tickMs * 1.15)) : 1;
 if (e.way && k < 1) wayAt(e, k); else e.pos.lerpVectors(e.from, e.to, k);
 e.moving = k < 1 && e.from.distanceToSquared(e.to) > 0.001;
 e.obj.position.copy(e.pos);
@@ -6303,7 +6321,12 @@ $("#w-g-stats").innerHTML = chips.join("");
 const bt = $("#w-g-bott");
 const racks = GRID.items.filter((i) => isRackK(i.k));
 bt.className = "w-g-bott " + (c.bott ? "bad" : "good");
-bt.textContent = c.bott ? "⚠ Bottleneck: " + c.bott : `✓ ${c.online}/${racks.length} racks online. Better GPUs rent for more; train models in Phone > AI to serve them for more still.`;
+// a fan or switch that reaches no rack is the usual first-build mistake (the sprites
+// stand taller than their tiles, so a gap row is easy to miss): name it and its reach
+const stray = gStray()[0];
+const sd = stray && ECON.grid[stray.k];
+const strayTip = stray && racks.length ? ` · your ${sd.name || stray.k} is ${stray.dd} tiles from the nearest rack and reaches ${sd.range}${sd.range === 1 ? " (it has to touch it; diagonals count)" : ""}` : "";
+bt.textContent = c.bott ? "⚠ Bottleneck: " + c.bott + (/cool|network|switch/i.test(c.bott) ? strayTip : "") : `✓ ${c.online}/${racks.length} racks online. Better GPUs rent for more; train models in Phone > AI to serve them for more still.`;
 // info panel: selected placed item, or the palette item, or a hint
 const info = $("#w-g-info");
 info.textContent = "";
@@ -6407,6 +6430,20 @@ drawGarage(ts / 1000);
 requestAnimationFrame(gLoop);
 }
 const GPUFF = [];
+// placed coolers and switches that reach no rack, with how far the nearest one is
+function gStray() {
+if (!GRID) return [];
+const racks = GRID.items.filter((i) => isRackK(i.k) && !i.dead);
+if (!racks.length) return [];
+const out = [];
+for (const it of GRID.items) {
+const dd = ECON.grid[it.k];
+if (!dd || !dd.range || !(dd.cool || ["switch", "ib", "nvl"].includes(it.k))) continue;
+const near = Math.min(...racks.map((r) => Math.max(Math.abs(r.x - it.x), Math.abs(r.y - it.y))));
+if (near > dd.range) out.push({ k: it.k, x: it.x, y: it.y, dd: near, range: dd.range });
+}
+return out;
+}
 function drawGarage(t) {
 if (!GRID) return;
 const d = gDims(), c = GRID.calc, S = ECON.sim;
@@ -6510,6 +6547,8 @@ if (live) { X.strokeStyle = "#ffffff"; X.lineWidth = 1.2; X.setLineDash([2, 9]);
 X.fillStyle = col; X.fillRect(ax2 - 1.5, ay2 - 1.5, 3, 3); X.fillRect(bx2 - 1.5, by2 - 1.5, 3, 3);
 X.lineCap = "butt";
 }
+// out-of-reach coolers and switches show their reach, so you can see the gap
+for (const sv of gStray()) { X.strokeStyle = Math.sin(t * 5) > 0 ? "#ff3b5c" : "#7a1a2c"; X.setLineDash([2, 2]); X.strokeRect(PADX + (sv.x - sv.range) * CW + 0.5, TOPY + (sv.y - sv.range) * CD + 0.5, (sv.range * 2 + 1) * CW - 1, (sv.range * 2 + 1) * CD - 1); X.setLineDash([]); }
 if (hv && GS.sel && !gItemAt(hv[0], hv[1])) { X.globalAlpha = 0.5 + Math.sin(t * 8) * 0.15; gDrawItem({ k: GS.sel, x: hv[0], y: hv[1], id: -1 }, t, c); X.globalAlpha = 1; }
 if (GS.item != null) { const it = GRID.items.find((i) => i.id === GS.item); if (it) { X.strokeStyle = "#ff2ec4"; X.lineWidth = 1; X.strokeRect(PADX + it.x * CW + 0.5, TOPY + it.y * CD + 0.5, CW - 2, CD - 2); } }
 // puffs and sparks
@@ -7020,7 +7059,10 @@ else if (tg === "buyer" && me) {
 let bd = 1e9;
 for (const [id, w] of Object.entries(WANTS)) { const e = npcs.get(id); if (!e) continue; const have = b.stash[w[0]] && b.stash[w[0]].n > 0; const d = Math.hypot(e.obj.position.x - me.pos.x, e.obj.position.z - me.pos.z) + (have ? 0 : 1000); if (d < bd) { bd = d; bid = id; x = Math.floor(e.obj.position.x); y = Math.floor(e.obj.position.z); } }
 }
-return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${T.goal}`, side: false, npc: tg.startsWith("npc:") ? tg.slice(4) : bid, obj: oid, phone: !tg && /Phone/.test(T.goal) ? "ai" : "", sub: /contract/i.test(T.goal) ? "jobs" : /train/i.test(T.goal) ? "lab" : "" };
+// a run already going: say so (and how far along), not "train your first model" again
+const tl = b.lab, tm = tl && tl.cur && /train/i.test(T.goal) && ECON.lab ? ECON.lab.models.find((q) => q.id === tl.cur) : null;
+const tx = tm ? (tl.spike ? "⚠ Loss spike! Tap to roll back" : tl.call ? `⚖️ ${tl.call.title}: your call (tap)` : `Training ${tm.name}: ${Math.round((tl.frac || 0) * 100)}% (watch the loss on your phone)`) : T.goal;
+return { x, y, text: `${b.tut + 1}/${ECON.tutorial.length}: ${tx}`, side: false, npc: tg.startsWith("npc:") ? tg.slice(4) : bid, obj: oid, phone: !tg && /Phone/.test(T.goal) ? "ai" : "", sub: /contract/i.test(T.goal) ? "jobs" : /train/i.test(T.goal) ? "lab" : "" };
 }
 // After the tutorial the AI is the main goal, so the Lab outranks side errands (tap an order in
 // the phone to track it instead). Errands still show when the Lab has nothing to say.
@@ -7035,7 +7077,7 @@ return { x: null, text: `New Game+ ★${b.legacy.n}: train the Perceptron again,
 }
 if (lab && LM && (lab.got || []).length) {
 if (lab.cur) { const m = LM.find((x) => x.id === lab.cur); if (m) return { x: null, text: lab.why ? `${m.name} paused: ${lab.why}` : `${lab.ft ? "Fine-tuning" : "Training"} ${m.name}${lab.rl && lab.rl.pair ? "" : ` (${m.year})`}: ${Math.round((lab.frac || 0) * 100)}%${lab.rl && lab.rl.pair ? ` · 🏷️ judge ${lab.rl.left}` : ""}`, side: false, phone: "ai", sub: "lab" }; }
-if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract: ${t.title} ${Math.round((lab.job.frac || 0) * 100)}%`, side: false, phone: "ai", sub: "jobs" }; }
+if (lab.job) { const t = labJob(lab.job.tpl); if (t) return { x: null, text: lab.job.why ? `Contract paused: ${lab.job.why}` : `Contract ${Math.round((lab.job.frac || 0) * 100)}%: ${t.title}`, side: false, phone: "ai", sub: "jobs" }; }
 const ready = (lab.offers || []).filter((o) => !o.why);
 const nx = LM.find((m) => !(lab.got || []).includes(m.id));
 // the next model is the goal; contracts are how you pay for it. A trainable model or the warehouse
@@ -7066,7 +7108,7 @@ e.stopPropagation();
 const ob = objective();
 if (!ob || !connected) return;
 activity();
-if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); requestAnimationFrame(() => { const nx = ".w-lab-m.next:not(.w-job)"; const t = ob.sub === "lab" && (document.querySelector(".w-lab-run:not(.w-job-run) .w-call") || document.querySelector(".w-lab-run.spiked button") || document.querySelector(".w-lab-run:not(.w-job-run)") || (/recipe/i.test(ob.text) && document.querySelector(`${nx} .w-recipe`)) || (/^Next: get /.test(ob.text) && document.querySelector(`${nx} .w-lab-data`)) || [...document.querySelectorAll(`${nx} button`)].find((x) => /^Train/.test(x.textContent)) || document.querySelector(nx)); if (t) t.scrollIntoView({ block: t.classList.contains("w-lab-m") ? "start" : "center" }); }); return; } // what the tracker named is in view, not wherever you'd scrolled
+if (ob.phone) { phTab = ob.phone; if (ob.sub) aiTab = ob.sub; if (activeTab !== "phone") setTab("phone"); else renderPhone(); requestAnimationFrame(() => { const nx = ".w-lab-m.next:not(.w-job)"; const t = ob.sub === "lab" && (document.querySelector(".w-lab-run:not(.w-job-run) .w-call") || document.querySelector(".w-lab-run.spiked button") || document.querySelector(".w-lab-run:not(.w-job-run)") || (/recipe/i.test(ob.text) && document.querySelector(`${nx} .w-recipe`)) || (/^Next: get /.test(ob.text) && document.querySelector(`${nx} .w-lab-data`)) || [...document.querySelectorAll(`${nx} button`)].find((x) => /^Train/.test(x.textContent)) || document.querySelector(nx)) || (ob.sub === "jobs" && (document.querySelector(".w-job-run") || document.querySelector(".w-job.next .w-job-modes") || document.querySelector(".w-job.next"))); if (t) t.scrollIntoView({ block: t.classList.contains("w-lab-m") ? "start" : "center" }); }); return; } // what the tracker named is in view, not wherever you'd scrolled
 if (ob.npc && npcs.get(ob.npc)) { const e2 = npcs.get(ob.npc); send({ t: "act", k: "npc", id: ob.npc }); showMarker(Math.floor(e2.obj.position.x), Math.floor(e2.obj.position.z), true); return; }
 if (ob.chase) { chaseAuto = true; chaseSent = ob.obj || ob.wpKey || ""; }
 if (ob.obj) { send({ t: "act", k: "obj", id: ob.obj }); showMarker(ob.x, ob.y, true); return; }
@@ -7235,7 +7277,17 @@ let dx = fx * f + rx * s, dz = fz * f + rz * s;
 const L = Math.hypot(dx, dz);
 dx /= L; dz /= L;
 const ahead = me.info.veh ? 14 : 9; // far enough ahead that you never arrive and stop between updates
-const [tx, ty] = aimRay(me, dx, dz, ahead);
+let [tx, ty] = aimRay(me, dx, dz, ahead);
+// walking into a wall at an angle slides along it instead of stopping dead
+if (Math.max(Math.abs(tx - me.tx), Math.abs(ty - me.ty)) < 2) {
+let best = Math.max(Math.abs(tx - me.tx), Math.abs(ty - me.ty));
+for (const [ax, az, w] of [[Math.sign(dx), 0, Math.abs(dx)], [0, Math.sign(dz), Math.abs(dz)]]) {
+if (w < 0.3) continue;
+const [sx, sy] = aimRay(me, ax, az, ahead);
+const L = Math.max(Math.abs(sx - me.tx), Math.abs(sy - me.ty));
+if (L > best) { best = L; tx = sx; ty = sy; }
+}
+}
 const key = tx + "," + ty;
 if (key !== lastWalkKey || real - lastWalk > 250) {
 if (key === me.tx + "," + me.ty) return;

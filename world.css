@@ -27,7 +27,7 @@ button, input { font: inherit; }
 .glass { background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
 /* name tags, bubbles, hitsplats */
-.w-place { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; pointer-events: none; will-change: transform, opacity; padding: 4px 10px 5px; border-radius: 9px; background: rgba(10, 6, 24, .45); border: 1px solid rgba(46, 230, 255, .35); box-shadow: 0 0 14px rgba(46, 230, 255, .18), inset 0 0 10px rgba(255, 62, 200, .08); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.w-place { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; pointer-events: none; will-change: transform, opacity; transition: opacity .25s; padding: 4px 10px 5px; border-radius: 9px; background: rgba(10, 6, 24, .45); border: 1px solid rgba(46, 230, 255, .35); box-shadow: 0 0 14px rgba(46, 230, 255, .18), inset 0 0 10px rgba(255, 62, 200, .08); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
 .w-place b { font: 400 17px/1 Bangers, Impact, sans-serif; letter-spacing: 1.2px; color: #eafcff; text-shadow: 0 0 8px rgba(46, 230, 255, .9), 1px 1px 0 #000; text-transform: uppercase; }
 .w-place i { font-style: normal; margin-right: 5px; }
 .w-place small { font: 600 10px/1.1 Inter, system-ui, sans-serif; color: #ffd6f4; opacity: .85; letter-spacing: .3px; }
