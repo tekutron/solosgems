@@ -423,7 +423,7 @@ return nearestTex(c, true);
 // behind your garage: "I ♥ KATIE" in thin turquoise neon. Quiet on purpose.
 function buildKatieSign() {
 const cx = MAP.w / 2, cz = MAP.h / 2;
-const hx = -11, hz = 38; // the ridge's middle, off the map
+const hx = -15, hz = 40; // the ridge's middle, off the map
 const out = Math.atan2(hz - cz, hx - cx), tx = -Math.sin(out), tz = Math.cos(out); // tangent along the ridge
 const ridgeMat = new THREE.MeshBasicMaterial({ color: 0x150b26 });
 [[-22, 9, 9], [-11, 11, 12], [0, 12, 14], [11, 11, 12], [22, 9, 10], [-32, 7, 7], [32, 8, 8]].forEach(([o, r, h]) => {
@@ -454,8 +454,9 @@ const tex = new THREE.CanvasTexture(c);
 // repaint once the comic font has loaded
 if (document.fonts) document.fonts.load("150px Bangers").then(() => { draw(); tex.needsUpdate = true; }).catch(() => {});
 const sign = new THREE.Mesh(new THREE.PlaneGeometry(30, 30 * H / W), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.72, depthWrite: false, fog: false, side: THREE.DoubleSide }));
-sign.position.set(-4, 6, 37);
-sign.lookAt(cx, 4, cz);
+sign.position.set(-8, 3, 39);
+sign.scale.setScalar(1.15);
+sign.lookAt(cx, 2, cz);
 sign.rotateX(-0.18); // leaning back into the hillside
 sign.renderOrder = 2;
 scene.add(sign);
