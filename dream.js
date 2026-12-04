@@ -383,6 +383,32 @@
       list.appendChild(li);
     });
   }
+  // How you've influenced Solo: the general lessons from their chats, and the
+  // switch for learning from them.
+  var learnBox = document.getElementById("dr-learn");
+  function showInfluence(d) {
+    learnBox.checked = d.learn !== false;
+    var list = document.getElementById("dr-influence");
+    list.innerHTML = "";
+    var items = d.influence || [];
+    if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing yet. When a chat teaches Solo something general, it shows up here."));
+    items.forEach(function (l) {
+      var li = el("li");
+      li.appendChild(el("span", "dr-fact", l.text + " (" + new Date(l.at).toLocaleDateString() + ", used " + l.used + (l.used === 1 ? " time" : " times") + (l.others ? ", others taught it too" : "") + ")"));
+      var b = el("button", "dr-copy", "Delete");
+      b.type = "button";
+      b.addEventListener("click", function () {
+        getJson("/api/dream/growth?id=" + l.id, { method: "DELETE" }).then(function () { loadMine(false); loadGrown(); }).catch(function (e) { say(e.message, true); });
+      });
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+  }
+  learnBox.addEventListener("change", function () {
+    getJson("/api/dream/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ learn: learnBox.checked }) })
+      .catch(function (e) { learnBox.checked = !learnBox.checked; say(e.message, true); });
+  });
+
   function showMemory(d) {
     d = d || {};
     var shared = d.shared || [], about = d.aboutMe || [];
@@ -437,6 +463,7 @@
       convos = d.convos || [];
       showConvos();
       showMemory(d);
+      showInfluence(d);
       if (restore && !busy && !talk.length && d.last) showConvo(d.last);
     }).catch(function () {});
   }
@@ -530,5 +557,22 @@
     }).catch(function () { study.textContent = "Study something now"; }).then(function () { study.disabled = false; });
   });
   loadJournal();
+  // What Solo has learned from people (GET /api/dream/growth): no names.
+  function loadGrown() {
+    getJson("/api/dream/growth").then(function (d) {
+      var list = document.getElementById("dr-grown");
+      list.innerHTML = "";
+      var seen = {};
+      var items = (d.strongest || []).concat(d.recent || []).filter(function (l) { return !seen[l.text] && (seen[l.text] = true); }).slice(0, 12);
+      if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing yet. Solo starts learning as people chat."));
+      items.forEach(function (l) {
+        var li = el("li", null, l.text + " ");
+        li.appendChild(el("span", "dr-dim", "(" + (l.topic || "general") + ", used " + l.used + ")"));
+        list.appendChild(li);
+      });
+      if (d.count) document.getElementById("dr-grown-count").textContent = "Solo has learned " + d.count + " general ideas from conversations and uses them with everyone. No names, nothing personal.";
+    }).catch(function () {});
+  }
+  loadGrown();
   grow();
 })();

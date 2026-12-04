@@ -124,7 +124,7 @@ return new Response("Method not allowed", { status: 405 });
 if (url.pathname === "/api/dream/journal") {
 return handleDreamJournal(request, env);
 }
-if (url.pathname === "/api/dream/convos" || url.pathname === "/api/dream/memory" || url.pathname === "/api/dream/shared") {
+if (/^\/api\/dream\/(convos|memory|shared|growth|prefs)$/.test(url.pathname)) {
 return handleDreamMemory(request, env, url.pathname.slice("/api/dream/".length));
 }
 if (url.pathname === "/api/dream") {
@@ -2239,7 +2239,9 @@ const dice = Array.from(crypto.getRandomValues(new Uint32Array(60)), (n) => (n %
 const user = env.QUESTS ? await currentUser(request, env) : null;
 const recall = user ? await dreamRecall(env, user, convo, mode === "talk" ? talk[talk.length - 1].content : question) : null;
 if (recall && recall.recent && recall.recent.length) talk = recall.recent.concat([talk[talk.length - 1]]);
-const remember = dreamMemoryPrompt(user, recall);
+// Solo's growth: lessons learned from everyone's signed-in chats, for everyone.
+const grown = await dreamGrowthPrompt(env, ctx, mode === "talk" ? talk[talk.length - 1].content : question);
+const remember = dreamMemoryPrompt(user, recall) + grown;
 const reply = (stream) => {
 const headers = { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" };
 if (user && ctx) {
@@ -2466,6 +2468,7 @@ const [sum, early] = await Promise.all([
 dreamRemember(env, user, c.sum || "", said.content, reply).catch(() => ""),
 w > (c.earlyUpTo || 0) ? dreamFoldEarly(c.early || "", c.messages.slice(Math.max(c.earlyUpTo || 0, w - 40), w), env).catch(() => "") : "",
 dreamLessons(env, user, c.messages.slice(-6)).catch(() => {}),
+dreamGrow(env, user, c.messages.slice(-4)).catch(() => {}),
 dreamFile(env, user, id, at, said.content, reply).catch(() => {}),
 ]);
 if (!(await env.QUESTS.get(base + "c:" + id))) return;
@@ -2565,6 +2568,102 @@ if (!f.hidden && f.by !== me && !pick.some((p) => p.f === f) && pick.filter((p) 
 }
 return pick.slice(0, DREAM_SHARED_SHOWN);
 }
+// Solo's growth: one store for everyone, "dream:growth" ({lessons: [{id,
+// text, topic, src, at, str}]}), of general, impersonal lessons Solo picks up
+// in signed-in chats (a poem technique, a better explanation, a corrected
+// fact), never anything about the person. src (the usernames it came from)
+// is private and only used for "How you've influenced Solo". How often each
+// was used lives apart in "dream:growth:used" ({id: n}) so counting never
+// races with learning. Every reply, signed in or not, gets the closest few.
+// People can turn learning off ("dream:<name>:prefs" {learn: false}).
+const DREAM_GROWTH_MAX = 300;
+const DREAM_GROWTH_SHOWN = 6;
+const DREAM_GROW_EVERY = 2;
+const DREAM_GROW_SYSTEM = "You help Solo, an AI dreamer and builder, grow from its conversations. From the latest messages, extract 0 to 2 general, impersonal lessons that would make Solo better for anyone: a creative technique, a better way to explain something, a correction of a fact Solo got wrong, an idea worth building on, or a taste or style discovery. Only the idea, never the person: no names or usernames, no relationships, health, money, places, events of their life, secrets, quotes of their words, or anything that could identify them or was said in confidence. A lesson must make sense to a stranger and be worth knowing next time. When unsure, or when the exchange is ordinary, output NONE. If a lesson is the same idea as one of the existing lessons listed, output SAME: <its id> instead of repeating it. Output only lines like these:\nLESSON: <one sentence, under 200 characters> | topic: <one or two lowercase words>\nSAME: <id>\nor the single word NONE.";
+async function dreamGrowthAll(env) {
+const g = await dreamGetJson(env, "dream:growth", null);
+return g && Array.isArray(g.lessons) ? g.lessons : [];
+}
+function dreamGrowthPick(lessons, text, max) {
+const words = new Set(dreamWords(text));
+const scored = lessons.map((l) => ({ l, s: dreamWords(l.text + " " + (l.topic || "")).filter((w) => words.has(w)).length })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || (b.l.str || 1) - (a.l.str || 1));
+const pick = scored.slice(0, max).map((x) => x.l);
+// Always a couple of the strongest, so the growth shows even off topic.
+for (const l of lessons.slice().sort((a, b) => (b.str || 1) - (a.str || 1) || b.at - a.at)) {
+if (pick.length >= Math.min(max, Math.max(2, scored.length))) break;
+if (!pick.includes(l)) pick.push(l);
+}
+return pick;
+}
+async function dreamGrowthPrompt(env, ctx, text) {
+if (!env.QUESTS) return "";
+const lessons = await dreamGrowthAll(env);
+if (!lessons.length) return "";
+const pick = dreamGrowthPick(lessons, text, DREAM_GROWTH_SHOWN);
+if (!pick.length) return "";
+if (ctx) ctx.waitUntil((async () => {
+const used = (await dreamGetJson(env, "dream:growth:used", null)) || {};
+pick.forEach((l) => (used[l.id] = (used[l.id] || 0) + 1));
+await env.QUESTS.put("dream:growth:used", JSON.stringify(used));
+})().catch(() => {}));
+return "\n\nWhat you've learned from talking with people (general lessons from your conversations on Solos Gems; use them where they fit, ignore them where they don't; you can mention that something you learned from talking with people shaped an answer, but never who it came from):\n" + pick.map((l) => "- " + l.text).join("\n");
+}
+// Every few signed-in exchanges (if they allow it), BIG_MODEL may add a
+// lesson or strengthen an existing one.
+async function dreamGrow(env, user, recent) {
+const key = dreamBase(user) + "prefs";
+const prefs = (await dreamGetJson(env, key, null)) || {};
+if (prefs.learn === false) return;
+prefs.g = (prefs.g || 0) + 1;
+await env.QUESTS.put(key, JSON.stringify(prefs));
+if (prefs.g % DREAM_GROW_EVERY !== 1) return;
+const chat = recent.map((m) => (m.role === "user" ? "Them: " + m.content.slice(0, 1500) : "Solo: " + m.content.slice(0, 2000))).join("\n\n");
+const near = dreamGrowthPick(await dreamGrowthAll(env), chat, 30);
+const raw = await dreamAsk(env, DREAM_GROW_SYSTEM, "Existing lessons:\n" + (near.map((l) => l.id + ": " + l.text).join("\n") || "(none yet)") + "\n\nLatest messages:\n" + chat, 400);
+const me = user.name.toLowerCase();
+const adds = [], same = [];
+for (const line of raw.split("\n").slice(0, 6)) {
+const sm = line.match(/^\s*\**SAME\**:?\**\s*([a-f0-9]{12})\b/i);
+if (sm) { same.push(sm[1].toLowerCase()); continue; }
+const lm = line.match(/^\s*\**LESSON\**:?\**\s*(.+)$/i);
+if (!lm) continue;
+const [t, topic] = lm[1].split("|").map((x) => x.trim());
+const text = (t || "").replace(/^["']|["']$/g, "").slice(0, 200);
+// A last check that nothing personal slipped in.
+if (text.length < 15 || text.toLowerCase().includes(me) || /@|https?:|\d{4,}|\b(my|i'm|i am|his|her|girlfriend|boyfriend|wife|husband)\b/i.test(text)) continue;
+adds.push({ text, topic: (topic || "").replace(/^topic:\s*/i, "").toLowerCase().replace(/[^a-z -]/g, "").trim().slice(0, 24) || "general" });
+}
+if (!adds.length && !same.length) return;
+let lessons = await dreamGrowthAll(env);
+for (const id of same.slice(0, 2)) {
+const l = lessons.find((x) => x.id === id);
+if (!l) continue;
+l.str = (l.str || 1) + 1;
+if (!l.src.includes(me)) l.src.push(me);
+}
+for (const a of adds.slice(0, 2)) {
+if (lessons.some((l) => l.text.toLowerCase() === a.text.toLowerCase())) continue;
+lessons.push({ id: randomHex(6), text: a.text, topic: a.topic, src: [me], at: Date.now(), str: 1 });
+}
+// Over the cap, the weakest go first, the oldest among them.
+if (lessons.length > DREAM_GROWTH_MAX) lessons = lessons.slice().sort((a, b) => (b.str || 1) - (a.str || 1) || b.at - a.at).slice(0, DREAM_GROWTH_MAX).sort((a, b) => a.at - b.at);
+await env.QUESTS.put("dream:growth", JSON.stringify({ lessons }));
+}
+// Takes a person out of the lessons they fed: a lesson only they fed goes.
+async function dreamUngrow(env, name, id) {
+const me = name.toLowerCase();
+const lessons = await dreamGrowthAll(env);
+const keep = [];
+let hit = false;
+for (const l of lessons) {
+if ((id && l.id !== id) || !l.src.includes(me)) { keep.push(l); continue; }
+hit = true;
+l.src = l.src.filter((x) => x !== me);
+if (l.src.length) keep.push(l);
+}
+if (hit) await env.QUESTS.put("dream:growth", JSON.stringify({ lessons: keep }));
+return hit;
+}
 // GET /api/dream/convos: who is signed in, the note and lessons, the
 // conversation list and the newest conversation in full; ?id= returns one.
 // DELETE /api/dream/convos?id= forgets one conversation (and its recall);
@@ -2577,6 +2676,13 @@ const url = new URL(request.url);
 const origin = request.headers.get("Origin");
 if (request.method !== "GET" && origin && origin !== url.origin) return json({ error: "Bad origin" }, 403);
 const user = await currentUser(request, env);
+// GET /api/dream/growth (anyone): what Solo has learned from people, no names.
+if (action === "growth" && request.method === "GET") {
+const lessons = await dreamGrowthAll(env);
+const used = (await dreamGetJson(env, "dream:growth:used", null)) || {};
+const pub = (l) => ({ text: l.text, topic: l.topic, at: l.at, used: used[l.id] || 0 });
+return json({ count: lessons.length, recent: lessons.slice(-8).reverse().map(pub), strongest: lessons.slice().sort((a, b) => (b.str || 1) - (a.str || 1) || (used[b.id] || 0) - (used[a.id] || 0)).slice(0, 8).map(pub) });
+}
 if (!user) return request.method === "GET" ? json({ user: null }) : json({ error: "Sign in first." }, 401);
 const base = dreamBase(user);
 const id = url.searchParams.get("id") || "";
@@ -2592,7 +2698,9 @@ const [mem, style, last] = await Promise.all([dreamGetJson(env, base + "mem", nu
 const me = user.name.toLowerCase();
 const facts = await dreamShared(env);
 const shown = (f) => ({ id: f.id, text: f.text, by: f.byName || f.by, at: f.at, hidden: !!f.hidden });
-return json({ user: user.name, memory: (mem && mem.text) || "", style: (style && style.text) || "", shared: facts.filter((f) => f.by === me).map(shown), aboutMe: facts.filter((f) => f.by !== me && (f.user === me || (f.about || []).includes(me))).map(shown), convos: list, last });
+const [lessons, used, prefs] = await Promise.all([dreamGrowthAll(env), dreamGetJson(env, "dream:growth:used", null), dreamGetJson(env, base + "prefs", null)]);
+const influence = lessons.filter((l) => l.src.includes(me)).reverse().map((l) => ({ id: l.id, text: l.text, topic: l.topic, at: l.at, used: (used && used[l.id]) || 0, others: l.src.length > 1 }));
+return json({ user: user.name, learn: !(prefs && prefs.learn === false), influence, memory: (mem && mem.text) || "", style: (style && style.text) || "", shared: facts.filter((f) => f.by === me).map(shown), aboutMe: facts.filter((f) => f.by !== me && (f.user === me || (f.about || []).includes(me))).map(shown), convos: list, last });
 }
 if (action === "convos" && request.method === "DELETE" && id) {
 await env.QUESTS.delete(base + "c:" + id);
@@ -2600,6 +2708,21 @@ await env.QUESTS.put(base + "list", JSON.stringify(list.filter((x) => x && x.id 
 const vecs = await dreamGetJson(env, base + "vecs", null);
 if (vecs && Array.isArray(vecs.items)) await env.QUESTS.put(base + "vecs", JSON.stringify({ items: vecs.items.filter((x) => x.c !== id) }));
 return json({ ok: true });
+}
+// DELETE /api/dream/growth?id=: takes them out of a lesson (it goes if only they fed it).
+if (action === "growth" && request.method === "DELETE" && id) {
+return (await dreamUngrow(env, user.name, id)) ? json({ ok: true }) : json({ error: "Not found" }, 404);
+}
+// POST /api/dream/prefs {learn}: "Let Solo learn from my chats".
+if (action === "prefs" && request.method === "POST") {
+let learn = true;
+try {
+learn = (await request.json()).learn !== false;
+} catch (err) {}
+const prefs = (await dreamGetJson(env, base + "prefs", null)) || {};
+prefs.learn = learn;
+await env.QUESTS.put(base + "prefs", JSON.stringify(prefs));
+return json({ ok: true, learn });
 }
 // DELETE /api/dream/shared?id=: removes a fact they shared, or hides one about them.
 if (action === "shared" && request.method === "DELETE" && id) {
@@ -2628,9 +2751,10 @@ if (keep.length !== facts.length) await env.QUESTS.put("dream:shared", JSON.stri
 // Deleting an account takes Solo's memory, conversations and shared facts with it.
 async function dreamForget(env, name) {
 await dreamUnshare(env, name);
+await dreamUngrow(env, name, "");
 const base = "dream:" + name.toLowerCase() + ":";
 const list = await dreamGetJson(env, base + "list", []);
-await Promise.all((Array.isArray(list) ? list : []).map((x) => env.QUESTS.delete(base + "c:" + x.id)).concat(["list", "mem", "style", "vecs"].map((k) => env.QUESTS.delete(base + k))));
+await Promise.all((Array.isArray(list) ? list : []).map((x) => env.QUESTS.delete(base + "c:" + x.id)).concat(["list", "mem", "style", "vecs", "prefs"].map((k) => env.QUESTS.delete(base + k))));
 }
 
 // Herald quests (home.html, quest.js): the Herald as a Dungeon Master. The
