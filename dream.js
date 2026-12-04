@@ -386,6 +386,15 @@
   // How you've influenced Solo: the general lessons from their chats, and the
   // switch for learning from them.
   var learnBox = document.getElementById("dr-learn");
+  // A verdict badge: solid, plausible, doubtful or wrong, with the reason as a tooltip.
+  function badge(l) {
+    var b = el("span", "dr-badge " + (l.v || "plausible"), l.v || "plausible");
+    if (l.n) b.title = l.n;
+    return b;
+  }
+  function studyLine(x) {
+    return x.topic + (x.done ? " (studied " + new Date(x.done).toLocaleDateString() + (x.title ? ": " + x.title : "") + ")" : " (on the list since " + new Date(x.at).toLocaleDateString() + ")");
+  }
   function showInfluence(d) {
     learnBox.checked = d.learn !== false;
     var list = document.getElementById("dr-influence");
@@ -394,7 +403,11 @@
     if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing yet. When a chat teaches Solo something general, it shows up here."));
     items.forEach(function (l) {
       var li = el("li");
-      li.appendChild(el("span", "dr-fact", l.text + " (" + new Date(l.at).toLocaleDateString() + ", used " + l.used + (l.used === 1 ? " time" : " times") + (l.others ? ", others taught it too" : "") + ")"));
+      var span = el("span", "dr-fact");
+      span.appendChild(badge(l));
+      li.appendChild(span);
+      span.appendChild(document.createTextNode(l.text + " (" + new Date(l.at).toLocaleDateString() + ", used " + l.used + (l.used === 1 ? " time" : " times") + (l.others ? ", others taught it too" : "") + ")"));
+      if (l.n) span.appendChild(el("span", "dr-dim", " " + l.n));
       var b = el("button", "dr-copy", "Delete");
       b.type = "button";
       b.addEventListener("click", function () {
@@ -403,6 +416,13 @@
       li.appendChild(b);
       list.appendChild(li);
     });
+  }
+  function showStudying(d) {
+    var list = document.getElementById("dr-studying");
+    list.innerHTML = "";
+    var items = d.studying || [];
+    if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing yet."));
+    items.forEach(function (x) { list.appendChild(el("li", null, studyLine(x))); });
   }
   learnBox.addEventListener("change", function () {
     getJson("/api/dream/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ learn: learnBox.checked }) })
@@ -464,6 +484,7 @@
       showConvos();
       showMemory(d);
       showInfluence(d);
+      showStudying(d);
       if (restore && !busy && !talk.length && d.last) showConvo(d.last);
     }).catch(function () {});
   }
@@ -558,21 +579,36 @@
   });
   loadJournal();
   // What Solo has learned from people (GET /api/dream/growth): no names.
+  var grownV = "";
   function loadGrown() {
-    getJson("/api/dream/growth").then(function (d) {
+    getJson("/api/dream/growth" + (grownV ? "?v=" + grownV : "")).then(function (d) {
       var list = document.getElementById("dr-grown");
       list.innerHTML = "";
       var seen = {};
-      var items = (d.strongest || []).concat(d.recent || []).filter(function (l) { return !seen[l.text] && (seen[l.text] = true); }).slice(0, 12);
-      if (!items.length) list.appendChild(el("li", "dr-hint", "Nothing yet. Solo starts learning as people chat."));
+      var items = (d.strongest || []).concat(d.recent || []).filter(function (l) { return !seen[l.text] && (seen[l.text] = true); }).slice(0, 16);
+      if (!items.length) list.appendChild(el("li", "dr-hint", grownV ? "Nothing with that verdict yet." : "Nothing yet. Solo starts learning as people chat."));
       items.forEach(function (l) {
-        var li = el("li", null, l.text + " ");
-        li.appendChild(el("span", "dr-dim", "(" + (l.topic || "general") + ", used " + l.used + ")"));
+        var li = el("li");
+        li.appendChild(badge(l));
+        li.appendChild(document.createTextNode(l.text + " "));
+        li.appendChild(el("span", "dr-dim", "(" + (l.n ? l.n + "; " : "") + (l.topic || "general") + ", used " + l.used + ")"));
         list.appendChild(li);
       });
-      if (d.count) document.getElementById("dr-grown-count").textContent = "Solo has learned " + d.count + " general ideas from conversations and uses them with everyone. No names, nothing personal.";
+      var c = d.counts || {};
+      if (d.count) document.getElementById("dr-grown-count").textContent = "Solo has taken in " + d.count + " things from conversations and its own study (" + ["solid", "plausible", "doubtful", "wrong"].map(function (v) { return (c[v] || 0) + " " + v; }).join(", ") + ") and uses them with everyone. No names, nothing personal.";
+      var sl = document.getElementById("dr-study-list");
+      sl.innerHTML = "";
+      if (!(d.study || []).length) sl.appendChild(el("li", "dr-hint", "Empty. Signed in, ask Solo to go study something."));
+      (d.study || []).forEach(function (x) { sl.appendChild(el("li", null, studyLine(x))); });
     }).catch(function () {});
   }
+  Array.prototype.forEach.call(document.querySelectorAll("#dr-grown-filter button"), function (b) {
+    b.addEventListener("click", function () {
+      grownV = b.dataset.v;
+      Array.prototype.forEach.call(document.querySelectorAll("#dr-grown-filter button"), function (x) { x.classList.toggle("on", x === b); });
+      loadGrown();
+    });
+  });
   loadGrown();
   grow();
 })();

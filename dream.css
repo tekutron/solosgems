@@ -88,3 +88,10 @@
 .dr-toggle { display: flex; gap: 6px; align-items: center; color: var(--ink); cursor: pointer; }
 .dr-grown { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: 0.88rem; line-height: 1.45; }
 .dr-grown .dr-dim { font-size: 0.75rem; }
+.dr-badge { display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; border-radius: 999px; padding: 0 7px; margin-right: 5px; border: 1px solid currentColor; vertical-align: 1px; }
+.dr-badge.solid { color: #5ce8a0; }
+.dr-badge.plausible { color: #5ce8f0; }
+.dr-badge.doubtful { color: #ffb057; }
+.dr-badge.wrong { color: #e98b82; }
+.dr-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.dr-filter .dr-copy.on { border-color: #a99bff; color: #a99bff; }
