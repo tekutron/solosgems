@@ -177,7 +177,7 @@ return env.CRIER.get(env.CRIER.idFromName(crierCode[1])).fetch(request);
 // signed-in player's account name rides along in a header the room trusts,
 // so it is always set here and never taken from the browser.
 if (url.pathname === "/api/world/ws") {
-if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v28)", { status: 426 });
+if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket (world v29)", { status: 426 });
 const origin = request.headers.get("Origin");
 if (origin && origin !== url.origin) return new Response("Bad origin", { status: 403 });
 if (!env.WORLD) return new Response("The world is not set up yet", { status: 503 });
@@ -4496,7 +4496,9 @@ if (p.chase && p.chase.hide) this.chaseUnhide(p);
 this.stopAct(p);
 let path;
 if (this.canWalk(a, x, y, p)) path = this.findPath(a, h.x, h.y, (cx, cy) => cx === x && cy === y, x, y, 0, p);
-else path = this.findPath(a, h.x, h.y, (cx, cy) => worldCheb(cx, cy, x, y) <= 1, x, y, 4000, p);
+// a click on a wall, a roof or the water walks you to the nearest open ground by it
+// (the map and minimap are coarse, so these clicks are common)
+else for (const r of [1, 3, 6]) { path = this.findPath(a, h.x, h.y, (cx, cy) => worldCheb(cx, cy, x, y) <= r, x, y, 0, p); if (path) break; }
 p.path = path || [];
 if (!path) {
 const gate = this.shutGate(a, p, x, y);
@@ -4658,7 +4660,7 @@ for (const p of ps) {
 const h = p.hero;
 const pl = [], ml = [];
 for (const q of ps) {
-if ((full || q.d) && worldCheb(q.hero.x, q.hero.y, h.x, h.y) <= WORLD_VIEW) pl.push([q.id, q.hero.x, q.hero.y, 1, 1, q.anim || ""]);
+if ((full || q.d) && worldCheb(q.hero.x, q.hero.y, h.x, h.y) <= WORLD_VIEW) pl.push(q.d && q.way ? [q.id, q.hero.x, q.hero.y, 1, 1, q.anim || "", q.way] : [q.id, q.hero.x, q.hero.y, 1, 1, q.anim || ""]);
 }
 for (const m of a.mons) {
 if ((full || m.d) && worldCheb(m.x, m.y, h.x, h.y) <= WORLD_VIEW) ml.push([m.id, m.x, m.y, m.hp, m.max, m.dead ? 1 : 0]);
@@ -4709,9 +4711,15 @@ if (p.enc) this.encTick(p);
 // Walk: four tiles a tick (a sprint); more in a car, fewer when cursed.
 const steps = this.moveSteps(p);
 let moved = false;
+// the corners turned this tick ride along with the position, so the client draws
+// the walk around a building instead of cutting a straight line through its corner
+p.way = null;
+let ddx = 0, ddy = 0;
 for (let i = 0; i < steps && p.path.length; i++) {
 const [x, y] = p.path.shift();
 if (!this.canWalk(a, x, y, p) || worldCheb(x, y, h.x, h.y) > 1) { p.path = []; break; }
+if (i > 0 && (x - h.x !== ddx || y - h.y !== ddy)) (p.way || (p.way = [])).push(h.x, h.y);
+ddx = x - h.x; ddy = y - h.y;
 h.x = x;
 h.y = y;
 moved = true;

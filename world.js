@@ -3456,7 +3456,7 @@ const players = new Map(); // id -> {info, obj, pos, from, to, t0, tag, ...}
 const mons = new Map();
 const npcs = new Map();
 const labels = $("#w-labels");
-function lerpEnt(e, x, y) {
+function lerpEnt(e, x, y, way) {
 const tx = x + 0.5, tz = y + 0.5;
 if (e.to && e.to.x === tx && e.to.z === tz) return;
 e.from = e.pos.clone();
@@ -3464,10 +3464,30 @@ e.to = new THREE.Vector3(tx, groundY(x, y), tz);
 e.t0 = simNow;
 e.tx = x;
 e.ty = y;
-const dx = tx - e.from.x, dz = tz - e.from.z;
-if (Math.abs(dx) + Math.abs(dz) > 0.01) e.obj.rotation.y = Math.atan2(dx, dz);
+e.way = null;
 // only a real jump (teleport, area change) snaps; a fast diagonal run or a car glides
 if (e.from.distanceTo(e.to) > (e.snap || 12)) { e.from = e.to.clone(); e.pos.copy(e.to); }
+else if (Array.isArray(way) && way.length >= 2) {
+// the server's corners for this tick: walk the bends instead of cutting through a wall
+const pts = [e.from];
+for (let i = 0; i + 1 < way.length; i += 2) pts.push(new THREE.Vector3(way[i] + 0.5, groundY(way[i], way[i + 1]), way[i + 1] + 0.5));
+pts.push(e.to);
+const cum = [0];
+for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+if (cum[cum.length - 1] > 0.01) e.way = { pts, cum };
+}
+const dx = (e.way ? e.way.pts[1].x : tx) - e.from.x, dz = (e.way ? e.way.pts[1].z : tz) - e.from.z;
+if (Math.abs(dx) + Math.abs(dz) > 0.01) e.obj.rotation.y = Math.atan2(dx, dz);
+}
+// a point k (0..1) of the way along this tick's walk, turning to face each leg
+function wayAt(e, k) {
+const { pts, cum } = e.way, d = k * cum[cum.length - 1];
+let i = 1;
+while (i < pts.length - 1 && cum[i] < d) i++;
+const a = pts[i - 1], b = pts[i], L = cum[i] - cum[i - 1];
+e.pos.lerpVectors(a, b, L > 0 ? Math.min(1, (d - cum[i - 1]) / L) : 1);
+const dx = b.x - a.x, dz = b.z - a.z;
+if (Math.abs(dx) + Math.abs(dz) > 0.01) e.obj.rotation.y = Math.atan2(dx, dz);
 }
 function newEnt(obj, x, y) {
 const e = { obj, pos: new THREE.Vector3(x + 0.5, groundY(x, y), y + 0.5), tx: x, ty: y };
@@ -4025,7 +4045,7 @@ t.el.style.opacity = (t.big ? 0.55 : 0.92) * Math.max(0, k);
 }
 function stepEnt(e, now, t, real) {
 const k = e.t0 ? Math.min(1, (now - e.t0) / tickMs) : 1;
-e.pos.lerpVectors(e.from, e.to, k);
+if (e.way && k < 1) wayAt(e, k); else e.pos.lerpVectors(e.from, e.to, k);
 e.moving = k < 1 && e.from.distanceToSquared(e.to) > 0.001;
 e.obj.position.copy(e.pos);
 animEnt(e, t, real, e.moving);
@@ -4938,10 +4958,10 @@ if (m.full) {
 const seenP = new Set(m.p.map((r) => r[0]));
 for (const id of [...players.keys()]) if (!seenP.has(id) && id !== myId) removePlayer(id);
 }
-for (const [id, x, y, hp, max, anim] of m.p) {
+for (const [id, x, y, hp, max, anim, way] of m.p) {
 const e = players.get(id);
 if (!e) { addPlayer({ id, name: "...", x, y, hp, max, anim }); send({ t: "who", id }); continue; }
-lerpEnt(e, x, y);
+lerpEnt(e, x, y, way);
 e.hp = hp;
 e.max = max;
 e.info.anim = anim;
