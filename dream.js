@@ -891,6 +891,16 @@
         li.appendChild(el("span", "dr-dim", "(v" + a.v + ", " + String(new Date(a.updated).toISOString()).slice(0, 16).replace("T", " ") + " UTC" + (a.v > 1 && a.note ? ": " + a.note : "") + ")"));
         appsList.appendChild(li);
       });
+      if (d.wallet) {
+        var w = el("li");
+        var wl = el("a", null, "Solo's Solana wallet");
+        wl.href = "https://solscan.io/account/" + d.wallet.address;
+        wl.target = "_blank";
+        wl.rel = "noopener";
+        w.appendChild(wl);
+        w.appendChild(el("span", "dr-dim", " " + (d.wallet.sends.length ? "latest sends: " + d.wallet.sends.slice(0, 3).map(function (x) { return x.sol + " SOL (" + x.status + (x.why ? ", " + x.why : "") + ")"; }).join("; ") : "no sends yet")));
+        appsList.appendChild(w);
+      }
       var hours = d.hours || [], log = document.getElementById("dr-ws-log");
       document.getElementById("dr-ws-hours").hidden = !hours.length;
       log.innerHTML = "";
