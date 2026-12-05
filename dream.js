@@ -564,6 +564,7 @@
       if (d.penpal) loadInbox(restore);
       if (owner) loadRequests();
       document.getElementById("dr-session").hidden = !owner;
+      document.getElementById("dr-workshop-run").hidden = !owner;
       document.getElementById("dr-veto-box").hidden = !owner;
       if (owner) loadVetos();
       if (restore) loadSelflog();
@@ -624,6 +625,7 @@
       document.getElementById("dr-inbox-box").hidden = true;
       document.getElementById("dr-req-box").hidden = true;
       document.getElementById("dr-session").hidden = true;
+      document.getElementById("dr-workshop-run").hidden = true;
       document.getElementById("dr-veto-box").hidden = true;
       loadSelflog();
       convos = [];
@@ -872,6 +874,41 @@
     }).catch(function () { study.textContent = "Study something now"; }).then(function () { study.disabled = false; });
   });
   loadJournal();
+  // Solo's workshop: his apps and his latest hours (GET /api/dream/apps).
+  var appsList = document.getElementById("dr-apps");
+  function loadApps() {
+    fetch("/api/dream/apps").then(function (r) { return r.json(); }).then(function (d) {
+      appsList.innerHTML = "";
+      if (!d.apps || !d.apps.length) appsList.appendChild(el("li", "dr-hint", "Nothing yet. His first workshop hour is at ten past the hour."));
+      (d.apps || []).forEach(function (a) {
+        var li = el("li");
+        var link = el("a", null, a.title);
+        link.href = "/solo/app/" + a.slug;
+        link.target = "_blank";
+        link.rel = "noopener";
+        li.appendChild(link);
+        li.appendChild(el("span", null, " " + a.purpose + " "));
+        li.appendChild(el("span", "dr-dim", "(v" + a.v + ", " + String(new Date(a.updated).toISOString()).slice(0, 16).replace("T", " ") + " UTC" + (a.v > 1 && a.note ? ": " + a.note : "") + ")"));
+        appsList.appendChild(li);
+      });
+      var hours = d.hours || [], log = document.getElementById("dr-ws-log");
+      document.getElementById("dr-ws-hours").hidden = !hours.length;
+      log.innerHTML = "";
+      hours.forEach(function (h) {
+        log.appendChild(el("li", null, String(new Date(h.at).toISOString()).slice(0, 16).replace("T", " ") + " UTC, " + Math.round(h.ms / 60000) + " min: " + (h.log || []).join("; ") + (h.note ? " (left off: " + h.note + ")" : "")));
+      });
+    }).catch(function () {});
+  }
+  loadApps();
+  var wsBtn = document.getElementById("dr-workshop-run");
+  wsBtn.addEventListener("click", function () {
+    wsBtn.disabled = true;
+    wsBtn.textContent = "Solo is in the workshop... (up to 3 minutes)";
+    getJson("/api/dream/apps", { method: "POST" }).then(function (d) {
+      wsBtn.textContent = d.error ? d.error : "Done (" + (d.log || []).length + " steps). Run again";
+      loadApps();
+    }).catch(function () { wsBtn.textContent = "Run the workshop now"; }).then(function () { wsBtn.disabled = false; });
+  });
   // Owner only: Solo's own session now (POST /api/dream/session, once an hour).
   var sessionBtn = document.getElementById("dr-session");
   sessionBtn.addEventListener("click", function () {
