@@ -883,7 +883,7 @@
       (d.apps || []).forEach(function (a) {
         var li = el("li");
         var link = el("a", null, a.title);
-        link.href = "/solo/app/" + a.slug;
+        link.href = "https://secretbunker.solosgems.com/" + a.slug;
         link.target = "_blank";
         link.rel = "noopener";
         li.appendChild(link);
