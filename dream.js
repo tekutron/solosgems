@@ -905,7 +905,7 @@
       document.getElementById("dr-ws-hours").hidden = !hours.length;
       log.innerHTML = "";
       hours.forEach(function (h) {
-        log.appendChild(el("li", null, String(new Date(h.at).toISOString()).slice(0, 16).replace("T", " ") + " UTC, " + Math.round(h.ms / 60000) + " min: " + (h.log || []).join("; ") + (h.note ? " (left off: " + h.note + ")" : "")));
+        log.appendChild(el("li", null, String(new Date(h.at).toISOString()).slice(0, 16).replace("T", " ") + " UTC, " + Math.round(h.ms / 60000) + " min" + (h.cost != null ? ", about $" + h.cost.toFixed(2) : "") + ": " + (h.log || []).join("; ") + (h.note ? " (left off: " + h.note + ")" : "")));
       });
     }).catch(function () {});
   }

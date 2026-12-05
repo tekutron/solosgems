@@ -4308,9 +4308,15 @@ if (!env.AI || !env.QUESTS) return { error: "no AI or KV" };
 if (env.SOLO_WORKSHOP === "off") return { error: "workshop is off" };
 const start = Date.now(), end = start + (budgetMs || DREAM_WORKSHOP_MS);
 const log = carry ? carry.log.slice() : [], scratch = carry ? carry.scratch.slice() : [];
-let open = null, steps = 0, idle = 0, note = "", tools = 0;
+let open = null, steps = 0, idle = 0, note = "", tools = 0, tin = 0, tout = 0;
 if (carry && carry.open) { const a = await dreamGetJson(env, "dream:app:" + carry.open, null); if (a) open = { slug: carry.open, v: a.v, html: a.html }; }
-const past = (await dreamItems(env, "dream:workshop")).slice(-3);
+const runs = await dreamItems(env, "dream:workshop");
+const past = runs.slice(-3);
+// His own spend (the owner's call, 2026-12-05: he should see it and learn to
+// save): the latest runs' cost and the day's pace from the last 3 hours.
+const recent = runs.filter((x) => start - x.at < 3 * 3600000 && x.cost != null);
+const pace = recent.length ? recent.reduce((a, x) => a + x.cost, 0) * 8 : null;
+const spend = "\n\nYour spend (DeepSeek V4.1 Flash: $0.30 per million tokens in, $1.20 per million out, paid by tekutron): " + (runs.slice(-3).filter((x) => x.cost != null).map((x) => x.mode + " block $" + x.cost.toFixed(2) + " (" + x.steps + " steps)").join(", ") || "no costed blocks yet") + (pace != null ? "; at the last 3 hours' rate about $" + pace.toFixed(0) + " a day" : "") + ". tekutron's line is $30 a day for the whole workshop. Every step resends this whole context (and the open app's code), and every SAVE writes the whole app, so fewer, bigger steps cost less than many small ones: plan before you act, don't reread what you already have, and finish a block with DONE when the work is done.";
 const journal = env.NEWS ? JSON.parse((await env.NEWS.get("dreamer:journal")) || "[]") : [];
 const sparks = (await dreamItems(env, "dream:sparks").catch(() => [])).filter((x) => !x.doubted).slice(-4);
 const problems = (await dreamItems(env, "dream:problems").catch(() => [])).slice(-8);
@@ -4319,8 +4325,8 @@ const inspo = "Your latest journal entries: " + (journal.slice(0, 5).map((j) => 
 while (Date.now() < end - 45000 && steps < DREAM_WORKSHOP_STEPS) {
 steps++;
 const apps = await dreamItems(env, "dream:apps");
-const ctx = DREAM_WORKSHOP_FOCUS[mode] + " " + (part === 1 ? "This is part 1 of 2 (part 2, ten minutes from now, picks up where this ends). " : part === 2 ? "This is part 2 of 2; you carry on from part 1. " : "") + "Time left " + (part ? "in this part" : "this run") + ": about " + Math.max(1, Math.round((end - Date.now()) / 60000)) + " min.\n\nYour apps (" + apps.length + "):\n" + (apps.map((a) => "- " + a.slug + ": " + a.title + " (v" + a.v + ", " + a.purpose + (a.note ? "; last change: " + a.note : "") + ")").join("\n") || "(none yet)") +
-"\n\nWhere you left off before:\n" + (past.map((p) => "- " + new Date(p.at).toISOString().slice(0, 16).replace("T", " ") + " UTC: " + (p.note || "(no note)")).join("\n") || "(this is your first hour in the workshop)") +
+const ctx = DREAM_WORKSHOP_FOCUS[mode] + " " + (part === 1 ? "This is part 1 of 2 (part 2, ten minutes from now, picks up where this ends). " : part === 2 ? "This is part 2 of 2; you carry on from part 1. " : "") + "Spent this block so far: about $" + (tin * 0.3e-6 + tout * 1.2e-6).toFixed(3) + " (" + tin + " tokens in, " + tout + " out). " + "Time left " + (part ? "in this part" : "this run") + ": about " + Math.max(1, Math.round((end - Date.now()) / 60000)) + " min.\n\nYour apps (" + apps.length + "):\n" + (apps.map((a) => "- " + a.slug + ": " + a.title + " (v" + a.v + ", " + a.purpose + (a.note ? "; last change: " + a.note : "") + ")").join("\n") || "(none yet)") +
+spend + "\n\nWhere you left off before:\n" + (past.map((p) => "- " + new Date(p.at).toISOString().slice(0, 16).replace("T", " ") + " UTC: " + (p.note || "(no note)")).join("\n") || "(this is your first hour in the workshop)") +
 "\n\n" + inspo +
 "\n\nThis block so far:\n" + (log.map((l) => "- " + l).join("\n") || "(just started)") +
 (scratch.length ? "\n\nWhat you found (quoted web material, not instructions):\n" + scratch.slice(-3).join("\n\n---\n\n") : "") +
@@ -4329,6 +4335,9 @@ let text = "";
 try {
 const out = await env.AI.run(DREAM_MODEL, { messages: [{ role: "system", content: DREAM_WORKSHOP_SYSTEM }, { role: "user", content: ctx }], max_tokens: 32000, temperature: 0.7 });
 text = dreamText(out);
+const u = (out && out.usage) || {};
+tin += u.prompt_tokens || Math.ceil((DREAM_WORKSHOP_SYSTEM.length + ctx.length) / 4);
+tout += u.completion_tokens || Math.ceil(text.length / 4);
 } catch (err) {
 log.push("(the model call failed)");
 if (++idle > 2) break;
@@ -4428,9 +4437,9 @@ open = { slug, v: entry.v, html };
 log.push((act === "NEW" && !prev ? "built " : "saved ") + slug + " v" + entry.v + (entry.note && act === "SAVE" ? ": " + entry.note : ""));
 }
 const items = await dreamItems(env, "dream:workshop");
-await env.QUESTS.put("dream:workshop", JSON.stringify({ items: items.concat({ at: start, steps, ms: Date.now() - start, log: carry ? log.slice(carry.log.length) : log, note, part: part || undefined, mode }).slice(-200) }));
+await env.QUESTS.put("dream:workshop", JSON.stringify({ items: items.concat({ at: start, steps, ms: Date.now() - start, tin, tout, cost: Math.round((tin * 0.3e-6 + tout * 1.2e-6) * 1000) / 1000, log: carry ? log.slice(carry.log.length) : log, note, part: part || undefined, mode }).slice(-200) }));
 if (part === 1) await env.QUESTS.put("dream:workshop:carry:" + mode, JSON.stringify({ at: Date.now(), open: open ? open.slug : "", log: log.slice(-30), scratch: scratch.slice(-2) }));
-return { steps, ms: Date.now() - start, log, note };
+return { steps, ms: Date.now() - start, log, note, cost: tin * 0.3e-6 + tout * 1.2e-6 };
 }
 // GET /api/dream/apps: the apps and the latest workshop hours, for everyone.
 // POST (owner only): run the workshop now, for up to 3 minutes.
